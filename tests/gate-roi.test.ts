@@ -13,6 +13,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  ROI_NO_AUTO_REFRESH_ENV,
   argsOf,
   buildRows,
   churnMap,
@@ -62,8 +63,10 @@ describe("gates:roi —— 参数解析", () => {
       last: 30,
       sort: "review",
       heavyJson: null,
+      autoRefresh: true,
       unknown: [],
     });
+    expect(parseArgs(["--no-auto-refresh"]).autoRefresh).toBe(false);
     expect(parseArgs(["--bogus"]).unknown).toEqual(["--bogus"]);
   });
 
@@ -387,7 +390,7 @@ function runCli(
     const output = execFileSync(process.execPath, [SCRIPT, ...args], {
       cwd: ROOT,
       encoding: "utf8",
-      env: { ...process.env, ...extraEnv },
+      env: { ...process.env, [ROI_NO_AUTO_REFRESH_ENV]: "1", ...extraEnv },
       stdio: ["ignore", "pipe", "pipe"],
       timeout: 120_000,
       maxBuffer: 16 * 1024 * 1024,

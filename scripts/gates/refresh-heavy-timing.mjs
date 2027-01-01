@@ -339,7 +339,7 @@ export async function refreshHeavyTiming(options = {}) {
     }
     log(
       `${TAG} ✓ 平台重档样本已落盘：${display}（${String(read.samples.size)} 个标签，` +
-        `来源 run ${String(picked.runId)}）—— 再跑 pnpm gates:roi 即可合并三份来源`,
+        `来源 run ${String(picked.runId)}）—— gates:roi 会合并三份来源`,
     );
     return { code: 0, outFile };
   } finally {

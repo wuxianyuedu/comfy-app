@@ -9,7 +9,12 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { readHookSteps } from "../scripts/base-check/hook-steps.mjs";
-import { buildRows } from "../scripts/gates/gate-roi.mjs";
+import {
+  ROI_NO_AUTO_REFRESH_ENV,
+  buildRows,
+  main as roiMain,
+  resolvePlatformTiming,
+} from "../scripts/gates/gate-roi.mjs";
 import {
   PLATFORM_HEAVY_TIMING_ENV,
   loadPlatformTiming,
@@ -52,7 +57,7 @@ function runCli(
     const output = execFileSync(process.execPath, [SCRIPT, ...args], {
       cwd: ROOT,
       encoding: "utf8",
-      env: { ...process.env, ...extraEnv },
+      env: { ...process.env, [ROI_NO_AUTO_REFRESH_ENV]: "1", ...extraEnv },
       stdio: ["ignore", "pipe", "pipe"],
       timeout: 120_000,
       maxBuffer: 16 * 1024 * 1024,
@@ -75,11 +80,19 @@ describe("gates:roi —— 平台重档样本默认缓存与 --heavy-json", () =
     const dir = mkdtempSync(path.join(tmpdir(), "gate-roi-cache-miss-"));
     try {
       const missing = path.join(dir, "comfy-platform-heavy-timing.json");
-      const env = { [PLATFORM_HEAVY_TIMING_ENV]: missing };
+      const env = {
+        [PLATFORM_HEAVY_TIMING_ENV]: missing,
+        [ROI_NO_AUTO_REFRESH_ENV]: "1",
+      };
       const text = runCli([], env);
       expect(text.code).toBe(0);
       expect(text.output).toContain("平台重档样本缺失");
       expect(text.output).toContain("pnpm gates:roi:refresh");
+      const flagOnly = runCli(["--no-auto-refresh"], {
+        [PLATFORM_HEAVY_TIMING_ENV]: missing,
+      });
+      expect(flagOnly.code).toBe(0);
+      expect(flagOnly.output).toContain("平台重档样本缺失");
       const json = runCli(["--json"], env);
       const shape = parseRoiJson(json.output);
       expect(shape.sources["platform"]).toBe(0);
@@ -150,6 +163,139 @@ describe("gates:roi —— 平台重档样本默认缓存与 --heavy-json", () =
       expect(rows[0]?.["ms"]).toBe(1234);
       expect(rows[0]?.["samples"]).toBe(1);
       expect(rows[0]?.["timing"]).toBe("measured");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("缺缓存自动刷新：刷新成功后备缓存读入，样本进入表且日志不污染 stdout", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "gate-roi-auto-refresh-"));
+    try {
+      const step = firstHookStep();
+      const cache = path.join(dir, "comfy-platform-heavy-timing.json");
+      const env = { [PLATFORM_HEAVY_TIMING_ENV]: cache };
+      const logs: Array<string> = [];
+      const stdout: Array<string> = [];
+      let calls = 0;
+      const code = await roiMain(["--json"], {
+        env,
+        log: (line) => logs.push(line),
+        writeOut: (text) => stdout.push(text),
+        refreshHeavyTiming: (opts) => {
+          calls += 1;
+          const options = opts ?? {};
+          expect(options.root).toBe(ROOT);
+          options.log?.("refresh-progress");
+          writeFileSync(cache, JSON.stringify({ ms: [{ label: step.label, ms: 1234 }] }), "utf8");
+          return Promise.resolve({ code: 0, outFile: cache });
+        },
+      });
+      expect(code).toBe(0);
+      expect(calls).toBe(1);
+      expect(logs).toContain("refresh-progress");
+      const output = stdout.join("");
+      expect(output).not.toContain("refresh-progress");
+      const shape = parseRoiJson(output);
+      expect(shape.sources["platform"]).toBe(1);
+      const row = shape.rows.find((r) => r["label"] === step.label);
+      expect(row?.["timing"]).toBe("measured");
+      expect(Number(row?.["samples"] ?? 0)).toBeGreaterThanOrEqual(1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("自动刷新失败：保留缺样本与刷新提示，不伪造 0ms 样本", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "gate-roi-auto-fail-"));
+    try {
+      const missing = path.join(dir, "comfy-platform-heavy-timing.json");
+      const env = { [PLATFORM_HEAVY_TIMING_ENV]: missing };
+      const logs: Array<string> = [];
+      const stdout: Array<string> = [];
+      let calls = 0;
+      const refresh = (opts?: { log?: (line: string) => void }) => {
+        calls += 1;
+        opts?.log?.("缺 GitHub 令牌（GITHUB_MIRROR_TOKEN / GITHUB_TOKEN，或先 gh auth login）");
+        return Promise.resolve({ code: 2 });
+      };
+      const human = await roiMain([], {
+        env,
+        log: (line) => logs.push(line),
+        writeOut: (text) => stdout.push(text),
+        refreshHeavyTiming: refresh,
+      });
+      expect(human).toBe(0);
+      expect(calls).toBe(1);
+      const humanText = stdout.join("");
+      expect(humanText).toContain("平台重档样本缺失");
+      expect(humanText).toContain("pnpm gates:roi:refresh");
+      expect(humanText).toContain("平台样本自动刷新没成功");
+      expect(humanText).toContain("缺 GitHub 令牌");
+      expect(logs.some((line) => line.includes("缺 GitHub 令牌"))).toBe(true);
+
+      const jsonStdout: Array<string> = [];
+      const json = await roiMain(["--json"], {
+        env,
+        log: () => undefined,
+        writeOut: (text) => jsonStdout.push(text),
+        refreshHeavyTiming: refresh,
+      });
+      expect(json).toBe(0);
+      expect(calls).toBe(2);
+      const shape = parseRoiJson(jsonStdout.join(""));
+      expect(shape.sources["platform"]).toBe(0);
+      expect(shape.rows.length).toBeGreaterThan(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("已有缓存、显式 --heavy-json 或关闭自动刷新时不调用 refresh", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "gate-roi-no-auto-"));
+    try {
+      const step = firstHookStep();
+      const cached = path.join(dir, "cached.json");
+      writeFileSync(cached, JSON.stringify({ ms: [{ label: step.label, ms: 4321 }] }), "utf8");
+      const noCall = () => {
+        throw new Error("不该触发自动刷新");
+      };
+      const loaded = await resolvePlatformTiming({
+        repoRoot: ROOT,
+        env: { [PLATFORM_HEAVY_TIMING_ENV]: cached },
+        refresh: noCall,
+      });
+      expect(loaded.source.status).toBe("loaded");
+      expect(loaded.source.samples.get(step.label)).toEqual([4321]);
+      expect(loaded.autoRefreshAttempted).toBe(false);
+
+      const explicit = await resolvePlatformTiming({
+        repoRoot: ROOT,
+        explicitPath: path.join(dir, "missing-explicit.json"),
+        env: { [PLATFORM_HEAVY_TIMING_ENV]: path.join(dir, "missing-default.json") },
+        refresh: noCall,
+      });
+      expect(explicit.source.status).toBe("missing");
+      expect(explicit.source.explicit).toBe(true);
+      expect(explicit.autoRefreshAttempted).toBe(false);
+      expect(explicit.source.error).toContain("读不到");
+
+      const flagOff = await resolvePlatformTiming({
+        repoRoot: ROOT,
+        env: { [PLATFORM_HEAVY_TIMING_ENV]: path.join(dir, "missing-flag.json") },
+        autoRefresh: false,
+        refresh: noCall,
+      });
+      expect(flagOff.autoRefreshAttempted).toBe(false);
+
+      const envOff = await resolvePlatformTiming({
+        repoRoot: ROOT,
+        env: {
+          [PLATFORM_HEAVY_TIMING_ENV]: path.join(dir, "missing-env.json"),
+          [ROI_NO_AUTO_REFRESH_ENV]: "1",
+        },
+        refresh: noCall,
+      });
+      expect(envOff.autoRefreshAttempted).toBe(false);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
