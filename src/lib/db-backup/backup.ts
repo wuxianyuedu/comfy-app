@@ -31,13 +31,13 @@ import {
   createBackup,
   listBackups,
   pruneBackups,
-  readArtifactsCheckReport,
   readRestoreReport,
   readRestoreRequest,
   requestRestore,
-  runArtifactsCheck,
   verifyBackupFile,
 } from "../../../scripts/db/db-backup-core.mjs";
+import { runArtifactsCheck } from "../../../scripts/db/backup-artifacts.mjs";
+import { readArtifactsCheckReport } from "../../../scripts/db/db-backup-core-parts.mjs";
 import {
   createAppDataBackup as createAppDataBackupCore,
   importBackupFromDir as importBackupFromDirCore,

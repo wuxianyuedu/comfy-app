@@ -32,7 +32,7 @@ import { DatabaseSync } from "node:sqlite";
 import { resolveSqlitePath } from "./db-schema-state.mjs";
 import { restoreAppDataBackup } from "./app-data-backup.mjs";
 import { removeSnapshotArtifacts, restoreBackupCasObjects } from "./backup-cas.mjs";
-import { auditReferencedArtifacts, restoreBackupArtifacts, runArtifactsCheck } from "./backup-artifacts.mjs";
+import { auditReferencedArtifacts, restoreBackupArtifacts } from "./backup-artifacts.mjs";
 import { cleanupUnreferencedBackupObjects } from "./backup-cleanup.mjs";
 import { validateBackupManifest } from "./backup-manifest.mjs";
 import { backupTargetTaken, publishBackupSnapshot } from "./backup-snapshot.mjs";
@@ -47,7 +47,6 @@ import {
   listBackups,
   messageOf,
   parseBackupFileName,
-  readArtifactsCheckReport,
   readRestoreReport,
   restoreNotice,
   selectBackupsToPrune,
@@ -62,9 +61,10 @@ export {
   backupNotice,
   listBackups,
   parseBackupFileName,
-  readArtifactsCheckReport,
-  readRestoreReport, runArtifactsCheck,
-  selectBackupsToPrune, cleanupUnreferencedBackupObjects, restoreNotice,
+  readRestoreReport,
+  selectBackupsToPrune,
+  cleanupUnreferencedBackupObjects,
+  restoreNotice,
 };
 
 /** @typedef {import("./db-backup-core-parts.mjs").ParsedBackupName} ParsedBackupName */

@@ -24,12 +24,12 @@ import {
   applyPendingRestore,
   cleanupUnreferencedBackupObjects,
   createBackup,
-  readArtifactsCheckReport,
   readRestoreReport,
   requestRestore,
   restoreNotice,
-  runArtifactsCheck,
 } from "../scripts/db/db-backup-core.mjs";
+import { runArtifactsCheck } from "../scripts/db/backup-artifacts.mjs";
+import { readArtifactsCheckReport } from "../scripts/db/db-backup-core-parts.mjs";
 
 let root: string;
 let realCwd: string;
