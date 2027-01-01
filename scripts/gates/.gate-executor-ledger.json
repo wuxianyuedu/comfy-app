@@ -973,6 +973,10 @@
       "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "doc-stale-scan-rows.mjs": {
+      "what": "文档陈旧候选的扫描面（收 md / 逐行抽候选 / 给分档），`pnpm doc:stale-scan` 与 `doc:check` 的 `checkDocStalePaths` 共用",
+      "why": "模块件：被 CLI 与判据两处静态 import，本身没有判决（判决在 check-doc-stale-paths.cjs 与 doc-stale-scan.mjs）。分档口径只能有一份 —— 两处各写扫描循环会给出两种分档。"
+    },
     "doc-toc.mjs": {
       "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
