@@ -77,6 +77,42 @@ function stampOfDbBackup(name: string): string | null {
   return m?.groups?.["stamp"] ?? null;
 }
 
+/** 最近一次产物体检读数 + 主动校验入口。 */
+const ArtifactsCheckBlock = ({ c }: { c: SettingsPageController }) => {
+  const report = c.lastArtifactsCheck;
+  const tone =
+    report && (report.missingCount > 0 || report.status === "failed")
+      ? "border-warning/30 bg-warning/10 text-warning-strong"
+      : "border-border-subtle bg-canvas text-ink-soft";
+  return (
+    <div className="mb-3 flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          disabled={c.artifactsCheckBusy}
+          onClick={() => void c.checkArtifactsNow()}
+          size="xs"
+          type="button"
+          variant="outline"
+        >
+          {c.artifactsCheckBusy ? "校验中…" : "校验产物"}
+        </Button>
+        <span className="text-ink-soft text-xs">
+          扫描库里引用的产物在盘上是否缺失（只读，不改文件）。
+        </span>
+      </div>
+      {report ? (
+        <div className={`rounded-lg border px-3 py-2 text-xs ${tone}`} role="status">
+          {report.status === "failed"
+            ? `最近一次产物体检失败：${report.reason ?? "未知原因"}`
+            : report.missingCount === 0
+              ? `最近一次产物体检（${report.at ?? "未知时间"}）：引用 ${report.total} 个，盘上都在。`
+              : `最近一次产物体检（${report.at ?? "未知时间"}）：引用 ${report.total} 个，缺失 ${report.missingCount} 个：${report.missing.slice(0, 3).join("、")}${report.missing.length > 3 ? "…" : ""}`}
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
 /** 上一次恢复之后库里引用的产物有缺时的那一段提示。
  *
  *  恢复的结论落在启动链（`data/backups/last-restore.json`）—— 那时还没有界面，所以
@@ -235,6 +271,7 @@ export const BackupSection = ({ c }: { c: ReadySettingsPageController }) => {
           <code className="text-ink/80">data/</code>。
         </p>
 
+        <ArtifactsCheckBlock c={c} />
         <LastRestoreAlert lastRestore={c.lastRestore} />
 
         {c.pendingRestore && (

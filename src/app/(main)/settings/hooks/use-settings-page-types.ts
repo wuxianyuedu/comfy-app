@@ -7,6 +7,7 @@ import type { RuntimeLogController } from "~/components/studio/logs/use-runtime-
 import type {
   AppDataBackupSet,
   BackupEntry,
+  LastArtifactsCheck,
   LastRestore,
   PendingRestore,
 } from "./use-settings-page-backup";
@@ -206,12 +207,17 @@ export type SettingsPageController = {
   flash: FlashMessage | null;
   /** 加载失败**且**两份草稿都没就绪 —— 容器据此渲染错误降级视图。 */
   hasError: boolean;
+  /** 主动校验产物完整性中。 */
+  artifactsCheckBusy: boolean;
   /** 从用户指定的目录导入备份件（#3732）。 */
   importBusy: boolean;
   importFromDir: (dir: string) => Promise<void>;
   installAppUpdate: () => Promise<void>;
   /* 加载 / 错误 */
   isInitialLoad: boolean;
+  checkArtifactsNow: () => Promise<void>;
+  /** 最近一次产物完整性体检读数。 */
+  lastArtifactsCheck: LastArtifactsCheck | null;
   /** 上一次恢复的读数（启动链落盘的那份）：恢复后库里引用的产物缺了几个。 */
   lastRestore: LastRestore | null;
   /* LLM：API Key 是「留空不改」语义，故独立于草稿 */

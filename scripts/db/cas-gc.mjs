@@ -7,8 +7,8 @@
  *   - 默认**只读**：只列出孤儿对象数 / 字节数与读数，不删任何文件；
  *   - `--delete` 才删除孤儿文件（删前再核一次仍未被引用，删空的前缀目录顺手清掉）；
  *   - 保守口径：扫描 db.sqlite 全部表全部文本列里出现的 CAS 逻辑地址
- *     （`/api/generated/objects/sha256/<2hex>/<64hex>`），命中即算「被引用」，
- *     拿不准的宁可漏删也不错删。
+ *     （`/api/generated/objects/sha256/<2hex>/<64hex>`），并纳入备份快照清单
+ *     （blobs + artifacts）引用的哈希；命中即算「被引用」，拿不准的宁可漏删也不错删。
  *
  * 用法：`pnpm db:cas-gc [--json] [--delete]`
  * 退码：0 = 读到（含删完）；1 = 扫库 / 扫盘 / 删除失败；2 = 用法错或库不存在。
@@ -20,6 +20,7 @@ import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 
 import { listCasObjects } from "./backup-cas.mjs";
+import { collectBackupManifestHashes } from "./backup-cleanup.mjs";
 import { resolveSqlitePath } from "./db-schema-state.mjs";
 import { resolveGeneratedStorage } from "../launcher-core/storage-root.mjs";
 import { scriptArgs } from "../lib/cli.mjs";
@@ -175,6 +176,33 @@ export function usageReject(argv) {
  */
 
 /**
+ * 收集 CAS GC 的引用面：DB 文本里的 CAS 逻辑地址 + 备份快照清单引用的哈希。
+ * 备份清单不可读时失败返回（保守：拿不准的宁可漏删也不错删）。
+ * @param {string} root
+ * @param {string} dbPath
+ * @returns {{ok:true, referenced:Set<string>} | {ok:false, reason:string}}
+ */
+export function collectGcReferencedHashes(root, dbPath) {
+  let referenced;
+  try {
+    referenced = collectReferencedHashes(dbPath);
+  } catch (error) {
+    return {
+      ok: false,
+      reason: `扫描数据库引用失败：${error instanceof Error ? error.message : String(error)}`,
+    };
+  }
+  const manifestRefs = collectBackupManifestHashes(root);
+  if (!manifestRefs.ok) {
+    return { ok: false, reason: `扫描备份清单引用失败：${manifestRefs.reason}` };
+  }
+  for (const hash of manifestRefs.referenced) {
+    referenced.add(hash);
+  }
+  return { ok: true, referenced };
+}
+
+/**
  * 执行一次巡检 / 回收。失败返回 `{ok:false, reason, code}`。
  * @param {{root?: string, deleteOrphanFiles?: boolean, env?: Record<string, string | undefined>}} [options]
  * @returns {CasGcResult | CasGcFailure}
@@ -197,16 +225,11 @@ export function runCasGc(options = {}) {
     };
   }
   const objectsRoot = path.join(storageRoot, ...CAS_OBJECTS_SEGMENTS);
-  let referenced;
-  try {
-    referenced = collectReferencedHashes(dbPath);
-  } catch (error) {
-    return {
-      code: 1,
-      ok: false,
-      reason: `扫描数据库引用失败：${error instanceof Error ? error.message : String(error)}`,
-    };
+  const refs = collectGcReferencedHashes(root, dbPath);
+  if (!refs.ok) {
+    return { code: 1, ok: false, reason: refs.reason };
   }
+  const referenced = refs.referenced;
   const objects = listCasObjects(objectsRoot);
   const plan = planCasGc(objects, referenced);
   /** @type {CasGcResult} */
@@ -229,8 +252,11 @@ export function runCasGc(options = {}) {
   };
   if (options.deleteOrphanFiles === true && plan.orphans.length > 0) {
     /* 删除前重扫一次引用面，避免扫描与删除之间新入库的资产被误删。 */
-    const latest = collectReferencedHashes(dbPath);
-    const deleted = deleteOrphans(plan.orphans, latest);
+    const latest = collectGcReferencedHashes(root, dbPath);
+    if (!latest.ok) {
+      return { code: 1, ok: false, reason: latest.reason };
+    }
+    const deleted = deleteOrphans(plan.orphans, latest.referenced);
     result.deleted = deleted.deleted;
     result.failed = deleted.failed;
     result.freedBytes = deleted.freedBytes;

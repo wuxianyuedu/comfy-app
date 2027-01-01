@@ -32,9 +32,11 @@ import {
   importBackupFromDirectory,
   listAppDataBackupSets,
   listBackupEntries,
+  readArtifactsCheckReport,
   readRestoreReport,
   readRestoreRequest,
   requestRestore,
+  runArtifactsCheck,
 } from "~/lib/db-backup/backup";
 import { openUrlInBrowser } from "~/lib/shell/open-in-browser";
 import { isHttpUrl } from "~/lib/url-scheme";
@@ -385,7 +387,14 @@ export const settingRouter = createTRPCRouter({
       /* 上一次恢复的读数（启动链落盘的那份）：库里引用的产物有没有缺、缺多少 ——
        * 「恢复完了」不等于「东西都在」，这一格让设置页说得出来。 */
       lastRestore: readRestoreReport(process.cwd()),
+      /* 最近一次产物完整性体检读数（主动入口写入）。 */
+      lastArtifactsCheck: readArtifactsCheckReport(process.cwd()),
     };
+  }),
+
+  /** 主动体检：扫描库里引用的产物在盘上是否缺失（只读）。 */
+  backupArtifactsCheck: authedProcedure.mutation(() => {
+    return runArtifactsCheck(process.cwd());
   }),
 
   /** 立即做一份完整备份（手动档：数据库 + 应用数据 + 共享 CAS 素材 + manifest）。

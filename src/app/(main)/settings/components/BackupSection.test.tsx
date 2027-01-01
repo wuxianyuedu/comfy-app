@@ -26,7 +26,9 @@ function isBackupSectionController(v: unknown): v is ReadySettingsPageController
     typeof v["retryBackupList"] === "function" &&
     typeof v["restoreBusy"] === "boolean" &&
     typeof v["createBackupNow"] === "function" &&
-    typeof v["restoreFrom"] === "function"
+    typeof v["restoreFrom"] === "function" &&
+    typeof v["artifactsCheckBusy"] === "boolean" &&
+    typeof v["checkArtifactsNow"] === "function"
   );
 }
 
@@ -37,13 +39,16 @@ function controller(
     backups: [],
     appDataBackups: [],
     lastRestore: null,
+    lastArtifactsCheck: null,
     pendingRestore: null,
     backupListLoading: false,
     backupListError: null,
     retryBackupList: vi.fn(),
+    artifactsCheckBusy: false,
     backupBusy: false,
     restoreBusy: false,
     importBusy: false,
+    checkArtifactsNow: vi.fn(() => undefined),
     importFromDir: vi.fn(() => undefined),
     createBackupNow: vi.fn(() => undefined),
     restoreFrom: vi.fn(() => undefined),

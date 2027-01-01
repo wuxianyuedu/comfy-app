@@ -22,6 +22,8 @@ import {
   sha256FileSync,
   verifyBackupCasObject,
 } from "./backup-cas.mjs";
+import { writeArtifactsCheckReport } from "./db-backup-core-parts.mjs";
+import { resolveSqlitePath } from "./db-schema-state.mjs";
 
 /** 库里产物地址的路径前缀（与 `src/lib/media/output-layout.ts` 的 `ARTIFACT_URL_PREFIX` 同值）。 */
 export const ARTIFACT_URL_PATH_PREFIX = "/api/generated/";
@@ -388,4 +390,30 @@ export function auditReferencedArtifacts(root, dbPath) {
     missing.push(url);
   }
   return { ok: true, total: urls.size, missing };
+}
+
+/**
+ * 主动体检：库里引用的产物在盘上还在不在（只读，不改恢复结论）。
+ * @param {string} [root]
+ * @param {{databaseUrl?: string|null, now?: Date}} [options]
+ * @returns {{ok:true,status:"ok"|"missing",total:number,missing:string[],at:string}|{ok:false,status:"failed",total:number,missing:string[],reason:string,at:string}}
+ */
+export function runArtifactsCheck(root = process.cwd(), options = {}) {
+  const now = options.now ?? new Date();
+  const at = now.toISOString();
+  const dbPath = resolveSqlitePath(root, options.databaseUrl ?? process.env["DATABASE_URL"]);
+  if (!fs.existsSync(dbPath)) {
+    const result = { ok: false, status: "failed", total: 0, missing: /** @type {string[]} */ ([]), reason: `库文件不存在：${dbPath}`, at };
+    writeArtifactsCheckReport(root, result, now);
+    return result;
+  }
+  const audit = auditReferencedArtifacts(root, dbPath);
+  if (!audit.ok) {
+    const result = { ok: false, status: "failed", total: 0, missing: /** @type {string[]} */ ([]), reason: audit.reason, at };
+    writeArtifactsCheckReport(root, result, now);
+    return result;
+  }
+  const result = { ok: true, status: audit.missing.length === 0 ? "ok" : "missing", total: audit.total, missing: audit.missing, at };
+  writeArtifactsCheckReport(root, result, now);
+  return result;
 }

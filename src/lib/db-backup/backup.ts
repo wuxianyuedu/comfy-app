@@ -27,13 +27,15 @@ import "server-only";
 import {
   BACKUP_KEEP,
   backupDir,
-  readRestoreReport,
   cleanupUnreferencedBackupObjects,
   createBackup,
   listBackups,
   pruneBackups,
+  readArtifactsCheckReport,
+  readRestoreReport,
   readRestoreRequest,
   requestRestore,
+  runArtifactsCheck,
   verifyBackupFile,
 } from "../../../scripts/db/db-backup-core.mjs";
 import {
@@ -44,7 +46,14 @@ import {
 
 export { BACKUP_KEEP, backupDir, createBackup, listBackups, pruneBackups };
 export { cleanupUnreferencedBackupObjects };
-export { readRestoreReport, readRestoreRequest, requestRestore, verifyBackupFile };
+export {
+  readArtifactsCheckReport,
+  readRestoreReport,
+  readRestoreRequest,
+  requestRestore,
+  runArtifactsCheck,
+  verifyBackupFile,
+};
 
 /** 一份可选备份在**界面上**的形状（不含绝对路径 —— 视图层不需要、也不该有）。 */
 export type BackupEntry = {
