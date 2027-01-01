@@ -2005,6 +2005,10 @@
       "what": "一次增量快照的原子发布与失败回滚实现，由 db-backup-core.mjs 的 createBackup 调用",
       "why": "模块件：被 db-backup-core.mjs 静态 import，没有独立命令行入口或门禁判决。"
     },
+    "db-restore-swap.mjs": {
+      "what": "恢复时换主库的原子替换实现（临时文件 + fsync + 校验 → 旧三件挪进回滚目录 → 新文件 rename 上位，失败按反序回滚），由 db-backup-core.mjs 的 applyPendingRestore 调用",
+      "why": "模块件：被 db-backup-core.mjs 静态 import，没有独立命令行入口或门禁判决。"
+    },
     "db-schema-state-parts.mjs": {
       "what": "启动链路数据库脚本的拆件分片（原入口静态 import）",
       "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"
