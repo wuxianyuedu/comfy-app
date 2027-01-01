@@ -11,7 +11,9 @@ import { isRecord } from "~/lib/is-record";
 import {
   classifyAll,
   classifyTestFile,
+  collectE2eSpecs,
   collectTestFiles,
+  isE2eSpec,
 } from "../scripts/affected-tests/test-layers.mjs";
 import { layerProjects } from "../scripts/affected-tests/vitest-layer-config.mjs";
 
@@ -46,6 +48,17 @@ describe("测试分层分类（＃7913）", () => {
     expect(all.unit.length).toBeGreaterThan(0);
     expect(all.integration.length).toBeGreaterThan(0);
     expect(all.gate.length).toBeGreaterThan(0);
+  });
+
+  it("e2e 的 Playwright spec 不进 vitest 三层（两层枚举互不重叠，盘上确有 spec）", () => {
+    const vitestFiles = new Set(collectTestFiles(ROOT));
+    const specs = collectE2eSpecs(ROOT);
+    expect(specs.length).toBeGreaterThan(0);
+    expect(specs.every((rel) => rel.startsWith("e2e/") && rel.endsWith(".spec.ts"))).toBe(true);
+    expect(specs.some((rel) => vitestFiles.has(rel))).toBe(false);
+    expect(specs).toContain("e2e/critical-flows.spec.ts");
+    expect(isE2eSpec("e2e/a.spec.ts")).toBe(true);
+    expect(isE2eSpec("tests/a.test.ts")).toBe(false);
   });
 
   it("默认快速配置只含 unit + integration，不含任何 gate 用例", () => {

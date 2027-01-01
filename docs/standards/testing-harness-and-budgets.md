@@ -85,6 +85,10 @@
 - 单条用例目标 **< 1000ms**；超过 1 秒的慢用例必须在用例名或紧邻注释里写明「为什么必须慢」
   （真子进程 / 真文件系统 / 真浏览器等），并优先改成分层执行或注入边界 fake，**不靠继续抬高
   `testTimeout` 或 `COMFY_TEST_TIMEOUT_SCALE`**（口径见 §11.13）。
+- **盘点面含 e2e**：`pnpm test:budget` 的文件全集 = vitest 三层（`src/`、`tests/` 的 `.test.ts(x)`）
+  - `e2e/` 下的 Playwright spec（`.spec.ts(x)`，单列 `e2e` 层，`byLayer.e2e`）；规模盘点与
+    「用例体无断言」扫描取**同一份全集**（枚举器 `scripts/affected-tests/test-layers.mjs` 的
+    `collectTestFiles` / `collectE2eSpecs`）。超大 spec 因此会进 `--top` 与 `overLarge`。
 - 默认套件 `pnpm test`（unit + integration）不启动长时间真实子进程、不扫全仓；门禁 / CI / 文档配置
   类用例归 `pnpm test:gates`（测试分层见 `scripts/affected-tests/test-layers.mjs`），真实外部进程能注入
   的注入、能缩成小夹具的就地缩，不把「机器快慢」带进默认反馈环。

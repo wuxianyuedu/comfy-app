@@ -115,7 +115,7 @@ pnpm run build          # 产物级护栏（build + 剥私有输入 + 数产物 
 - 单条用例目标 < 1 秒；慢用例必须写明慢的原因并优先注入边界 fake，不靠抬高 `testTimeout` / 临时乘数。
 - 默认 `pnpm test` 不跑长时间真实子进程 / 全仓扫描；脚本 / 门禁类用例归 `pnpm test:gates`。
 - flaky：隔离复跑定性 → 限时修复 → 到期删除，不允许永久 `.skip` 或无限放大超时；完整口径见规范 §11.31。
-- 现量：`pnpm test:budget --top 20`；慢用例 `pnpm test:budget --slow <vitest-json>`（只读、恒退 0）。
+- 现量：`pnpm test:budget --top 20`；慢用例 `pnpm test:budget --slow <vitest-json>`（只读、恒退 0）。盘点面含 `e2e/` 的 Playwright spec（单列 `e2e` 层），与「用例体无断言」扫描同一份文件全集。
 
 ### 受影响面扇出预算（§11.32）
 

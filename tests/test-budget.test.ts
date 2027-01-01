@@ -68,6 +68,7 @@ describe("summarizeBudget", () => {
     expect(summary.byLayer["gate"]).toEqual({ files: 3, lines: 300 + 301 + 901, overTarget: 2 });
     expect(summary.byLayer["unit"]).toEqual({ files: 1, lines: 501, overTarget: 1 });
     expect(summary.byLayer["integration"]).toEqual({ files: 0, lines: 0, overTarget: 0 });
+    expect(summary.byLayer["e2e"]).toEqual({ files: 0, lines: 0, overTarget: 0 });
     expect(summary.top.map((item) => item.file)).toEqual(["tests/d.test.ts", "src/c.test.ts"]);
   });
 
@@ -140,6 +141,46 @@ describe("measureTestFiles", () => {
       ],
     );
   });
+
+  it("e2e 下的 Playwright spec 进规模盘点，单列 e2e 层；非 spec 与 support 不进", () => {
+    const root = makeTempRoot();
+    mkdirSync(path.join(root, "tests"), { recursive: true });
+    mkdirSync(path.join(root, "e2e", "support"), { recursive: true });
+    writeFileSync(path.join(root, "tests", "x.test.ts"), "line1\n");
+    writeFileSync(path.join(root, "e2e", "y.spec.ts"), "a\nb\nc\n");
+    writeFileSync(path.join(root, "e2e", "global-setup.ts"), "not a spec\n");
+    writeFileSync(path.join(root, "e2e", "support", "helper.ts"), "not a spec\n");
+    writeFileSync(path.join(root, "e2e", "support", "inner.spec.ts"), "d\n");
+    const rows = measureTestFiles(root);
+    expect(rows.map((item) => ({ file: item.file, lines: item.lines, layer: item.layer }))).toEqual(
+      [
+        { file: "e2e/y.spec.ts", lines: 3, layer: "e2e" },
+        { file: "e2e/support/inner.spec.ts", lines: 1, layer: "e2e" },
+        { file: "tests/x.test.ts", lines: 1, layer: "unit" },
+      ],
+    );
+    const summary = summarizeBudget(rows);
+    expect(summary.byLayer["e2e"]).toEqual({ files: 2, lines: 4, overTarget: 0 });
+    expect(summary.totalFiles).toBe(3);
+  });
+
+  it("规模盘点与无断言扫描用同一份文件全集（e2e 两边都在）", () => {
+    const root = makeTempRoot();
+    mkdirSync(path.join(root, "tests"), { recursive: true });
+    mkdirSync(path.join(root, "e2e"), { recursive: true });
+    writeFileSync(
+      path.join(root, "tests", "x.test.ts"),
+      'it("单测无断言", () => { const a = 1; });\n',
+    );
+    writeFileSync(
+      path.join(root, "e2e", "y.spec.ts"),
+      'it("e2e 无断言", () => { const a = 1; });\n',
+    );
+    const measured = new Set(measureTestFiles(root).map((item) => item.file));
+    const scanned = new Set(findAssertionlessCases(root).map((item) => item.file));
+    expect([...measured].sort()).toEqual(["e2e/y.spec.ts", "tests/x.test.ts"]);
+    expect([...scanned].sort()).toEqual(["e2e/y.spec.ts", "tests/x.test.ts"]);
+  });
 });
 
 describe("formatBudgetReport", () => {
@@ -165,6 +206,7 @@ describe("formatBudgetReport", () => {
     expect(text).toContain("仅盘点不阻断");
     expect(text).toContain("不做 900 行硬闸阻断");
     expect(text).toContain("恒退 0");
+    expect(text).toContain("  e2e ");
   });
 });
 

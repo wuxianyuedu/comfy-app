@@ -12,11 +12,18 @@
  *
  * 只读仓库内 `.test.ts` / `.test.tsx`；点开头的目录跳过（并发探针 `.setup-cleanup-probe-*`
  * 由 vitest 自己收集，不靠这里枚举）。
+ *
+ * 三层之外还有 **e2e**（Playwright 的 `e2e/` 下 `.spec.ts`）：它不进 vitest 的三层，
+ * 但**进 `test:budget` 的规模盘点**（§11.31）—— 枚举器是这里的 `collectE2eSpecs()`，
+ * 与 `collectTestFiles()` 合用同一份遍历规则（点开头目录与 `node_modules` 跳过）。
  */
 import fs from "node:fs";
 import path from "node:path";
 
 const TEST_FILE_RE = /\.test\.tsx?$/;
+
+/** Playwright spec（e2e 层）的文件名形态 —— 与 `playwright.config.ts` 的 `testMatch` 同口径（那边只收 `.spec.ts`）。 */
+const E2E_SPEC_RE = /\.spec\.ts$/;
 
 /** `tests/` 下明确属于门禁/脚本族的目录（目录内整片都是脚本测试）。 */
 const GATE_PATH_PREFIXES = [
@@ -147,6 +154,57 @@ export function collectTestFiles(root) {
   for (const base of ["src", "tests"]) {
     walk(path.join(root, base));
   }
+  return out.sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * 是否为 e2e 层（Playwright spec）。判定只看路径：`e2e/` 下的 `.spec.ts`。
+ * @param {string} rel 仓库相对 POSIX 路径
+ * @returns {boolean}
+ */
+export function isE2eSpec(rel) {
+  return rel.startsWith("e2e/") && E2E_SPEC_RE.test(rel);
+}
+
+/**
+ * 枚举 `e2e/` 下的 Playwright spec（仓库相对 POSIX 路径，排序稳定）。
+ *
+ * 与 `collectTestFiles()` 同一套遍历规则（跳过点开头目录与 `node_modules`）——
+ * `test:budget` 的规模盘点与无断言扫描都从这两处取文件全集，不各自再走一遍目录。
+ *
+ * @param {string} root 仓库根
+ * @returns {string[]}
+ */
+export function collectE2eSpecs(root) {
+  /** @type {string[]} */
+  const out = [];
+  /** @param {string} dir */
+  const walk = (dir) => {
+    let entries;
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (entry.name.startsWith(".")) {
+        continue;
+      }
+      const abs = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name === "node_modules") {
+          continue;
+        }
+        walk(abs);
+      } else if (entry.isFile() && E2E_SPEC_RE.test(entry.name)) {
+        const rel = path.relative(root, abs).split(path.sep).join("/");
+        if (isE2eSpec(rel)) {
+          out.push(rel);
+        }
+      }
+    }
+  };
+  walk(path.join(root, "e2e"));
   return out.sort((a, b) => a.localeCompare(b));
 }
 

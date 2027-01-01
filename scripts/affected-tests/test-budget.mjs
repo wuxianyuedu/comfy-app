@@ -2,6 +2,8 @@
  * test-budget.mjs —— 测试维护预算的只读盘点（规范 §11.31）。
  *
  * 盘两件事：① 用例文件规模（目标 ≤ 300 行，>500 为改动收缩棘轮线，>900 为超大存量观察线）；
+ * 文件全集 = vitest 三层（`src/`、`tests/` 的 `.test.ts(x)`）+ **e2e 层**（`e2e/` 的
+ * `.spec.ts`，Playwright）；
  * ② 可选的 vitest JSON 报告里单条用例的耗时（目标 < 1000ms）。
  * 本工具**只出读数、恒退 0**：测试文件不做 900 行硬闸阻断，只有 >500 行的存量文件
  * 被改动时受 `check-file-structure.cjs` 的收缩棘轮约束（不得增长）；900 行硬闸只适用于
@@ -16,17 +18,31 @@ import process from "node:process";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 
-import { classifyTestFile, collectTestFiles } from "./test-layers.mjs";
+import { classifyTestFile, collectE2eSpecs, collectTestFiles, isE2eSpec } from "./test-layers.mjs";
 
 export const TEST_FILE_TARGET_LINES = 300;
 export const TEST_FILE_RATCHET_LINES = 500;
 export const TEST_FILE_LARGE_LINES = 900;
 export const TEST_CASE_TARGET_MS = 1000;
 
-/** @typedef {"gate" | "integration" | "unit"} TestLayer */
+/** @typedef {"gate" | "integration" | "unit" | "e2e"} TestLayer */
 
+/** 分层顺序：vitest 三层在前，Playwright spec 的 `e2e` 层单列在后。 */
 /** @type {ReadonlyArray<TestLayer>} */
-const LAYERS = ["gate", "integration", "unit"];
+const LAYERS = ["gate", "integration", "unit", "e2e"];
+
+/**
+ * 用例文件全集：vitest 三层（`collectTestFiles`）+ e2e 层（`collectE2eSpecs`）。
+ *
+ * 规模盘点与无断言扫描都从这里取文件，**同一份全集**（§11.31）——
+ * 两边各自 walk 一遍目录正是「规模不含 e2e、无断言含 e2e」那种口径分裂的来源。
+ *
+ * @param {string} root 仓库根
+ * @returns {string[]}
+ */
+function collectAllCaseFiles(root) {
+  return [...collectTestFiles(root), ...collectE2eSpecs(root)];
+}
 
 /**
  * 物理行数（末尾换行不额外算一行）。
@@ -42,14 +58,14 @@ export function countLines(text) {
 }
 
 /**
- * 盘点仓库内全部用例文件的规模与分层。
+ * 盘点仓库内全部用例文件的规模与分层（含 e2e 层）。
  * @param {string} root 仓库根
  * @returns {Array<{file: string, lines: number, bytes: number, layer: string}>}
  */
 export function measureTestFiles(root) {
   /** @type {Array<{file: string, lines: number, bytes: number, layer: string}>} */
   const rows = [];
-  for (const rel of collectTestFiles(root)) {
+  for (const rel of collectAllCaseFiles(root)) {
     const abs = path.join(root, rel);
     let text = "";
     let bytes = 0;
@@ -60,7 +76,7 @@ export function measureTestFiles(root) {
     } catch {
       /* 读不到的文件按 0 行计，由 inventory 判据另行负责；本盘点不静默漏行。 */
     }
-    const layer = classifyTestFile(rel, text) ?? "unit";
+    const layer = isE2eSpec(rel) ? "e2e" : (classifyTestFile(rel, text) ?? "unit");
     rows.push({ file: rel, lines: countLines(text), bytes, layer });
   }
   return rows.sort((a, b) => b.lines - a.lines || a.file.localeCompare(b.file));
@@ -103,28 +119,8 @@ function hasAssertionCall(body) {
  * @returns {Array<{file: string, line: number, title: string}>}
  */
 export function findAssertionlessCases(root) {
-  /** @type {string[]} */
-  const files = [...collectTestFiles(root)];
-  /** @param {string} dir */
-  const walkDir = (dir) => {
-    let entries;
-    try {
-      entries = fs.readdirSync(dir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const entry of entries) {
-      const abs = path.join(dir, entry.name);
-      if (entry.isDirectory()) {
-        if (entry.name !== "node_modules" && !entry.name.startsWith(".")) {
-          walkDir(abs);
-        }
-      } else if (entry.isFile() && /\.(?:test|spec)\.tsx?$/.test(entry.name)) {
-        files.push(path.relative(root, abs).split(path.sep).join("/"));
-      }
-    }
-  };
-  walkDir(path.join(root, "e2e"));
+  /** 与规模盘点同一份文件全集（含 e2e 层）。 */
+  const files = collectAllCaseFiles(root);
 
   /** @type {Array<{file: string, line: number, title: string}>} */
   const out = [];
@@ -165,6 +161,18 @@ export function findAssertionlessCases(root) {
 }
 
 /**
+ * 层名收窄：认不出的层名按 `unit` 计（读数不因脏数据炸掉）。
+ * @param {string} layer
+ * @returns {TestLayer}
+ */
+function normalizeLayer(layer) {
+  if (layer === "gate" || layer === "integration" || layer === "e2e") {
+    return layer;
+  }
+  return "unit";
+}
+
+/**
  * 汇总规模读数，并给出按层分布与前 N 大文件。
  * @param {Array<{file: string, lines: number, bytes: number, layer: string}>} entries
  * @param {{ top?: number }} [options]
@@ -176,13 +184,14 @@ export function summarizeBudget(entries, { top = 20 } = {}) {
     gate: { files: 0, lines: 0, overTarget: 0 },
     integration: { files: 0, lines: 0, overTarget: 0 },
     unit: { files: 0, lines: 0, overTarget: 0 },
+    e2e: { files: 0, lines: 0, overTarget: 0 },
   };
   let totalLines = 0;
   let overTarget = 0;
   let overRatchet = 0;
   let overLarge = 0;
   for (const row of sorted) {
-    const layer = row.layer === "gate" || row.layer === "integration" ? row.layer : "unit";
+    const layer = normalizeLayer(row.layer);
     totalLines += row.lines;
     if (row.lines > TEST_FILE_TARGET_LINES) {
       overTarget += 1;
