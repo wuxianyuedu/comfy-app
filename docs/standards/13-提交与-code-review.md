@@ -440,6 +440,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
   `--report` 与 `pnpm gates:roi` 也会显示该读数。超出预算时优先把慢步骤移回 D 组或做增量，不放宽预算。
 - pre-push 本地只跑轻档（`COMFY_PREMERGE_LIGHT=1`），重档在平台 PR 流水线与每日档；手动跑全套用 `pnpm check:premerge --full`，手动轻档用 `pnpm check:premerge --light`。
 - 降档必须被逐组念出来，跳过 ≠ 通过；本地全量单测、覆盖率、E2E、构建整档不作为本机凭证。
+- 本地只跑 D0 不等于 tsc / lint / 用例过了；本地可信增量入口是 `pnpm verify:changed`（按改动面串跑 format / docs / doc-table / lint / typecheck / 受影响用例，不替代平台全套），可用 `pnpm ship --verify` 显式接在阶段 0 提交前（默认只念提示、不与 D0 叠加）。
 
 ### 13.6 分支与合并策略
 
@@ -448,6 +449,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 - 项目主分支为 **`master`**；禁止直接 push 或直接 commit 到 `master`；所有变更走 PR + Review。
 - 「分支 → 提交 → push → PR → 等 CI → 绿了合并」统一走 `pnpm ship`。四条红线：显式动作不许被推断（`--merge` / `--close-issue` / `--clean-branch` / `--reap`）；终态只认 build 的 `data.status` 与 PR 的 `is_merged`；不另立判定、不 `--no-verify` / `--force` / `git add -A`；CI 红了先 `pnpm ship --diagnose` 再归因。
 - 全托管 `pnpm ship --mode auto` 等价显式给出 `--merge --close-issue --clean-branch`；逐步确认用 `--mode confirm`；旗标与失败语义以 `scripts/ship/ship.mjs` 文件头及 `.qoder/skills/ship/SKILL.md` 为准。
+- `pnpm ship` 默认只在阶段 0 念一行 `verify:changed` 提示；显式 `--verify` 才把 `scripts/devtools/verify-changed.mjs` 接在提交前（红 / 没跑起来按阶段 0 口径落码停手，不与 D0 预跑叠加）。
 - 合并后验真以平台合并回执的 `mergeData.sha` 为准：对象没同步到本地（或回执没给 sha）落 `READOUT_MISSING`（退 5），不重复合并；平台 `is_merged=false` 或对象在而碎片不在仍判红。
 - 关单时在单子内回帖「改动情况」（根因、改了什么、落地 PR 号与合并 sha、用例）；内容由执行者写，`ship` 不代写。
 

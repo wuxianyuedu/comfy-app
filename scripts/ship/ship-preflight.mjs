@@ -32,6 +32,7 @@ import process from "node:process";
 import { CODE, codeTag, decideCreateBranch, planCommands } from "./ship-core.mjs";
 import { freshnessDriftAdvice, readFreshnessState } from "./ship-freshness.mjs";
 import { runD0PreflightStage } from "./ship-preflight-d0-run.mjs";
+import { runVerifyChangedStage } from "./ship-preflight-verify.mjs";
 import {
   MERGE_STATE_GATES,
   decideMergeStateRecheck,
@@ -392,6 +393,15 @@ export async function runPreflightStage(ctx) {
   const d0Stage = runD0PreflightStage({ opt, root, staged, freshState, run, relay, log, codes });
   if (d0Stage.done) {
     return { action: "finish", codes };
+  }
+
+  /* verify:changed 可选接入：默认只念提示不强制，--verify 时落码停手（与 D0 同权）。 */
+  const verifyCode = runVerifyChangedStage({ opt, depsState: freshState, run, relay, log });
+  if (verifyCode !== null) {
+    codes.push(verifyCode);
+    if (verifyCode !== CODE.GREEN) {
+      return { action: "finish", codes };
+    }
   }
 
   /* ── 合并态复算（ISSUE #5560）：「一处登记、人人改同一行」的那份清单，过不过 ──

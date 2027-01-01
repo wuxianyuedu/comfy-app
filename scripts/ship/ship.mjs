@@ -75,6 +75,9 @@
  *   · `ship-preflight-d0.mjs`—— **D0 预跑的机制层**：钩子 D0 步骤行的
  *     解析 / 选择 / 执行 / 读数排版，无退出码；接线在 `ship-preflight.mjs`。清单只有一份
  *     出处 —— `.githooks/pre-commit` 的 D0 组本身，这里不抄第二份（钩子加一步，预跑自动跟上）。
+ *   · `ship-preflight-verify.mjs`—— **verify:changed 的可选接入**：默认只念一行提示
+ *     （不强制、不与 D0 叠加）；显式 `--verify` 时按原样命令跑 `pnpm verify:changed`，
+ *     红 / 没跑起来落码停手。它不另立判定，结论只读 verify-changed.mjs 的退出码。
  *   · `ship-standalone.mjs`—— **与主流程互斥的单件动作**：`--whoami` / `--diagnose` /
  *     `--stage-log` / `--gh-logs` / `--rerun-ci` / `--branches` / 单子的领取与结束 / 只补关。它们的共同形状是
  *     「一次只做一件、不进主流程」，变化方向也不在阶段顺序上 —— 加一个独立动作不动阶段表。
@@ -216,6 +219,9 @@
  *   pnpm ship --only=preflight               # 单跑阶段 0 看读数字段（其余段都排在它后面，
  *                                            #  单跑会落不出任何结论 ⇒ 退 2，见 `finish`）
  *   pnpm ship --no-wait                        # 建完 PR 就停，不轮询 build
+ *   pnpm ship --verify                         # 显式把 pnpm verify:changed 接在阶段 0
+ *                                              #  （默认不跑，阶段 0 只念一行提示；
+ *                                              #   本地可信增量，不替代平台全套）
  *   pnpm ship --no-preflight-d0                # 关掉阶段 0 的 D0 预跑
  *   pnpm ship --whoami                         # 只读自查：这一份检出的留痕短名 +
  *                                              #   手工写平台文字 / 建 PR 后补标签的粘贴命令

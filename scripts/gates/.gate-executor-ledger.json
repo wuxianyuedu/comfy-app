@@ -1657,6 +1657,10 @@
       "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "ship-preflight-verify.mjs": {
+      "what": "阶段 0 的 verify:changed 可选接入（默认只念提示，--verify 时按原样命令跑 scripts/devtools/verify-changed.mjs），由 ship-preflight.mjs 静态 import",
+      "why": "实现件：它自己不判成败，结论只读 verify-changed.mjs 的退出码；拆出来是让阶段 0 的接线不把 ship-preflight.mjs 推长，也不在编排层另立判定。"
+    },
     "ship-preflight.mjs": {
       "what": "pnpm ship 的实现件（编排阶段 / 平台读写 / 工作树操作），由 scripts/ship/ship.mjs 装配",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
