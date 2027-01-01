@@ -202,7 +202,7 @@ function syncSchema() {
     const backup = createBackup(root);
     const notice = backupNotice(backup);
     for (const line of notice?.lines ?? []) {
-      process.stdout.write(`[db:push] ${line}\n`);
+      writeStdout(`[db:push] ${line}\n`);
     }
   }
   /* 唯一索引上线前的存量重复清洗（#3849）：必须在 push **之前** —— 库里已有
