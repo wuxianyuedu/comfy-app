@@ -85,9 +85,9 @@ export type UseSettingsBackup = {
   /** 读取备份清单失败的原因（null = 没有失败）。 */
   backupListError: string | null;
   backups: Array<BackupEntry>;
-  checkArtifactsNow: () => Promise<void>;
   /** 取消待恢复登记（含清除损坏标记）。 */
   cancelRestore: () => Promise<void>;
+  checkArtifactsNow: () => Promise<void>;
   createBackupNow: () => Promise<void>;
   /** 从用户指定的目录导入备份件（#3732）。 */
   importBusy: boolean;
