@@ -8,7 +8,13 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
-import { resolveGeneratedStorage } from "../launcher-core/storage-root.mjs";
+import {
+  STORAGE_MARKER_FILE,
+  errorCode,
+  initializeStorageRoot,
+  resolveGeneratedStorage,
+  storageMarkerState,
+} from "../launcher-core/storage-root.mjs";
 
 export const BACKUP_OBJECTS_SUBDIR = "objects";
 export const BACKUP_CAS_ALGORITHM = "sha256";
@@ -146,13 +152,84 @@ export function listCasObjects(objectsRoot) {
   return out;
 }
 
-/** 解析当前主存储根，失败返回 null。 @param {string} root @returns {string | null} */
-function activeStorageRoot(root) {
+/**
+ * 校验当前主存储根「此刻可用」，备份 / 恢复读写 CAS 素材前复核。
+ *
+ * 显式配置的根（COMFYAPP_GENERATED_ROOT 或 data/storage.json 的 root，典型是外置盘 /
+ * NAS 挂载点）必须已存在、是目录且带合法初始化标记（与启动预检同一份判据）：盘没挂 /
+ * 目录被删 / 未初始化一律失败，绝不按「0 个素材」成功返回 —— 那会把空快照当成完整备份
+ * 交给轮转，把更早的完整备份挤掉。默认根（`<appRoot>/generated`）在本机同盘：缺失或还
+ * 没建出 CAS 目录时按「还没有素材」通过，`casDirPresent` 单独标出两种空。
+ *
+ * 除了 `initializeDefault` 明确要求的「默认根初始化」外，本函数不创建任何目录 ——
+ * 失联的挂载点不会被它建出来（那会把对象写进系统盘上的空壳目录）。
+ *
+ * @param {string} appRoot
+ * @param {{ initializeDefault?: boolean }} [options] initializeDefault=true 时按启动预检
+ *   的口径初始化默认根（恢复要往默认根写回时用）；显式配置的根一律不创建。
+ * @returns {{ ok: true, root: string, source: "env" | "config" | "default",
+ *   objectsRoot: string, casDirPresent: boolean }
+ *   | { ok: false, reason: string }}
+ */
+function resolveCasStorageRoot(appRoot, options = {}) {
+  let resolved;
   try {
-    return resolveGeneratedStorage(root, process.env).root;
-  } catch {
-    return null;
+    resolved = resolveGeneratedStorage(appRoot, process.env);
+  } catch (error) {
+    return { ok: false, reason: `无法解析当前存储根：${messageOf(error)}` };
   }
+  const { root, source } = resolved;
+  const objectsRoot = path.join(root, BACKUP_OBJECTS_SUBDIR, BACKUP_CAS_ALGORITHM);
+  let stat = null;
+  try {
+    stat = fs.statSync(root);
+  } catch (error) {
+    if (errorCode(error) !== "ENOENT") {
+      return { ok: false, reason: `无法访问存储根（${root}）：${messageOf(error)}` };
+    }
+  }
+  if (source === "default") {
+    if (stat !== null && !stat.isDirectory()) {
+      return { ok: false, reason: `默认存储根不是目录：${root}` };
+    }
+    const marker =
+      stat === null ? { ok: false, reason: "missing", detail: null } : storageMarkerState(root);
+    if (stat !== null && marker.reason === "invalid") {
+      return {
+        ok: false,
+        reason: `默认存储根初始化标记无效（${root}）：${marker.detail ?? "未知原因"}`,
+      };
+    }
+    const needsInit = options.initializeDefault === true && !marker.ok;
+    if (needsInit) {
+      try {
+        initializeStorageRoot(root, { allowNonEmpty: true });
+      } catch (error) {
+        return { ok: false, reason: `默认存储根初始化失败（${root}）：${messageOf(error)}` };
+      }
+    }
+    return { ok: true, root, source, objectsRoot, casDirPresent: fs.existsSync(objectsRoot) };
+  }
+  if (stat === null) {
+    return {
+      ok: false,
+      reason: `存储根不存在或挂载失联（${root}）—— 配置里的共享存储根只有真的在挂载点上才算可用`,
+    };
+  }
+  if (!stat.isDirectory()) {
+    return { ok: false, reason: `存储根不是目录：${root}` };
+  }
+  const marker = storageMarkerState(root);
+  if (!marker.ok) {
+    return {
+      ok: false,
+      reason:
+        marker.reason === "missing"
+          ? `存储根未初始化（缺少 ${STORAGE_MARKER_FILE}）：${root}`
+          : `存储根初始化标记无效（${root}）：${marker.detail ?? "未知原因"}`,
+    };
+  }
+  return { ok: true, root, source, objectsRoot, casDirPresent: fs.existsSync(objectsRoot) };
 }
 
 /** 校验源对象哈希，失败返回原因。 @param {{sha256:string,file:string}} object @returns {string | null} */
@@ -193,17 +270,51 @@ function existingBackupObject(dest, size) {
 }
 
 /**
+ * 0 个 CAS 素材时的说明：区分「默认根还没建出对象目录」（info，正常空）与
+ * 「已配置的共享存储根里没有对象目录」（warn，可疑：盘可能挂成空壳 / 根指错了）。
+ * @param {{ root: string, source: "env" | "config" | "default", objectsRoot: string, casDirPresent: boolean }} storage
+ * @returns {{ level: "info" | "warn", text: string }}
+ */
+function emptyCasNote(storage) {
+  if (storage.source === "default") {
+    return {
+      level: "info",
+      text: storage.casDirPresent
+        ? `默认存储根里还没有 CAS 素材（${storage.objectsRoot} 是空目录）`
+        : "默认存储根还没有 CAS 对象目录（还没有素材入库过）",
+    };
+  }
+  if (!storage.casDirPresent) {
+    return {
+      level: "warn",
+      text:
+        `已配置的存储根 ${storage.root} 里没有 CAS 对象目录（${storage.objectsRoot}）：` +
+        "盘可能挂成了空目录或 root 指错了位置，这一份备份不含任何素材",
+    };
+  }
+  return {
+    level: "info",
+    text: `已配置的存储根里还没有 CAS 素材（${storage.objectsRoot} 是空目录）`,
+  };
+}
+
+/**
  * 把当前 CAS 目录中缺失于备份库的 blob 复制过去；已有对象不覆盖、不改 mtime。
+ *
+ * 开始前先复核存储根可用（见 `resolveCasStorageRoot`）：失联 / 未初始化直接失败，
+ * 不返回「0 个素材」的成功结果。
  * @param {string} root
- * @returns {{ok:true, blobs:{sha256:string,size:number}[], copied:number, skipped:number}
+ * @returns {{ok:true, blobs:{sha256:string,size:number}[], copied:number, skipped:number,
+ *            included:boolean, casDirPresent:boolean,
+ *            casEmpty:{level:"info"|"warn", text:string}|null}
  *          | {ok:false, reason:string}}
  */
 export function backupCasObjects(root) {
-  const storageRoot = activeStorageRoot(root);
-  if (storageRoot === null) {
-    return { ok: false, reason: "无法解析当前存储根，不能备份 CAS 素材" };
+  const storage = resolveCasStorageRoot(root);
+  if (!storage.ok) {
+    return { ok: false, reason: `${storage.reason}，不能备份 CAS 素材` };
   }
-  const sourceRoot = path.join(storageRoot, BACKUP_OBJECTS_SUBDIR, BACKUP_CAS_ALGORITHM);
+  const sourceRoot = storage.objectsRoot;
   const backupRoot = backupObjectsDir(root);
   const blobs = [];
   let copied = 0;
@@ -230,7 +341,15 @@ export function backupCasObjects(root) {
     }
     blobs.push({ sha256: object.sha256, size: object.size });
   }
-  return { ok: true, blobs, copied, skipped };
+  return {
+    ok: true,
+    blobs,
+    copied,
+    skipped,
+    included: true,
+    casDirPresent: storage.casDirPresent,
+    casEmpty: blobs.length === 0 ? emptyCasNote(storage) : null,
+  };
 }
 
 /** 校验备份库里的单个 blob 存在、大小与哈希一致。 @param {string} root @param {{sha256:string,size:number}} blob @returns {{ok:true,file:string,size:number} | {ok:false, reason:string}} */
@@ -311,11 +430,23 @@ export function removeSnapshotArtifacts(root, dbName) {
   return { removed, errors };
 }
 
-/** 从备份库把缺失 / 哈希不符的 CAS 对象补回当前主存储根并校验。 @param {string} root @param {{sha256:string,size:number}[]} blobs @returns {{ok:true,restored:number,skipped:number} | {ok:false,reason:string}} */
+/**
+ * 从备份库把缺失 / 哈希不符的 CAS 对象补回当前主存储根并校验。
+ *
+ * 只写回「已确认可用」的存储根：显式配置的根失联 / 未初始化直接失败（不创建挂载点
+ * 目录）；默认根要写回时按启动预检的口径初始化。
+ * @param {string} root
+ * @param {{sha256:string,size:number}[]} blobs
+ * @returns {{ok:true,restored:number,skipped:number} | {ok:false,reason:string}}
+ */
 export function restoreBackupCasObjects(root, blobs) {
-  const storageRoot = activeStorageRoot(root);
-  if (storageRoot === null) {
-    return { ok: false, reason: "无法解析当前存储根，不能恢复 CAS 素材" };
+  /* 清单里一个素材都没有 ⇒ 这次恢复不写共享存储根，也就不该因为盘没挂而拦下数据库恢复。 */
+  if (blobs.length === 0) {
+    return { ok: true, restored: 0, skipped: 0 };
+  }
+  const storage = resolveCasStorageRoot(root, { initializeDefault: true });
+  if (!storage.ok) {
+    return { ok: false, reason: `${storage.reason}，不能恢复 CAS 素材` };
   }
   let restored = 0;
   let skipped = 0;
@@ -324,13 +455,7 @@ export function restoreBackupCasObjects(root, blobs) {
     if (!check.ok) {
       return check;
     }
-    const dest = path.join(
-      storageRoot,
-      BACKUP_OBJECTS_SUBDIR,
-      BACKUP_CAS_ALGORITHM,
-      blob.sha256.slice(0, 2),
-      blob.sha256,
-    );
+    const dest = path.join(storage.objectsRoot, blob.sha256.slice(0, 2), blob.sha256);
     if (liveCasMatches(dest, blob)) {
       skipped += 1;
       continue;

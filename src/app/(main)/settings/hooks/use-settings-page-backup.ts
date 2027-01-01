@@ -56,6 +56,33 @@ export type UseSettingsBackup = {
   retryBackupList: () => void;
 };
 
+/** 备份结果里的 CAS 素材读数 → 提示条上的那句话（0 个按「空的原因」分档，绝不冒充完整备份）。 */
+function casTextOf(result: {
+  blobs?: {
+    copied: number;
+    count: number;
+    skipped: number;
+    casEmpty?: { level: "info" | "warn"; text: string } | null;
+    casIncluded?: boolean;
+  };
+}): { level: "ok" | "err"; text: string } {
+  if (result.blobs === undefined || result.blobs.casIncluded === false) {
+    return { level: "ok", text: "本次不涉及共享存储根的 CAS 素材" };
+  }
+  const { count, copied, skipped, casEmpty } = result.blobs;
+  if (count === 0) {
+    const empty = casEmpty ?? null;
+    return {
+      level: empty?.level === "warn" ? "err" : "ok",
+      text: `⚠ 这一份备份不含 CAS 素材（0 个）：${empty?.text ?? "存储根里没有 CAS 素材"}`,
+    };
+  }
+  return {
+    level: "ok",
+    text: `已备份共享素材：${String(count)} 个 CAS 素材（复用 ${String(skipped)} / 复制 ${String(copied)}）`,
+  };
+}
+
 export function useSettingsBackup({
   statusQueriesEnabled,
   showFlash,
@@ -86,16 +113,18 @@ export function useSettingsBackup({
     try {
       const result = await createM.mutateAsync();
       await listQ.refetch();
+      const appData = result.appData;
       if (result.ok) {
-        showFlash("ok", `已备份数据库：${result.name}`);
+        /* 一条提示讲清三件事（数据库 / 本机应用数据 / CAS 素材份数）——
+         * 提示条是单槽的，分两三次 showFlash 只有最后一句留在眼前。 */
+        const cas = casTextOf(result);
+        const appNote = appData.ok ? `；本机应用数据 ${appData.name}` : "";
+        showFlash(cas.level, `已备份数据库：${result.name}${appNote}；${cas.text}`);
       } else {
         showFlash("err", `备份没能完成：${result.reason}`);
       }
-      /* 本机应用数据随同一刻备份（#3732）：两份独立，成败各自念清。 */
-      const appData = result.appData;
-      if (appData.ok) {
-        showFlash("ok", `已备份本机应用数据：${appData.name}`);
-      } else if (!("nothing" in appData)) {
+      /* 本机应用数据随同一刻备份：败了要单独念清（成功已并入上面那条）。 */
+      if (!appData.ok && !("nothing" in appData)) {
         showFlash("err", `本机应用数据备份没能完成：${appData.reason}`);
       }
     } finally {
