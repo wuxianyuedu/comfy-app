@@ -36,6 +36,7 @@ import {
   referenceLibraryRoot,
   taskDirFromLocalPath,
   taskOutputDir,
+  taskOutputDirsByTaskId,
   taskOutputSegments,
   taskOutputUrl,
 } from "./output-paths";
@@ -261,6 +262,43 @@ describe("taskDirFromLocalPath", () => {
   it("空地址 / 越界地址 → null", () => {
     expect(taskDirFromLocalPath(null, ROOT)).toBeNull();
     expect(taskDirFromLocalPath("/api/generated/../../outside/x.png", ROOT)).toBeNull();
+  });
+});
+
+describe("taskOutputDirsByTaskId", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "taskdirs-by-id-"));
+  const root = path.join(tmp, "generated");
+
+  afterAll(() => {
+    fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  });
+
+  function seedDir(mediaType: string, modelName: string, modeCode: string, taskId: string): string {
+    const dir = path.join(root, mediaType, modelName, modeCode, taskId);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "img_0.png"), "png");
+    return dir;
+  }
+
+  it("按 taskId 找回三级布局下的产物目录（没有 TaskImage 行时的兜底）", () => {
+    const dir = seedDir("image", "MiniMax_H3_Image", "T2I", "t-orphan");
+    expect(taskOutputDirsByTaskId("t-orphan", root)).toEqual([dir]);
+  });
+
+  it("同一 taskId 在多档媒体 / 多个模型下都命中（不靠单条路径猜）", () => {
+    const a = seedDir("video", "Model_A", "I2V", "t-multi");
+    const b = seedDir("audio", "Model_B", "T2A", "t-multi");
+    expect(taskOutputDirsByTaskId("t-multi", root).sort()).toEqual([a, b].sort());
+  });
+
+  it("盘上没有该 taskId 的目录 → 空清单（不是错误）", () => {
+    expect(taskOutputDirsByTaskId("t-missing", root)).toEqual([]);
+  });
+
+  it("坏形状的 taskId（穿越 / 空串）→ 空清单，不给 fs.rm 任何根外路径", () => {
+    for (const evil of ["", ".", "..", path.join("..", "outside"), "a/b"]) {
+      expect(taskOutputDirsByTaskId(evil, root), `taskId=${JSON.stringify(evil)}`).toEqual([]);
+    }
   });
 });
 

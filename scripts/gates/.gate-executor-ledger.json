@@ -2005,6 +2005,18 @@
       "what": "一次增量快照的原子发布与失败回滚实现，由 db-backup-core.mjs 的 createBackup 调用",
       "why": "模块件：被 db-backup-core.mjs 静态 import，没有独立命令行入口或门禁判决。"
     },
+    "db-restore-swap.mjs": {
+      "what": "恢复时换主库的原子替换实现（临时文件 + fsync + 校验 → 旧三件挪进回滚目录 → 新文件 rename 上位，失败按反序回滚），由 db-backup-core.mjs 的 applyPendingRestore 调用",
+      "why": "模块件：被 db-backup-core.mjs 静态 import，没有独立命令行入口或门禁判决。"
+    },
+    "backup-artifacts.mjs": {
+      "what": "generated/ 下非 CAS 产物（任务产物 / 成片 / 素材）的备份、恢复与缺失巡检实现，由 db-backup-core.mjs / backup-snapshot.mjs / backup-manifest.mjs 静态 import",
+      "why": "模块件：备份、恢复与缺失巡检的唯一实现在这里，被备份核心与清单模块静态 import，没有独立命令行入口或门禁判决（判据在 tests/db-backup-artifacts.test.ts）。"
+    },
+    "backup-cleanup.mjs": {
+      "what": "备份库「显式清理未引用对象」的实现（从 backup-manifest.mjs 拆出的回收段）",
+      "why": "模块件：由 db-backup-core.mjs 静态 import 并转出，没有独立命令行入口或门禁判决（判据在 tests/db-backup-cas.test.ts / tests/db-backup-artifacts.test.ts）。"
+    },
     "db-schema-state-parts.mjs": {
       "what": "启动链路数据库脚本的拆件分片（原入口静态 import）",
       "why": "拆件分片模块：由原入口静态 import，本身没有独立入口或判决，所以不占判据表那一格。"

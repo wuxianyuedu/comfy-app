@@ -1,7 +1,9 @@
 /* sequential-await: 产物逐个下载并落盘，顺序写入同一目录且日志按序号输出 */
+import { promises as fs } from "node:fs";
 import path from "node:path";
 import { atomicWriteFile } from "../../../scripts/launcher-core/storage-root.mjs";
 import type { collectOutputs, extractRuntimeParams } from "./executor-outputs";
+import { friendlyError } from "./executor-errors";
 import { writeSuccessManifest } from "./executor-finalize-manifest";
 import { state, log, persistLogs, persistRawCli, forgetTaskFootprint } from "./runner-state";
 import { kickQueue } from "./executor-continuation";
@@ -24,7 +26,10 @@ async function fetchArtifactBytes(
   return getView(item.filename, item.subfolder ?? "", item.type ?? "");
 }
 
-/** 把本次产物按媒体类别下载 / 落盘到产物目录，返回写入记录。 */
+/** 把本次产物按媒体类别下载 / 落盘到产物目录。
+ *
+ *  `saved` 由调用方持有、这里逐条 push：下载半途抛错时，调用方仍看得见「已经写下去
+ *  哪几条」，从而能把它们清理掉（否则那几条就是没有库行指向的孤儿文件）。 */
 export async function downloadArtifacts({
   audios,
   dir,
@@ -32,6 +37,7 @@ export async function downloadArtifacts({
   images,
   others,
   publicBase,
+  saved,
   taskId,
   texts,
   videos,
@@ -42,11 +48,11 @@ export async function downloadArtifacts({
   images: ReturnType<typeof collectOutputs>["images"];
   others: ReturnType<typeof collectOutputs>["others"];
   publicBase: string;
+  saved: Array<SavedArtifact>;
   taskId: string;
   texts: ReturnType<typeof collectOutputs>["texts"];
   videos: ReturnType<typeof collectOutputs>["videos"];
 }): Promise<Array<SavedArtifact>> {
-  const saved: Array<SavedArtifact> = [];
   /* 这批循环都靠 `entries()` 同时拿下标与元素：写 `images[i]` 就得多一次 `!`
    * 把 `noUncheckedIndexedAccess` 加上的 `undefined` 抹掉，而 `i` 只用于
    * 文件命名与日志序号。 */
@@ -94,6 +100,41 @@ export async function downloadArtifacts({
     log(taskId, "info", `保存第 ${i + 1} 段文本`);
   }
   return saved;
+}
+
+/** 撤销本次下载：删掉刚写下去的文件，目录空了就连目录一起摘掉。
+ *
+ *  只在「终态没落库」的分支调用（`claimFinalize` 未抢到 / `writeTerminal` 未写成 /
+ *  写库前抛错）：那时没有任何 TaskImage 行指向这些文件，留着就是永久孤儿 —— 历史
+ *  删除链从 `localPath` 反推目录，而这些行压根不存在。失败只 warn：清理是补偿动作，
+ *  不该盖掉真正的失败原因。 */
+export async function discardSavedArtifacts({
+  dir,
+  saved,
+  taskId,
+}: {
+  dir: string;
+  saved: Array<SavedArtifact>;
+  taskId: string;
+}): Promise<void> {
+  for (const item of saved) {
+    const file = path.join(dir, path.basename(item.localPath));
+    try {
+      await fs.rm(file, { force: true });
+    } catch (error) {
+      /* catch-ignore: 清理是补偿动作，失败已写进任务日志（上面那条 warn），不掩盖原错误 */
+      log(taskId, "warn", `清理未落库产物失败：${file} — ${friendlyError(error)}`);
+    }
+  }
+  try {
+    /* 只在目录已经空了才摘：同一 taskId 重跑过、或别的原因留下的文件不归这次清理管。 */
+    if ((await fs.readdir(dir)).length === 0) {
+      await fs.rmdir(dir);
+    }
+  } catch (error) {
+    /* catch-ignore: 目录摘失败只留空目录，已进任务日志（上面那条 warn），不向外抛 */
+    log(taskId, "warn", `清理空产物目录失败：${dir} — ${friendlyError(error)}`);
+  }
 }
 
 /** 把真实 seed / 采样器元数据合并进 Task.params 的 runtime 块。 */
