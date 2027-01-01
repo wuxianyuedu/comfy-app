@@ -2283,7 +2283,7 @@
     },
     "verify-changed.mjs": {
       "what": "本地可信增量校验的编排入口（`pnpm verify:changed` / `pnpm check:changed`）：按改动面串跑 format / docs / doc-table / lint / typecheck / 受影响用例（docs 档在文档面或权威源面命中时跑、doc-table 档在改动范围表命中时跑）",
-      "why": "编排器不是判据：每一档都调既有执行者（`check-format.cjs --changed`、`check-doc-references.cjs`、`doc-reading-table.mjs --check`、`oxlint` 旗标取自 `lint:oxlint`、`pnpm run typecheck`、`run-affected-tests.mjs --changed-stdin`），自己只汇总三态退码、不新立任何判定；与 `quality-gate.mjs`（`pnpm check:all`）同形。行为由 `tests/verify-changed.test.ts` 当执行者。"
+      "why": "编排器不是判据：每一档都调既有执行者（`check-format.cjs --changed`（显式名单档换发 `--files <名单…>`，同样真判、不跳过）、`check-doc-references.cjs`、`doc-reading-table.mjs --check`、`oxlint` 旗标取自 `lint:oxlint`、`pnpm run typecheck`、`run-affected-tests.mjs --changed-stdin`），自己只汇总三态退码、不新立任何判定；与 `quality-gate.mjs`（`pnpm check:all`）同形。行为由 `tests/verify-changed.test.ts` 当执行者。"
     },
     "dev-status.mjs": {
       "what": "开发实例总览的只读读数入口（各检出实例 / 端口 / 内存 / 连接数 / 孤儿标记），由 pnpm dev:status 跑",
