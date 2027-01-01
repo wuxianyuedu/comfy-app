@@ -63,6 +63,11 @@ const {
 /* 「Markdown 标题结构」那一颗（§3.11）：单篇一个 H1 / 同文不重复标题 / 治理索引类不跳级。
  * 同样只往 `problems` 里 push，接入点仍在 `main()`。 */
 const { checkDocHeadingStructure } = require("./check-doc-heading-structure.cjs");
+/* 「文档里的代码落点是不是还在树上」那一颗：判据面就是人工巡检 `pnpm doc:stale-scan`
+ * 的分档（共用 `scripts/docs/doc-stale-scan-rows.mjs` 的 `scanDocRows`），只把
+ * `verdict=stale` 那一档从「只出候选」升成硬判 —— 存量已清零，命中即红。
+ * 同样只往 `problems` 里 push，接入点仍在 `main()`。 */
+const { checkDocStalePaths } = require("./check-doc-stale-paths.cjs");
 /* 「需求状态的单一事实源」那一颗（产品文档的词表封闭 / 同编号同状态 / §3 与 §2 同源）。
  * 与上面几颗同样只往 `problems` 里 push，接入点仍在 `main()`。 */
 const { checkProductStatusConsistency } = require("./doc-product-status-consistency.cjs");
@@ -393,6 +398,7 @@ function main() {
   checkRelativeDocLinks(problems);
   checkScriptsReadmeCoverage(problems);
   checkDocHeadingStructure(problems);
+  checkDocStalePaths(problems);
   checkProductStatusConsistency(problems);
   checkPaths();
   checkAgentsMdDrift();

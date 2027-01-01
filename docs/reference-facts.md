@@ -473,6 +473,32 @@ dev-only 测试基建」念成红。「散文 ⇄ 散文互斥」要真做成判
 > （它们按定义不进缺口索引）。读不到三份文档一律报红（fail-closed）。
 > 回归测试见 `tests/check-doc-product-status.test.ts`（14 条，正控落一次性克隆）。
 
+## 3.13 文档里代码落点是否还在树上（`checkDocStalePaths()`）
+
+> 判据 = `scripts/gates/check-doc-stale-paths.cjs` 的 `checkDocStalePaths()`，由
+> `check-doc-references.cjs` 的 `main()` 调用（执行者与其余几族同格）。
+>
+> **判什么**：`SCOPED_DOCS` 里每一份文档的**代码落点**（反引号里的仓库路径，如
+> `src/components/studio/panels/NavItems.tsx`）必须在仓库里查得到。`docs/product/**` 的
+> 需求条目把落点当作「代码在哪」的验收依据（`docs/product/README.md` 第 3 条），
+> 组件一重构那批路径就集体失效 —— 此前只有人工探针 `pnpm doc:stale-scan` 看得见，
+> 而它恒退 0、不进任何门禁，过期会一直攒。
+>
+> **判据面只有一份**：候选怎么抽、怎么分档（在树 / 免判 / 确定过期候选）都由
+> `scripts/docs/doc-stale-scan-rows.mjs` 的 `scanDocRows` 算，本判据只回答
+> 「`verdict=stale` 有没有」。只读巡检 `pnpm doc:stale-scan` 读同一份分档，
+> 两处不各写扫描循环。
+>
+> **只判 `verdict=stale`**：`ok`（在树，含可解析的尾段 / 省略扩展名简写）与 `skip`
+> （免判：单段名、第三方包、RPC 方法、glob、`.git` 内部、运行期生成物、历史语境）
+> 都不判。`symbol` / `anchor` / `count` 三档仍只出候选 —— 那三档零命中可能是框架名
+> 或历史自注，机器判不了（§12.18 末句）。
+>
+> **没有基线**：存量已清零，命中即红。修法三选一 —— 改成当前入口 / 删掉过时描述 /
+> 是历史叙述就在同一句写明「已删除」这类语境。
+>
+> 回归测试见 `tests/check-doc-stale-paths.test.ts`（4 条，探针落一次性克隆）。
+
 ---
 
 ## 4. 维护规则
