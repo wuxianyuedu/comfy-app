@@ -30,6 +30,7 @@ import { runPnpmSync } from "../launcher-core/shell.mjs";
 import { pnpmCli } from "../ci/ci-install-deps.mjs";
 import { rejectUnknownArgs } from "../lib/cli-arg-contract.mjs";
 import { probeSchemaFresh, resolveSqlitePath } from "./db-schema-state.mjs";
+import { backupNotice, createBackup } from "./db-backup-core.mjs";
 import { sweepDuplicateRowsForUniqueIndexes } from "./db-unique-sweep.mjs";
 import { writeStdout } from "../lib/gate.mjs";
 
@@ -186,6 +187,17 @@ writeStdout(
     beforeTables > 0 ? `（当前 ${beforeTables} 张用户表）` : "（库还不存在 / 是空的）"
   }\n`,
 );
+
+/* 应用迁移前先留一份快照：迁移 SQL 可能含删列/重建表等
+ * 破坏性变更，CLI 路径此前没有自动备份。备份失败不阻断（与 db-sync --force
+ * 同口径），但原因会打出来。 */
+if (fs.existsSync(dbPath)) {
+  const backup = createBackup(root);
+  const notice = backupNotice(backup);
+  for (const line of notice?.lines ?? []) {
+    process.stdout.write(`[db:migrate] ${line}\n`);
+  }
+}
 
 /* 唯一索引上线前的存量重复清洗（#3849）：0004 起的迁移含 CREATE UNIQUE INDEX，
  * 库里已有重复行时它会在迁移中途失败、留下半套账。与 `db:push` 同一口径：

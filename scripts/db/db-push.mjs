@@ -50,6 +50,7 @@ import {
 import { pnpmCli, spawnSettled } from "../ci/ci-install-deps.mjs";
 import { rejectUnknownArgs } from "../lib/cli-arg-contract.mjs";
 import { sweepLegacyTimestamps } from "./db-legacy-sweep.mjs";
+import { backupNotice, createBackup } from "./db-backup-core.mjs";
 import { sweepDuplicateRowsForUniqueIndexes } from "./db-unique-sweep.mjs";
 import {
   probeSchemaFresh,
@@ -194,6 +195,16 @@ function syncSchema() {
   }
 
   const cli = pnpmCli();
+  /* 会改库的路径在动手前先留一份快照：db:push 走的是 --force
+   * apply（含会丢数据语句的自动批准口径），失败或误判时没有退路就不可逆。
+   * 备份失败不阻断本次同步（与 db-sync --force 同口径），但原因会打出来。 */
+  if (pending.length > 0 && fs.existsSync(dbPath)) {
+    const backup = createBackup(root);
+    const notice = backupNotice(backup);
+    for (const line of notice?.lines ?? []) {
+      process.stdout.write(`[db:push] ${line}\n`);
+    }
+  }
   /* 唯一索引上线前的存量重复清洗（#3849）：必须在 push **之前** —— 库里已有
    * 重复行时 `CREATE UNIQUE INDEX` 直接失败。空转档（指纹已同步）不进来：
    * 索引已在库里 ⇒ 重复行不可能存在，清洗本来就该空转。 */
