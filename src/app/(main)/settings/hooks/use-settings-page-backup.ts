@@ -28,6 +28,21 @@ export type PendingRestore = {
   file: string;
 };
 
+/** 上一次恢复的读数（启动链落盘在 `data/backups/last-restore.json`）。 */
+export type LastRestore = {
+  appDataNote: string;
+  artifactsNote: string;
+  /** 库里引用的产物总数。 */
+  artifactsRestored: number;
+  at: string | null;
+  from: string | null;
+  /** 恢复后库里引用的产物有多少在盘上缺失（备份没覆盖 / 被清理）。 */
+  missingArtifacts: Array<string>;
+  reason: string | null;
+  safetyBackup: string | null;
+  status: string;
+};
+
 /** 一套本机应用数据备份（目录名 + 文件数 + 字节；#3732）。 */
 export type AppDataBackupSet = {
   at: number | null;
@@ -47,6 +62,8 @@ export type UseSettingsBackup = {
   /** 从用户指定的目录导入备份件（#3732）。 */
   importBusy: boolean;
   importFromDir: (dir: string) => Promise<void>;
+  /** 上一次恢复的读数（没有任何恢复记录时为 null）。 */
+  lastRestore: LastRestore | null;
   /** 备份清单首次加载完成前为 true（视图据此避免把「还没读到」当「一份都没有」）。 */
   loading: boolean;
   pending: PendingRestore | null;
@@ -171,6 +188,7 @@ export function useSettingsBackup({
     backups: listQ.data?.backups ?? [],
     appDataBackups: listQ.data?.appDataBackups ?? [],
     pending: listQ.data?.pending ?? null,
+    lastRestore: listQ.data?.lastRestore ?? null,
     backupListError,
     retryBackupList,
     loading: listQ.isLoading,

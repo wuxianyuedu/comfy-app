@@ -32,6 +32,7 @@ import {
   importBackupFromDirectory,
   listAppDataBackupSets,
   listBackupEntries,
+  readRestoreReport,
   readRestoreRequest,
   requestRestore,
 } from "~/lib/db-backup/backup";
@@ -381,6 +382,9 @@ export const settingRouter = createTRPCRouter({
        * 同刻成套，恢复时一起覆盖回 data/。 */
       appDataBackups: listAppDataBackupSets(process.cwd()),
       pending: readRestoreRequest(process.cwd()),
+      /* 上一次恢复的读数（启动链落盘的那份）：库里引用的产物有没有缺、缺多少 ——
+       * 「恢复完了」不等于「东西都在」，这一格让设置页说得出来。 */
+      lastRestore: readRestoreReport(process.cwd()),
     };
   }),
 
