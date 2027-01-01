@@ -672,9 +672,8 @@ describe("装配、打包配置与产物判据三者同形", () => {
     expect(bd).toContain("isStaticPathAllowed");
   });
 
-  const standaloneChecker = () =>
-    `${read("scripts/gates/check-standalone-contents.cjs")}
-${read("scripts/gates/check-standalone-contents-parts.cjs")}`;
+  // oxfmt-ignore
+  const standaloneChecker = () => `${read("scripts/gates/check-standalone-contents.cjs")}\n${read("scripts/gates/check-standalone-contents-parts.cjs")}`;
 
   it("产物层检查认识桌包载荷必备件（standalone 层没有它们才是常态，所以只查 static）", () => {
     const checker = standaloneChecker();
