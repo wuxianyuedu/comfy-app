@@ -89,6 +89,10 @@ export const SCRIPT_GROUPS: Array<{
         name: "work:status",
         fallback: "开发状态一屏只读总览（领取中 / 高优待办 / 开放 PR 与 CI / 可收分支）",
       },
+      {
+        name: "dev:report",
+        fallback: "AI 开发过程日志按周聚合（耗时分布 / 门禁四态 / Top 摩擦点，只读）",
+      },
       { name: "inspect:runtime", fallback: "运行期读数（进程 / 端口 / 库）" },
       { name: "dev:status", fallback: "各检出开发实例总览（端口 / 内存 / 连接数，只读）" },
       { name: "dev:clean", fallback: "收掉孤儿开发实例（默认只列计划，--apply 才真收）" },
