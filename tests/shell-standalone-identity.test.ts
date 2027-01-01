@@ -30,4 +30,17 @@ describe("安装态单实例身份锚点", () => {
     expect(single).not.toMatch(/fn identity_root\(\)[\s\S]{0,300}current_dir/);
     expect(single).toContain("is_installed_standalone_layout");
   });
+
+  it("POSIX 单实例使用原子 flock 锁与 Unix socket 唤起，不再使用 SIGUSR1", () => {
+    const code = stripComments(read("src-tauri/src/single_instance.rs"));
+    expect(code).not.toContain("SIGUSR1");
+    expect(code).not.toContain("libc::kill");
+    expect(code).not.toContain("sigaction");
+    expect(code).toContain("fn try_acquire_instance_lock");
+    expect(code).toContain("libc::flock");
+    expect(code).toContain("LOCK_EX");
+    expect(code).toContain("UnixListener::bind");
+    expect(code).toContain("UnixStream::connect");
+    expect(code).toContain("static INSTANCE_LOCK");
+  });
 });

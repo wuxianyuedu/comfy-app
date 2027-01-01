@@ -16,7 +16,7 @@ mod detached_spawn;
 // 循环的收敛点 —— 每拍先 tick 再探测，`continue` 不可能再跳过 sleep。
 mod poll_clock;
 // 按检出隔离的单实例保护与端口推导（launch-and-build.md §1.4 多检出并行）。
-// 该模块自带平台实现（Windows 具名内核对象 / POSIX 锁文件 + SIGUSR1），
+// 该模块自带平台实现（Windows 具名内核对象 / POSIX flock 锁文件 + Unix socket），
 // 因此**不需要**在模块声明上做 cfg —— 调用点因此不用按平台分叉。
 mod single_instance;
 // 壳自编排（「只启动一个 exe」，ISSUE #784）：双击 app.exe 时由壳自己起
