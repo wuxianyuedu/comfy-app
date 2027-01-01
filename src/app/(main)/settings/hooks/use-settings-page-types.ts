@@ -35,6 +35,10 @@ export type Settings = {
   exitKillComfyui: boolean;
   /** 应用退出是否连带关闭自己拉起的 Ollama（默认 true=连带关闭）。 */
   exitKillOllama: boolean;
+  /** 项目回收站：容量上限（字节）/ 文件数上限（0 = 不限）/ 保留天数。 */
+  trashMaxBytes?: number | undefined;
+  trashMaxFiles?: number | undefined;
+  trashRetentionDays?: number | undefined;
 };
 
 export type LlmConfig = {
@@ -84,7 +88,8 @@ export type Section =
   | "exit"
   | "agent"
   | "logs"
-  | "objectInfoCache";
+  | "objectInfoCache"
+  | "trash";
 export type OllamaStatus = "checking" | "starting" | "up" | "down";
 
 export type FlashMessage = {
@@ -291,6 +296,7 @@ export const SETTINGS_SECTIONS: Array<{ id: Section; label: string }> = [
   { id: "agent", label: "AI 指挥" },
   { id: "logs", label: "日志" },
   { id: "objectInfoCache", label: "object_info 缓存" },
+  { id: "trash", label: "项目回收站" },
 ];
 
 /** 按任务温度区的任务清单 —— 视图遍历渲染，顺序即渲染顺序。 */
