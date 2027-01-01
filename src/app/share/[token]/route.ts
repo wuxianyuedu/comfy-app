@@ -2,10 +2,11 @@ import type { NextRequest } from "next/server";
 
 import { rejectOverRateLimit } from "~/server/lib/rest-rate-limit";
 import { shareErrorResponse } from "~/server/lib/share-http";
-import { authorizeShareRequest, recordShareAccess } from "~/server/lib/share-access";
+import { authorizeShareRequest } from "~/server/lib/share-access";
 
 /**
  * `/share/<token>`：只做校验与转发，不直接吐文件。
+ * 成功访问的审计只在终端路由（preview/download）记一次，避免重定向入口重复记账。
  * 默认跳预览（带水印）；`?download=1` 且链接为可下载档时跳干净母版下载。
  */
 export async function GET(
@@ -23,7 +24,6 @@ export async function GET(
   if (!result.ok) {
     return shareErrorResponse(result);
   }
-  await recordShareAccess({ action, headers: request.headers, result });
   const useDownload =
     wantsDownload ||
     (result.target.media.kind === "archive" && result.record.permission === "download");
