@@ -35,10 +35,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 
 import { isMainModule, scriptArgs } from "../lib/cli.mjs";
+import { runCommand } from "../lib/proc.mjs";
 
 const require = createRequire(import.meta.url);
 const { ROOT: FACT_ROOT, SCOPED_DOCS } = require("./doc-facts.cjs");
@@ -48,24 +48,23 @@ const ROOT = process.env["DOC_LINES_ROOT"] || FACT_ROOT;
 const GIT_PATH = ["-c", "core.quotePath=false"];
 
 /**
- * 读一次 git（同步、不回显、超时按失败收）。本脚本刻意不 import `scripts/lib/git.mjs` /
- * `changed-scope.mjs`：那两条会把 `launcher-core/shell.mjs`（以及它 import 的 `src` 下
- * `.ts` 文件）一起拉进模块图，而文档判据的稀疏探针树里没有那些 `src` 文件；本入口只读 git 文本。
+ * 读一次 git（同步、不回显、超时按失败收）。
  * @param {string[]} args
  * @param {string} root
  * @returns {{ok: boolean, out: string}}
  */
 function gitText(args, root) {
-  const r = spawnSync("git", ["-C", root, ...args], {
-    encoding: "utf8",
-    timeout: 30_000,
+  const r = runCommand("git", ["-C", root, ...args], {
+    cwd: root,
+    timeoutMs: 30_000,
     maxBuffer: 1 << 26,
+    echo: false,
     stdio: ["ignore", "pipe", "ignore"],
   });
   if (r.error || r.status !== 0) {
     return { ok: false, out: "" };
   }
-  return { ok: true, out: String(r.stdout) };
+  return { ok: true, out: r.stdout };
 }
 
 /** 软预算线（行）—— 与 `docs/standards/README.md`「超大章拆分分篇」那条口径同一处。 */

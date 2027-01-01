@@ -187,7 +187,7 @@ describe("doc-lines --check —— 软预算的判定档（8047）", () => {
   test("存量过提醒线（801 行）增长一行 ⇒ 退 1 并点名文档与原因", () => {
     const root = makeDocRepo(801);
     try {
-      writeFileSync(join(root, "docs/standards/a.md"), `${"x\n".repeat(802)}`, "utf8");
+      writeFileSync(join(root, "docs/standards/a.md"), "x\n".repeat(802), "utf8");
       execFileSync("git", ["-C", root, "add", "docs/standards/a.md"]);
       const r = run(["--check", "--staged"], { DOC_LINES_ROOT: root });
       expect(r.code).toBe(1);
