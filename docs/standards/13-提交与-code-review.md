@@ -208,6 +208,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 ✅ node scripts/gates/check-test-boundary-mocks.cjs --staged # 测试只替外部边界（规范 11 §11.30）：暂存面每份测试的业务模块 `vi.mock` 目标计数不许增长，新增目标 / 计数变大即红；`--report` 只读存量趋势
 ✅ node scripts/gates/check-legacy-test-helpers.cjs --staged # 旧测试基建入口只减不增（规范 11 §11.29）：`tests/helpers` 的 db / render / trpc-msw / test-trpc 引用逐文件计数不许增长，新增文件带引用即红；`--report` 只读存量趋势
 ✅ node scripts/gates/check-doc-references.cjs # 文档引用与权威源一致（`pnpm doc:check`）：文档里的裸值 / 路径 / 命令与权威源一致，纯文本、零网络、0.3s（见 13 §13.5 的「文档引用与权威源一致」那一行）
+✅ node scripts/docs/doc-lines.mjs --check --staged # 规范正文体量软预算：已有过提醒线（>800 行）的文档不得增长、新增 / 未过线文档超过 1000 行即红；`--check` 判定档只看暂存面（8047）
 ✅ node scripts/gates/check-import-alias.cjs --staged # import 别名只有一种前缀 `~`（R13，见 §12.8.0）；`--staged` 见下 13.5.8.2
 ✅ node scripts/gates/check-app-port-vectors.cjs   # 端口推导跨语言一致性（见 launch-and-build §1.1）
 ✅ node scripts/gates/check-ui-primitives.cjs --staged # UI 基元复用棘轮（见 16 §16.2.3；`--staged` = 只碰了 `src/` 下的扫描根才扫，见下 13.5.8.2）

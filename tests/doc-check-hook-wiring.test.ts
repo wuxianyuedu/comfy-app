@@ -899,8 +899,8 @@ const FORM_PREPASS: ReadonlyArray<readonly [string, string]> = [
   /* 文档引用与权威源一致（`check-doc-references.cjs` = `pnpm doc:check`）：纯文本、零网络、0.3s；
    * 此前挂在平台侧（§13.5.17），现在回到提交这一跳 —— 「秒级 + 判这次提交自身的形态」正是 D0 的入选口径。 */
   ["文档引用与权威源一致", "node scripts/gates/check-doc-references.cjs"],
+  ["规范正文体量软预算", "node scripts/docs/doc-lines.mjs --check --staged"],
 ];
-
 /* ISSUE #5595：8 条全库扫描判据从串行 D0 原样挪进 D 组（命令一字未改）。
  * 慢机实测合计 323s，留在 D0 等于每一次提交都付满整组墙钟；推送/CI 仍执行。 */
 const MOVED_TO_D: ReadonlyArray<readonly [string, string]> = [

@@ -14,6 +14,9 @@
  *                 命中文档面或**权威源面**（`scripts/docs/doc-check-face.mjs`：它从源码 /
  *                 配置现读的那几份）才跑，碰 `AGENTS.md` 那张改动范围表或它的数据源时
  *                 按需加跑 `scripts/docs/doc-reading-table.mjs --check`
+ *   ②b doc-lines → `scripts/docs/doc-lines.mjs --check`（软预算执行者 8047）；改动面
+ *                 命中规范正文（`docs/standards/**`）才跑，判存量过线不得增长、新增不得
+ *                 超过 1000 行
  *   ③ lint      → oxlint，旗标取自 `package.json` 的 `lint:oxlint`（同一份判决配置、
  *                 `--type-aware`、`--deny-warnings`），目标换成改动面里的源码文件
  *   ④ typecheck → `pnpm run typecheck`（`next-types-clean` + `next typegen` + `tsc --noEmit`，
@@ -38,7 +41,7 @@
  * 用法：
  *   pnpm verify:changed                       按相对基线的改动面（含工作区）跑各档
  *   pnpm verify:changed --changed a.ts b.ts  显式点名改动面（改名旧侧自己给；此时 format 档跳过）
- *   pnpm verify:changed --no-tests           只跑 format / docs / lint / typecheck
+ *   pnpm verify:changed --no-tests           只跑 format / docs / doc-lines / lint / typecheck
  *   pnpm verify:changed --workers 4          本地并发（缺省 1）
  *   pnpm verify:changed --json               机器可读（逐步读数 + 退码）
  *   pnpm verify:changed --help
@@ -54,10 +57,17 @@ import { gateResult } from "../lib/gate.mjs";
 import { repoRoot } from "../lib/git.mjs";
 import { resolveBinEntryByName } from "../lib/package-bin-entry.mjs";
 import { runGateStep, runPnpmSync } from "../lib/proc.mjs";
-import { DOC_FACE, READING_TABLE_FACE, docFaceHits, faceHits } from "../docs/doc-check-face.mjs";
+import {
+  DOC_FACE,
+  DOC_LINES_FACE,
+  READING_TABLE_FACE,
+  docFaceHits,
+  docLinesFaceHits,
+  faceHits,
+} from "../docs/doc-check-face.mjs";
 import { lintArgvOf } from "../gates/recompute-lint.mjs";
 
-export { DOC_FACE, READING_TABLE_FACE, docFaceHits, faceHits };
+export { DOC_FACE, DOC_LINES_FACE, READING_TABLE_FACE, docFaceHits, docLinesFaceHits, faceHits };
 
 const ROOT = repoRoot(import.meta.dirname);
 const TAG = "[verify:changed]";
@@ -275,6 +285,37 @@ export function runDocReadingTable(files, root = ROOT) {
 }
 
 /**
+ * 跑 doc-lines 档（`doc-lines.mjs --check`）：规范正文的体量软预算执行者。
+ *
+ * 改动面没碰 `docs/standards/**` 时按面跳过；`--check` 退 1 = 存量过线文档增长 /
+ * 新增或未过线文档超过 1000 行，退 2 = 读不到改动面或基线（没跑成），两态都不冒充绿。
+ *
+ * @param {string[]} files
+ * @param {string} [root] 仓库根
+ * @returns {{code: number, detail: string, tail: string}}
+ */
+export function runDocLines(files, root = ROOT) {
+  if (!docLinesFaceHits(files)) {
+    return {
+      code: 0,
+      detail: "改动面没碰规范正文（docs/standards/**）—— 按面未触及跳过",
+      tail: "",
+    };
+  }
+  const r = runGateStep(process.execPath, ["scripts/docs/doc-lines.mjs", "--check"], {
+    cwd: root,
+    timeoutMs: STEP_BUDGET_MS,
+    echo: false,
+  });
+  const out = `${r.stdout}\n${r.stderr}`;
+  return {
+    code: codeOf(r),
+    detail: headOf(out) || "doc-lines.mjs --check",
+    tail: tailOf(out),
+  };
+}
+
+/**
  * 跑 lint 档（oxlint，目标 = 改动面里的源码）。
  *
  * @param {string[]} targets
@@ -384,7 +425,7 @@ function main(argv) {
   if (args.help) {
     process.stdout.write(
       "用法：pnpm verify:changed [--changed <路径…>] [--no-tests] [--workers <n>] [--json]\n" +
-        "  按改动面串跑 format / docs / doc-table / lint / typecheck / 受影响用例（每档都调既有执行者）。\n" +
+        "  按改动面串跑 format / docs / doc-lines / doc-table / lint / typecheck / 受影响用例（每档都调既有执行者）。\n" +
         "  退出码：0 全绿 / 1 有档红 / 2 没跑起来或改动面为空（不冒充绿）。\n",
     );
     return 0;
@@ -439,6 +480,7 @@ function main(argv) {
     });
   }
   push("docs", runDocReferences(files));
+  push("doc-lines", runDocLines(files));
   push("doc-table", runDocReadingTable(files));
   push("lint", runLint(sourceTargetsOf(files)));
   push("typecheck", runTypecheck());
