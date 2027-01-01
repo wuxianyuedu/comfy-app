@@ -9,15 +9,15 @@
 
 ### 18.1 现状：为什么 lib 曾是盲区
 
-| 门禁类别       | 脚本                                                                                                                                         | 对 `src/lib` 的实际效力                                                                                                                                                                               |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 分层边界       | `eslint-plugin-boundaries`                                                                                                                   | **盲区**：`elements` 只声明了 `src/server`、`src/lib/core`、`src/lib/db`、`src/components`、`src/features`；`src/lib/comfyui`、`workshop`、`film`、`llm` 不属于任何 element，靠 `default: allow` 放行 |
-| 复杂度（文件） | `check-file-structure.cjs` R5                                                                                                                | **硬闸**：超 900 行即阻断（ISSUE #1811 之前是「只提醒」→ 棘轮，两级都不够 —— 前者是一屏里的一行字，后者在基线归零后只剩一条登记通道，见 §18.5）                                                       |
-| 复杂度（函数） | `check-function-length.cjs`                                                                                                                  | 覆盖**已声明的函数 + 无名字的块体**（IIFE / 回调 / 闭包，见 12 §12.13.2）；跨行签名（`React.memo(function …)`）也在射程内                                                                             |
-| 视图/逻辑分离  | `check-ui-logic-separation.cjs`                                                                                                              | **不覆盖**：只扫 `src/components/**` 与 `src/app/**`                                                                                                                                                  |
-| 客户端安全     | `scripts/gates/scan/lib-node-only-scan.mjs`（用例 `tests/client-bundle-node-builtins.test.ts` / `tests/lib-node-only-declarations.test.ts`） | **覆盖**：从**全 `src/**`** 的 `"use client"` 入口做可达性 DFS，且只在 `server-only` / `.server.ts` 处停（`"use client"` 继续走）—— 判据只有这一份实现，见 §18.11.1                                   |
-| 覆盖率         | `vitest.config.ts` `thresholds`                                                                                                              | `src/lib/**` 已纳入 `include`，但**只给 5 个文件**设了门槛                                                                                                                                            |
-| 格式           | prettier（审计当时的格式化器；现在役 oxfmt）                                                                                                 | 未接入门禁（全库未过；`src/lib` 178 个）—— **已闭环**：下方台账「格式」那一行，现为硬闸（13 §13.5；判据 `scripts/gates/check-format.cjs`）                                                            |
+| 门禁类别       | 脚本                                                                                                                                         | 对 `src/lib` 的实际效力                                                                                                                                                                           |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 分层边界       | `eslint-plugin-boundaries`                                                                                                                   | **盲区**：`elements` 只声明了 `src/server`、`src/lib/core`、`src/lib/db`、`src/components`、`features`；`src/lib/comfyui`、`workshop`、`film`、`llm` 不属于任何 element，靠 `default: allow` 放行 |
+| 复杂度（文件） | `check-file-structure.cjs` R5                                                                                                                | **硬闸**：超 900 行即阻断（之前是「只提醒」→ 棘轮，两级都不够 —— 前者是一屏里的一行字，后者在基线归零后只剩一条登记通道，见 §18.5）                                                               |
+| 复杂度（函数） | `check-function-length.cjs`                                                                                                                  | 覆盖**已声明的函数 + 无名字的块体**（IIFE / 回调 / 闭包，见 12 §12.13.2）；跨行签名（`React.memo(function …)`）也在射程内                                                                         |
+| 视图/逻辑分离  | `check-ui-logic-separation.cjs`                                                                                                              | **不覆盖**：只扫 `src/components/**` 与 `src/app/**`                                                                                                                                              |
+| 客户端安全     | `scripts/gates/scan/lib-node-only-scan.mjs`（用例 `tests/client-bundle-node-builtins.test.ts` / `tests/lib-node-only-declarations.test.ts`） | **覆盖**：从**全 `src/**`** 的 `"use client"` 入口做可达性 DFS，且只在 `server-only` / `.server.ts` 处停（`"use client"` 继续走）—— 判据只有这一份实现，见 §18.11.1                               |
+| 覆盖率         | `vitest.config.ts` `thresholds`                                                                                                              | `src/lib/**` 已纳入 `include`，但**只给 5 个文件**设了门槛                                                                                                                                        |
+| 格式           | prettier（审计当时的格式化器；现在役 oxfmt）                                                                                                 | 未接入门禁（全库未过；`src/lib` 178 个）—— **已闭环**：下方台账「格式」那一行，现为硬闸（13 §13.5；判据 `scripts/gates/check-format.cjs`）                                                        |
 
 **根因一句话**：门禁是「按目录清单」声明的，而 `src/lib` 不在任何清单里。
 
@@ -537,7 +537,7 @@ promise，整段在一个宏任务的微任务排空内完成）——这是一�
 持锁，其它请求的语句插进同一连接的未提交事务——读到未提交数据、被并进他人事务提交、
 或 `cannot start a transaction within a transaction` 后被连坐回滚。
 
-**机器保证（#4734 落地形态）**：`src/lib/sqlite-tx-guard.ts` 在驱动代理层记账事务的
+**机器保证（落地形态）**：`src/lib/sqlite/sqlite-tx-guard.ts` 在驱动代理层记账事务的
 开/关窗口（`trackTxLifecycle`），并用 `AsyncLocalStorage` 给事务回调的整条 await 链打
 作用域（`withSqliteTxGuard` 包住 drizzle 实例的 `.transaction`）。事务打开期间，凡是不在
 该作用域上的语句一律**当场抛错**（`guardStatement`）——插队者响亮失败，而不是静默
@@ -670,7 +670,7 @@ promise，整段在一个宏任务的微任务排空内完成）——这是一�
 
 ### 18.13 安全敏感的渲染器换库：`markdown` 域的由来（ISSUE #1329）
 
-`src/lib/comfyui/markdown.ts`（384 行）是一套**自研 markdown 渲染器**：手写
+原先 `src/lib/comfyui` 下那套 384 行自研 markdown 渲染器：手写
 「整串 HTML 转义 → 按自己认得的语法拼回标签 → `href` 过 URL scheme 白名单」。
 它的输出直进 `dangerouslySetInnerHTML`，因此它实际上是**唯一**挡在用户内容与 DOM
 之间的东西。迁到 `marked` + `DOMPurify` 之后成了 `src/lib/markdown/**`。

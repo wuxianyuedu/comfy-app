@@ -878,7 +878,7 @@ better-sqlite3 实例），而 `$reset` / `$tables` / 六个 `seed*` 本来就�
 3. **等锁预算只能落在重试层**：`BEGIN IMMEDIATE` 撞上并发写事务时是**立刻**抛 `SQLITE_BUSY`
    （Next 侧刻意不给 `createClient({ timeout })`，理由见 §7.6：libsql 的语句执行是同步的，
    等锁多少毫秒就是本进程停摆多少毫秒）。这一族的具名预算是 `SETTINGS_DB_WRITE`
-   （3 次、基数 40ms、封顶 200ms），循环体的唯一实现是 `src/lib/sqlite-busy-retry.ts`
+   （3 次、基数 40ms、封顶 200ms），循环体的唯一实现是 `src/lib/sqlite/sqlite-busy-retry.ts`
    —— 同一段八行循环此前在 `sqlite-pragmas.ts` 与 `comfyui/executor-write-retry.ts` 各写一遍，
    第三处不再写（§12.18）。它抽的只是三处逐字相同的那一半，**不是** `retryAsync`
    那种把域逻辑塞进回调的通用件（`retry-policy.ts` 文件头反对的正是后者）。
@@ -890,7 +890,7 @@ better-sqlite3 实例），而 `$reset` / `$tables` / 六个 `seed*` 本来就�
 所以「能不能用」从来不是问题；问题是**把运行时主驱动换成它**能不能删掉载荷里那 8.5 MB 原生件、
 并顺手解掉 §7.3 那批「非本平台 `@libsql/*` 变体」的拷贝告警。那一格另立 **ISSUE #2579** 跟踪，它必须重验的语义
 清单写在那张单里（`file:` 客户端是连接池 ⇒ 开机 PRAGMA 只覆盖当时借到的那条连接、
-`createClient({ timeout })` 的等锁预算与 250ms 那格实测、`src/lib/sqlite-pragmas.ts` 的四处站点、
+`createClient({ timeout })` 的等锁预算与 250ms 那格实测、`src/lib/sqlite/sqlite-pragmas.ts` 的四处站点、
 宿主 external 三件的清单，以及 drizzle 无官方驱动 ⇒ 同样要 `sqlite-proxy` 适配 + 事务语义显式实现）。
 
 **#2579 的评估结论（2026-11-05，探针与本仓真构建实测）：换，按下面四件条件落地。**

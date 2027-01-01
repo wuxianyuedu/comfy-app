@@ -70,7 +70,7 @@ src/lib/comfyui/{client,instance-port,status}.ts
 落点候选按 tsconfig 的解析口径排：`x` → `x.ts` → `x.tsx` → `x.js` → `x.jsx` →
 `x/index.ts` → `x/index.tsx` → `x/index.js`。
 
-**为什么会有这一节**：这件事此前由 `scripts/devtools/repair-imports.cjs` 兜着 ——
+**为什么会有这一节**：这件事此前由一个一次性导入修复脚本兜着 ——
 它跑 `tsc --noEmit`、解析 `TS2307(file, line, module)`、试四个候选深度、选中磁盘上真实存在的那个
 再**改写**，是一套完整的「判定 + 自动修」。但它第一行自称「一次性修复脚本」、名字不叫 `check-`、
 又不在门禁链上，于是**在两张账上都不存在**：`check-gate-executors.cjs` 的例外名单用散文举例
@@ -648,7 +648,7 @@ Edge 路由 ⇒ `src/sentry.edge.config.ts` 已删除，`src/instrumentation.ts`
 （`tsc` / `eslint` / `vitest` 都照常读得懂这个字节），于是问题要到很久以后才被发现。
 
 **来源与真实事故**：这类 NUL 几乎都不是有意写进去的，而是**用 NUL 当占位符哨兵**留下的。
-本仓库当年自研的那套 markdown 渲染器（`src/lib/comfyui/markdown.ts`，
+本仓库当年自研的那套 markdown 渲染器（原 `src/lib/comfyui` 下的实现，
 已整块迁到 `src/lib/markdown/`）的行内代码暂存就是这种写法——它用 `\0CODE<n>\0`
 把已渲染的 `<code>` 片段藏起来，好让后续几步正则「看不见」代码正文。
 

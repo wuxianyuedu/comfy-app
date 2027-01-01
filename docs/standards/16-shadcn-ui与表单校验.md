@@ -75,7 +75,7 @@ ui/（工具生成，界面源码）        ← 尽量不碰
   在使用处以 `className` 覆盖（即 §16.2 允许的覆盖方式）。
 - **base-ui 差异**：`Select` 的 `onValueChange` 签名为 `(value: string | null, details) => void`，
   业务侧用空串表达「未选」时需 `value ?? ""` 收敛。
-- **顶层不建 `src/hooks/`**（§12.5）：feature 私有 hook 放 `<feature>/hooks/`，
+- **顶层不建 `hooks` 目录**（`src/` 直下，§12.5）：feature 私有 hook 放 `<feature>/hooks/`，
   跨功能复用的就近放 `lib/`。
 
 #### 16.2.2 已落地案例
