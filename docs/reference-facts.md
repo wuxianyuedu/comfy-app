@@ -204,7 +204,7 @@
 | `path.rebuild-static`       | 重建 static 入口             | `tools/build/rebuild-static.ps1`      | 入口薄壳（逻辑在 tools/scripts/）                                                                                                                            |
 | `path.build-tauri-release`  | 重编壳 + 打包                | `tools/build/build-tauri-release.ps1` | 重编壳入口                                                                                                                                                   |
 | `path.nvmrc`                | Node 版本                    | `.nvmrc`                              | Node LTS 约定                                                                                                                                                |
-| `path.cnb-yml`              | 平台侧流水线配置             | `.cnb.yml`                            | 跑在根组织自托管节点（标签 `win`）上的门禁；两次取向反转见规范 §13.5.3                                                                                       |
+| `path.cnb-yml`              | 平台侧流水线配置             | `.cnb.yml`                            | 跑在根组织自托管节点（标签 `win`）上的门禁；两次取向反转见规范 13 §13.5                                                                                      |
 
 ---
 
@@ -319,12 +319,12 @@
 由 `checkLedgerCommands()` 判，它的遍历集合是 `[AGENTS_MD_PATH, ...SCOPED_DOCS]` ——
 把 AGENTS.md 一起遍历，而 AGENTS.md **刻意不进** `SCOPED_DOCS`：进则被
 `render-doc-placeholders` 复制成 `docs/generated/AGENTS.md`，产物里没有 {{占位符}} 需要替换、
-只是同一份内容，反而误导读者去改产物（规范 §13.5.5「禁止手改生成物」）。那条判据已带
+只是同一份内容，反而误导读者去改产物（规范 拆篇前的 13 §13.5（查 git 历史）「禁止手改生成物」）。那条判据已带
 说明性引用豁免（同句出现「改为 / 修正 / pnpm / 禁止 / 违反」放行），无需为本节单开新判据。
 
 守卫的执行者现在在**平台侧**：`.cnb.yml` 的「文档引用与权威源一致」那一格（ISSUE #1975 把它
 从 pre-commit 挪走——它判的是读者面的一致性、挡不住任何一次代码回归，逐条实测与口径见
-规范 §13.5.17）。本地这一格**不再随每次提交自动跑**，所以改完 AGENTS.md 或调整
+规范 13 §13.5 的「文档引用与权威源一致」那一行）。本地这一格**不再随每次提交自动跑**，所以改完 AGENTS.md 或调整
 `docs/standards/**` 章节号后要自己跑一次 `pnpm doc:check`，别把它读成「提交时会顺带判」。
 回归测试见 `tests/check-doc-references.test.ts`「AGENTS.md ↔ standards 漂移守卫」段。
 
@@ -390,7 +390,7 @@
 测试基建 / 为什么」等纠正词，视为在说明而不是在下命令。
 
 执行者与其余几族同格：平台侧 `.cnb.yml` 的「文档引用与权威源一致」，本地出口
-`pnpm doc:check`（它不随每次提交自动跑，理由见 §3.6 末段与规范 §13.5.17）。
+`pnpm doc:check`（它不随每次提交自动跑，理由见 §3.6 末段与规范 13 §13.5 的「文档引用与权威源一致」那一行）。
 回归测试 `tests/check-doc-references.test.ts`「用户面文档不许教跑不通的驱动」那一段（5 条）：
 两形命令各判红、说明句放行、`main()` 里在场，以及**基线那条绿不许是空面** ——
 它先断言面内确有散文提及那个名字，再断言绿，否则有人删掉那两句说明之后，

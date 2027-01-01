@@ -340,7 +340,7 @@ pnpm check:standalone                          # 真数产物：不该有的 + �
 在仓内任何配置里落地（仓库里没有 `tag` 事件键，只有 `pull_request` / `push` / `crontab` /
 `web_trigger_package`，见 §7.7 那张表与 `.cnb.yml` 头注）。今天的发布档只有两条触发口
 （`crontab: 0 2 * * *` 定时 + `web_trigger_package` 手点按钮，见上），且**只打 Windows 桌包**：
-`.cnb.yml` 的 runner 是单台 16 核自托管 Windows 节点（§13.5.3 那张对照表），macOS / Linux
+`.cnb.yml` 的 runner 是单台 16 核自托管 Windows 节点（13 §13.5 那张对照表），macOS / Linux
 没有构建节点，也没有签名凭据（P0-6：`bundle` 的 `windows` / `macOS` 两个键压根不存在，等证书）。
 `scripts/build/publish-desktop-bundle.mjs` 的判据口径（「发布失败 ≠ 今天没有新包」、逐平台清掉旧库重发）
 已经只认 Windows 这一条路径。
@@ -358,7 +358,7 @@ pnpm check:standalone                          # 真数产物：不该有的 + �
 
 **为什么与 00:00 那一跑错开两小时**：这一档会把这台机压到满载（cargo 一段 + WiX `light`
 一段），而每日清单的最后那一格 `每日单元测试` 正是「唯一会因这台机器的负载而红的格子」。
-叠上去得到的不是两条结论，是一份不可信的读数 —— **并发在场时墙钟不可读**（§13.6.4.1），
+叠上去得到的不是两条结论，是一份不可信的读数 —— **并发在场时墙钟不可读**（13 §13.6.4），
 这条口径在这里同样成立，别拿这一档的耗时去校准别的档。
 
 **这一档不重抄任何判据**：清单是「装依赖 → 壳工具链自证 → 工具预置 → `pnpm tauri build` → 发布」，而
@@ -603,7 +603,7 @@ ComfyAPP-portable.zip
 
 **三个候选的裁决**：候选 A（无效文件为每个到达事件伪造一条没声明事件的空 run）**成立**——它同时解释
 「`event=push` 却 0 job」与「修好后同样 push 却零 run」；候选 B（镜像格 `git push --force HEAD:refs/heads/master`
-属 `push` 事件定义面，head_sha 与本仓逐字一致，见 §13.5.34）只是**push 事件的来源**；候选 C
+属 `push` 事件定义面，head_sha 与本仓逐字一致，见 `.github/workflows/master-gate.yml`）只是**push 事件的来源**；候选 C
 （#5 那批文件其实有效）可排除——#5 起文件已带顶层 `runner.temp`，是坏的。
 
 **可复做的判断口径**（下次再看到「workflow 长出它没声明的事件的 run」）：
@@ -617,7 +617,7 @@ ComfyAPP-portable.zip
    要验「push 到底有没有发生」，去看同一仓库里 `on: push` 的 workflow（本例 `master-gate.yml`）有没有
    对应 run，别拿这条坏 workflow 的 run 列表当事件流水。
 
-> 这条不进门禁：`event` 是平台侧事实、判据自身不做网络请求（§13.5.13 的口径），
+> 这条不进门禁：`event` 是平台侧事实、判据自身不做网络请求（`scripts/gates/check-deps-freshness.mjs` 的口径），
 > 且它只在「文件坏掉」这一形出现、有确定的注解形状可指到行，写进口径比再写一条扫描器合适
 > （硬规则 24 末句：怪癖的归宿是单子/口径，不是第二套判定）。
 
