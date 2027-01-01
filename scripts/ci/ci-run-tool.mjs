@@ -42,6 +42,8 @@ import { exitCodeFromTermination } from "./ci-cp936-exit.mjs";
 import { renderTreeReadout, treeIdentity } from "./ci-tree-readout.mjs";
 import { resolveBinEntryByName } from "../lib/package-bin-entry.mjs";
 import { isFullSha } from "../lib/sha-shape.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const NOT_RUN_EXIT = 2;
 const USAGE =
@@ -303,7 +305,7 @@ function programMjsOf(entry, faceFile) {
   return { total: all.length, inRepo: all.filter((line) => !line.includes("node_modules")) };
 }
 
-const rest = process.argv.slice(2);
+const rest = scriptArgs();
 let root = path.resolve(import.meta.dirname, "../..");
 if (rest[0] === "--root") {
   const given = rest[1];
@@ -379,7 +381,7 @@ if (result.error) {
  * 只留工具名，看不出解析到了哪一份 —— 而本单要防的正是「两份编译器混成一份」。
  * 放在子进程跑完之后，避免抢它前面的输出位置。 */
 const pkgLabel = packageLabelOf(entry);
-process.stdout.write(`[ci-run-tool] 实际执行：node ${entry}${pkgLabel ? `（${pkgLabel}）` : ""}\n`);
+writeStdout(`[ci-run-tool] 实际执行：node ${entry}${pkgLabel ? `（${pkgLabel}）` : ""}\n`);
 /* 判决面读数（ISSUE #3041）：编译器那一格过去只念得出二进制，念不出「按哪份 tsconfig
  * 判」—— 平台与本机对同一批报错给出相反读数时（#2990 的六条只在平台显形），第一问
  * 就是「两边判的是不是同一份面」。`tsc` 不带 `-p` 时用的是 **cwd 的 tsconfig.json**，
@@ -393,10 +395,10 @@ if (name === "tsc" || name === "tsgo") {
       ? "；内容读不到"
       : `；include: ${globs.include === "" ? "（未给 ⇒ tsc 默认全收）" : globs.include}` +
         `；exclude: ${globs.exclude === "" ? "（未给）" : globs.exclude}`;
-  process.stdout.write(`[ci-run-tool] 判决面：${face.face}（${via}${tail}）\n`);
+  writeStdout(`[ci-run-tool] 判决面：${face.face}（${via}${tail}）\n`);
   /* sha 读数（ISSUE #3041 跟笔）：判决面只说「按哪份配置判」，不说「按哪一棵树判」；
    * 平台合成合并预览下两者的差别正是行号对不上 PR 顶端的原因 ⇒ 一起念。 */
-  process.stdout.write(`[ci-run-tool] ${treeReadoutOf(process.cwd(), process.env)}\n`);
+  writeStdout(`[ci-run-tool] ${treeReadoutOf(process.cwd(), process.env)}\n`);
   /* 程序图读数（ISSUE #3049）：主面对 `.mjs` 的覆盖走的是 allowJs+checkJs 的 import
    * 通道（登记见 §13.5.14.1），它只存在于 tsc 的 program 行为里 —— #3041 的误诊现场
    * 就是照「主面不含 `.mjs`」这句去推的。红跑之后把 program 里的 .mjs 念出来，
@@ -404,7 +406,7 @@ if (name === "tsc" || name === "tsgo") {
   if ((result.status ?? 1) !== 0) {
     const mjs = programMjsOf(entry, face.face);
     if (mjs === null) {
-      process.stdout.write(
+      writeStdout(
         "[ci-run-tool] 程序图读数取不到（--listFilesOnly 没跑成）—— 读数缺一格，不影响判定\n",
       );
     } else {
@@ -414,7 +416,7 @@ if (name === "tsc" || name === "tsgo") {
         .join("、");
       const more = mjs.inRepo.length > 8 ? ` … 共 ${mjs.inRepo.length} 份仓内` : "";
       const repoPart = mjs.inRepo.length ? `，仓内：${shown}${more}` : "";
-      process.stdout.write(
+      writeStdout(
         `[ci-run-tool] 程序图里的 .mjs：共 ${mjs.total} 份${repoPart}` +
           `（allowJs+checkJs 经 import 图把被引到的 .mjs 拉进主面，零容忍；` +
           `.mjs 全量面归 tsconfig.scripts.json 的棘轮，见 §13.5.14.1）\n`,

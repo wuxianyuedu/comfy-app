@@ -5,12 +5,13 @@
  * `.ps1` 薄入口只负责定位仓库根并把工具 id 与原始参数交给本文件；真正的执行目标、
  * 参数映射、默认参数与运行期白名单全部来自 `tools/tools.registry.json`。
  */
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
 import { echoCommandLine } from "../launcher-core/command-echo.mjs";
 import { pnpmInvocation, powershellHost } from "../launcher-core/shell.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { runCommand } from "../lib/proc.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const REGISTRY_REL = "tools/tools.registry.json";
@@ -119,7 +120,7 @@ function listTools(registry) {
 }
 
 function main() {
-  const [id, ...rawArgs] = process.argv.slice(2);
+  const [id, ...rawArgs] = scriptArgs();
   if (!id || id === "--help" || id === "-h") {
     printUsage();
     process.exitCode = id ? 0 : 2;
@@ -146,11 +147,12 @@ function main() {
     return;
   }
   echoCommandLine(invocation.command, invocation.args);
-  const result = spawnSync(invocation.command, invocation.args, {
+  const result = runCommand(invocation.command, invocation.args, {
     cwd: ROOT,
     env: process.env,
     stdio: "inherit",
-    shell: false,
+    timeoutMs: 0,
+    echo: false,
   });
   if (result.error) {
     console.error(`[ERROR] 启动失败：${result.error.message}`);

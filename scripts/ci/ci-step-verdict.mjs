@@ -43,6 +43,8 @@ import { resolve } from "node:path";
 
 import { stripAnsiSgr } from "./ci-ansi.mjs";
 import { isFailureEvidenceLine } from "../ship/ship-ga-logs-digest.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 /** 本仓的「没判」退出码（与 `premerge-check.mjs` / `ci-heavy-gates.mjs` 同源口径）。 */
 export const INCONCLUSIVE_CODE = 2;
@@ -310,7 +312,7 @@ async function runChild(cmd) {
      * @param {string | Buffer} chunk
      */
     const forward = (chunk) => {
-      process.stdout.write(chunk);
+      writeStdout(chunk);
       for (const line of String(chunk).split("\n")) {
         if (line.trim() === "") {
           continue;
@@ -331,7 +333,7 @@ async function runChild(cmd) {
 }
 
 async function main() {
-  const { label, marker, cmd, summaryTitle } = parseCli(process.argv.slice(2));
+  const { label, marker, cmd, summaryTitle } = parseCli(scriptArgs());
   if (cmd.length === 0) {
     console.error(
       "用法：node scripts/ci/ci-step-verdict.mjs --label <名> [--inconclusive-marker <标记>] [--summary-title <页标题>] -- <命令...>",

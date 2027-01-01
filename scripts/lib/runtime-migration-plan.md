@@ -10,13 +10,13 @@
 
 ## 进度
 
-- 待迁移面：**691 份** = 仍待迁（命中至少一条形态）**218 份** + 干净（一条都不占）**473 份**
-- 其中已 import 公共层的脚本：**86 / 691 份**（与上一行的两类口径不同、可重叠，**不可相加**）
-- 三条形态命中合计：**320 份次**（较上一批 −85）
+- 待迁移面：**691 份** = 仍待迁（命中至少一条形态）**131 份** + 干净（一条都不占）**560 份**
+- 其中已 import 公共层的脚本：**167 / 691 份**（与上一行的两类口径不同、可重叠，**不可相加**）
+- 三条形态命中合计：**183 份次**（较上一批 −137）
 
-- `spawnDirect`（直连 child_process（spawnSync / execFileSync））：剩余 **61 份** · 上一批 73 份 · 较上批 −12 → `lib/proc.mjs 的 runCommand / runGateStep`
-- `stdoutWrite`（裸 process.stdout.write）：剩余 **99 份** · 上一批 140 份 · 较上批 −41 → `lib/gate.mjs 的 emitGateResult / formatGateJson / writeStdout`
-- `argvSlice`（自取 process.argv.slice(2)）：剩余 **160 份** · 上一批 192 份 · 较上批 −32 → `lib/cli.mjs 的 scriptArgs / hasFlag / getArgValue / parseCliArgs`
+- `spawnDirect`（直连 child_process（spawnSync / execFileSync））：剩余 **36 份** · 上一批 61 份 · 较上批 −25 → `lib/proc.mjs 的 runCommand / runGateStep`
+- `stdoutWrite`（裸 process.stdout.write）：剩余 **49 份** · 上一批 99 份 · 较上批 −50 → `lib/gate.mjs 的 emitGateResult / formatGateJson / writeStdout`
+- `argvSlice`（自取 process.argv.slice(2)）：剩余 **98 份** · 上一批 160 份 · 较上批 −62 → `lib/cli.mjs 的 scriptArgs / hasFlag / getArgValue / parseCliArgs`
 
 「上一批」= 上一次 `--update` **收紧前**记的读数（基线的 `previous` 字段）；`--update` 是「一批做完」唯一的落账动作，`previous` 只在真降了的时候才换。
 
@@ -39,8 +39,8 @@
 
 ### B3 · 流水线与开发者工具（ci / devtools）（风险 中 · 目标第 3 周）
 
-- 剩余：**87 份**（stdoutWrite 50 / argvSlice 62 / spawnDirect 25）
-- 域：`ci` 44 份 · `devtools` 43 份
+- 剩余：**0 份**
+- 域：
 - 为什么这一批：这两片是平台格与本地钩子的执行者，改错了会直接拦住别人的提交，所以放中段并单独一批。
 
 ### B4 · 判据本体（gates）（风险 高 · 目标第 4 周）
@@ -75,15 +75,13 @@
 
 ## 三条形态的读数
 
-- `spawnDirect` — 直连 child_process（spawnSync / execFileSync）：**61 份** → `lib/proc.mjs 的 runCommand / runGateStep`
-- `stdoutWrite` — 裸 process.stdout.write：**99 份** → `lib/gate.mjs 的 emitGateResult / formatGateJson / writeStdout`
-- `argvSlice` — 自取 process.argv.slice(2)：**160 份** → `lib/cli.mjs 的 scriptArgs / hasFlag / getArgValue / parseCliArgs`
+- `spawnDirect` — 直连 child_process（spawnSync / execFileSync）：**36 份** → `lib/proc.mjs 的 runCommand / runGateStep`
+- `stdoutWrite` — 裸 process.stdout.write：**49 份** → `lib/gate.mjs 的 emitGateResult / formatGateJson / writeStdout`
+- `argvSlice` — 自取 process.argv.slice(2)：**98 份** → `lib/cli.mjs 的 scriptArgs / hasFlag / getArgValue / parseCliArgs`
 
 ## 按域待迁移份数
 
 - `gates`（本地 / 平台门禁）：115 份
-- `ci`（CI 流水线机制）：44 份
-- `devtools`（开发者工具）：43 份
 - `<top>`（顶层单件入口）：8 份
 - `launcher-core`（启动编排（壳 / 端口 / 进程））：8 份
 
@@ -206,99 +204,6 @@
 - `scripts/gates/shell-gate.mjs` — stdoutWrite
 - `scripts/gates/spawn-shell-scan.mjs` — stdoutWrite
 - `scripts/gates/ui-primitives-gate-parts.cjs` — argvSlice
-
-### ci（CI 流水线机制）— 44 份
-
-- `scripts/ci/ci-affected-tests.mjs` — stdoutWrite
-- `scripts/ci/ci-attribute.mjs` — argvSlice / stdoutWrite
-- `scripts/ci/ci-build-cache-slot.mjs` — stdoutWrite
-- `scripts/ci/ci-build-readout.mjs` — argvSlice
-- `scripts/ci/ci-code-scanning-triage.mjs` — argvSlice
-- `scripts/ci/ci-console-encoding.mjs` — spawnDirect
-- `scripts/ci/ci-cp936-exit-support.mjs` — argvSlice / spawnDirect
-- `scripts/ci/ci-cp936-exit.mjs` — argvSlice / stdoutWrite
-- `scripts/ci/ci-cp936-write.mjs` — spawnDirect
-- `scripts/ci/ci-daily-build.mjs` — argvSlice
-- `scripts/ci/ci-daily-failure-issue.mjs` — argvSlice
-- `scripts/ci/ci-dependabot-triage.mjs` — argvSlice
-- `scripts/ci/ci-dependency-update-git.mjs` — spawnDirect
-- `scripts/ci/ci-dependency-update-pr.mjs` — argvSlice / stdoutWrite
-- `scripts/ci/ci-ga-daily-failure-issue.mjs` — argvSlice
-- `scripts/ci/ci-ga-desktop-relay.mjs` — argvSlice
-- `scripts/ci/ci-ga-dispatch.mjs` — argvSlice
-- `scripts/ci/ci-ga-failure-logs.mjs` — argvSlice
-- `scripts/ci/ci-ga-logs-on-demand.mjs` — argvSlice
-- `scripts/ci/ci-ga-logs-relay.mjs` — argvSlice
-- `scripts/ci/ci-ga-verdict-attendance.mjs` — argvSlice
-- `scripts/ci/ci-ga-verdict-callback.mjs` — argvSlice
-- `scripts/ci/ci-github-verdict-decide.mjs` — argvSlice / stdoutWrite
-- `scripts/ci/ci-heavy-gates.mjs` — stdoutWrite
-- `scripts/ci/ci-image-plan.mjs` — argvSlice / stdoutWrite
-- `scripts/ci/ci-install-deps.mjs` — spawnDirect / stdoutWrite
-- `scripts/ci/ci-log.mjs` — stdoutWrite
-- `scripts/ci/ci-mirror-drift.mjs` — argvSlice / spawnDirect
-- `scripts/ci/ci-mirror-egress-issue.mjs` — argvSlice
-- `scripts/ci/ci-mirror-retry-policy.mjs` — spawnDirect
-- `scripts/ci/ci-nsis-tool-probe.mjs` — spawnDirect / stdoutWrite
-- `scripts/ci/ci-pr-failure-issue.mjs` — argvSlice
-- `scripts/ci/ci-print-log-chunk.mjs` — argvSlice / stdoutWrite
-- `scripts/ci/ci-probe-lock-readout.mjs` — stdoutWrite
-- `scripts/ci/ci-run-tool.mjs` — argvSlice / stdoutWrite
-- `scripts/ci/ci-step-verdict.mjs` — argvSlice / stdoutWrite
-- `scripts/ci/ci-token-scopes.mjs` — argvSlice
-- `scripts/ci/ci-toolchain-browser-fetch-parts.mjs` — stdoutWrite
-- `scripts/ci/ci-toolchain-browser-fetch.mjs` — spawnDirect
-- `scripts/ci/ci-toolchain-browser-reach.mjs` — spawnDirect / stdoutWrite
-- `scripts/ci/ci-toolchain-pnpm.mjs` — spawnDirect
-- `scripts/ci/ci-toolchain-python-parts.mjs` — spawnDirect
-- `scripts/ci/ci-toolchain-python-support.mjs` — spawnDirect
-- `scripts/ci/ci-toolchain-selfcheck.mjs` — spawnDirect
-
-### devtools（开发者工具）— 43 份
-
-- `scripts/devtools/branch-clean.mjs` — argvSlice / stdoutWrite
-- `scripts/devtools/checkout-status.mjs` — argvSlice / stdoutWrite
-- `scripts/devtools/create-app-shortcut.mjs` — argvSlice / spawnDirect
-- `scripts/devtools/deps-install-ipv4.mjs` — argvSlice / stdoutWrite
-- `scripts/devtools/deps-triage.mjs` — argvSlice / stdoutWrite
-- `scripts/devtools/deps-unused.mjs` — argvSlice / spawnDirect
-- `scripts/devtools/dev-clean.mjs` — argvSlice / stdoutWrite
-- `scripts/devtools/dev-log.mjs` — argvSlice / stdoutWrite
-- `scripts/devtools/dev-status.mjs` — argvSlice / stdoutWrite
-- `scripts/devtools/diag-pack.mjs` — argvSlice / spawnDirect / stdoutWrite
-- `scripts/devtools/dns-check.mjs` — argvSlice / stdoutWrite
-- `scripts/devtools/env-init.mjs` — stdoutWrite
-- `scripts/devtools/env-preflight-cli.mjs` — argvSlice / stdoutWrite
-- `scripts/devtools/fetch-daily-shell-parts.mjs` — stdoutWrite
-- `scripts/devtools/fetch-daily-shell.mjs` — argvSlice / stdoutWrite
-- `scripts/devtools/inspect-runtime.mjs` — argvSlice / stdoutWrite
-- `scripts/devtools/license-sbom.mjs` — argvSlice / stdoutWrite
-- `scripts/devtools/logs.mjs` — argvSlice / stdoutWrite
-- `scripts/devtools/perf-report.mjs` — argvSlice / stdoutWrite
-- `scripts/devtools/perf-trace.mjs` — argvSlice / stdoutWrite
-- `scripts/devtools/prune-virtual-store.mjs` — argvSlice
-- `scripts/devtools/report-dev-cache.mjs` — argvSlice / stdoutWrite
-- `scripts/devtools/screen-render.mjs` — argvSlice / stdoutWrite
-- `scripts/devtools/screenshot.mjs` — argvSlice / stdoutWrite
-- `scripts/devtools/scripts-inventory.mjs` — argvSlice / spawnDirect
-- `scripts/devtools/setup-comfy-cli-venv.mjs` — spawnDirect / stdoutWrite
-- `scripts/devtools/ship-cleanup.mjs` — argvSlice / stdoutWrite
-- `scripts/devtools/smoke-executor-host-standalone.mjs` — spawnDirect
-- `scripts/devtools/start-tauri.mjs` — spawnDirect
-- `scripts/devtools/storage-root.mjs` — argvSlice / stdoutWrite
-- `scripts/devtools/storybook-check-cli.mjs` — argvSlice / stdoutWrite
-- `scripts/devtools/storybook-check.mjs` — spawnDirect / stdoutWrite
-- `scripts/devtools/storybook.mjs` — argvSlice / spawnDirect
-- `scripts/devtools/tool-dispatch.mjs` — argvSlice / spawnDirect
-- `scripts/devtools/tools-registry.mjs` — argvSlice
-- `scripts/devtools/tw4.mjs` — argvSlice / stdoutWrite
-- `scripts/devtools/verify-changed.mjs` — stdoutWrite
-- `scripts/devtools/version-set.mjs` — argvSlice / stdoutWrite
-- `scripts/devtools/view-timing.mjs` — argvSlice / spawnDirect
-- `scripts/devtools/vrt.mjs` — argvSlice / stdoutWrite
-- `scripts/devtools/workflow-validate.mjs` — argvSlice / stdoutWrite
-- `scripts/devtools/worktree-add.mjs` — argvSlice / stdoutWrite
-- `scripts/devtools/worktree-remove.mjs` — argvSlice / stdoutWrite
 
 ### <top>（顶层单件入口）— 8 份
 

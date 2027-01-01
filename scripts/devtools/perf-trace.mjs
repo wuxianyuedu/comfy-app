@@ -40,6 +40,8 @@ import { spawn } from "node:child_process";
 import { resolveAppPort, resolveRepoRoot } from "../app-port.mjs";
 import { runGateStep } from "../launcher-core/shell.mjs";
 import { checkBrowserReady, describeBrowserMissing } from "../../e2e/support/preflight-browser.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 /** trace 落点（相对仓库根）—— `/log/` 在 `.gitignore` 里，产物不进库。 */
 export const TRACE_DIR = path.join("log", "profiles");
@@ -404,10 +406,10 @@ export async function captureTrace(input) {
  * @returns {Promise<number>} 退出码
  */
 export async function main(io = {}) {
-  const argv = io.argv ?? process.argv.slice(2);
+  const argv = io.argv ?? scriptArgs();
   const args = parseArgs(argv);
   if (args.help) {
-    process.stdout.write(`${usage()}\n`);
+    writeStdout(`${usage()}\n`);
     return 0;
   }
   const root = io.root ?? resolveRepoRoot();
@@ -423,7 +425,7 @@ export async function main(io = {}) {
   /** @type {number | null} */
   let startedPid = null;
   if (await isAppUp(origin, { fetchImpl: io.fetchImpl })) {
-    process.stdout.write(`[profile] 复用已在跑的应用：${origin}\n`);
+    writeStdout(`[profile] 复用已在跑的应用：${origin}\n`);
   } else {
     if (!args.startServer) {
       process.stderr.write(
@@ -432,11 +434,11 @@ export async function main(io = {}) {
       );
       return 2;
     }
-    process.stdout.write(`[profile] 应用没在跑，正在起（scripts/dev.mjs，端口 ${port}）…\n`);
+    writeStdout(`[profile] 应用没在跑，正在起（scripts/dev.mjs，端口 ${port}）…\n`);
     try {
       const started = await startDevServer({ root, port, timeoutMs: args.serverTimeoutMs });
       startedPid = started.pid;
-      process.stdout.write(`[profile] 应用已就绪：${origin}\n`);
+      writeStdout(`[profile] 应用已就绪：${origin}\n`);
     } catch (error) {
       process.stderr.write(
         `[profile] ✗ 起应用失败：${error instanceof Error ? error.message : String(error)}\n`,
@@ -447,7 +449,7 @@ export async function main(io = {}) {
 
   const out = outputPathFor({ root, route: args.route, out: args.out });
   try {
-    process.stdout.write(
+    writeStdout(
       `[profile] 录 ${args.route}（加载 + 静置 ${String(args.settleMs)}ms${args.click ? ` + 点击 ${args.click}` : ""}${args.gc ? " + 强制 GC" : ""}）…\n`,
     );
     const { summary } = await captureTrace({
@@ -458,8 +460,8 @@ export async function main(io = {}) {
       gc: args.gc,
       click: args.click,
     });
-    process.stdout.write(`[profile] ✓ trace 落盘：${out}\n`);
-    process.stdout.write(`[profile] 摘要：${JSON.stringify(summary)}\n`);
+    writeStdout(`[profile] ✓ trace 落盘：${out}\n`);
+    writeStdout(`[profile] 摘要：${JSON.stringify(summary)}\n`);
   } catch (error) {
     process.stderr.write(
       `[profile] ✗ 录制失败：${error instanceof Error ? error.message : String(error)}\n`,
@@ -467,14 +469,12 @@ export async function main(io = {}) {
     return 1;
   } finally {
     if (startedPid !== null) {
-      process.stdout.write(
-        `[profile] 收掉自己起的应用：${reapDevServer({ root, pid: startedPid })}\n`,
-      );
+      writeStdout(`[profile] 收掉自己起的应用：${reapDevServer({ root, pid: startedPid })}\n`);
     }
   }
 
-  process.stdout.write(`\n${usage().split("\n怎么读")[0]}\n`);
-  process.stdout.write(
+  writeStdout(`\n${usage().split("\n怎么读")[0]}\n`);
+  writeStdout(
     "[profile] 怎么读：把 trace 文件拖进 https://ui.perfetto.dev（或 chrome://tracing），\n" +
       "[profile] 看主线程长任务（RunTask / v8.run / FunctionCall > 50ms）并展开采样栈定位函数。\n",
   );

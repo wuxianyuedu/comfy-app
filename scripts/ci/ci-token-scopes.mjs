@@ -3,7 +3,6 @@
 /**
  * `ci-token-scopes.mjs` —— 把**这一跑的 `CNB_TOKEN` 够得着哪些能力**打成读数
  * （ISSUE #2551，规范 §13.10.16）。
- *
  * ## 它要回答的那一格
  *
  * 「PR 那一族只有 `repo-code:r`」这句话在本仓被引用过十几次（#2339 / #2362 / #2365 /
@@ -62,6 +61,7 @@
  */
 import path from "node:path";
 import process from "node:process";
+import { scriptArgs } from "../lib/cli.mjs";
 
 /** 三态退码与仓内其余档同口径（`0` 有结论 / `2` 没拿到测量）。 */
 export const CODE = { OK: 0, NO_FACT: 2 };
@@ -565,7 +565,7 @@ export function formatReadout(rows, ctx) {
  * @returns {Promise<number>}
  */
 export async function main(opts = {}) {
-  const argv = opts.argv ?? process.argv.slice(2);
+  const argv = opts.argv ?? scriptArgs();
   const env = opts.env ?? process.env;
   const log =
     opts.log ??

@@ -11,10 +11,12 @@ import process from "node:process";
 
 import { initializeStorageRoot, storageMarkerPath } from "../launcher-core/storage-root.mjs";
 import { migrateStorageRoot } from "../launcher-core/storage-root-migrate.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 /** @param {string} line */
 function out(line) {
-  process.stdout.write(`${line}\n`);
+  writeStdout(`${line}\n`);
 }
 
 /** @param {string} message */
@@ -108,7 +110,7 @@ async function runMigrate(argv) {
   }
 }
 
-const [command, ...rest] = process.argv.slice(2);
+const [command, ...rest] = scriptArgs();
 if (command === "init") {
   runInit(rest);
 } else if (command === "migrate") {

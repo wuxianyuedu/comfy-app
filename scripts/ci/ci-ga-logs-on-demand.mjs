@@ -71,6 +71,7 @@ import process from "node:process";
 
 import { cnbJson, makeRunner } from "../ship/ship-exec.mjs";
 import { CODE, dispatchRequest, sendDispatch } from "./ci-ga-dispatch.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
 
 /** 本仓检出根（`scripts/` 的上一层）—— `cnb` 子进程在这里跑（与镜像格同一口径）。 */
 const ROOT = path.resolve(import.meta.dirname, "../..");
@@ -213,7 +214,7 @@ export function onDemandInputs(c) {
  * @returns {Promise<number>}
  */
 export async function main(options = {}) {
-  const { argv = process.argv.slice(2), env = process.env, ...io } = options;
+  const { argv = scriptArgs(), env = process.env, ...io } = options;
   const log = io.log ?? console.log;
   const ctx = resolveOnDemandContext(env);
   if (!ctx.ok) {
@@ -285,7 +286,7 @@ export async function main(options = {}) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
-  main({ argv: process.argv.slice(2) }).then(
+  main({ argv: scriptArgs() }).then(
     (code) => {
       process.exitCode = code;
     },

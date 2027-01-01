@@ -85,7 +85,7 @@
  *     （`commandInvocation`，它会把同目录的 `.ps1` 回退找出来）。
  *     ⇒ 这就是 `resolveShellInvocation()` 按 token 形状分两条的由来。
  *   · **转码「成功」时输出被吞掉**（第五次上平台，2026-10-16）：`writeCp936` 的默认
- *     实现是 `spawnSync(..., { input, encoding: null })` —— 那个 `null` 是**对的**
+ *     实现是 `spawnSync` 调用（`input` / `encoding: null`）—— 那个 `null` 是**对的**
  *     （要 Buffer 输出的唯一写法，见下），可它同时意味着 `spawnSync` 的 `stdio`
  *     仍是默认的 `pipe`：PowerShell 编对的那批 936 字节落进 `r.stdout` 这个 Buffer，
  *     然后**整份丢掉**。于是平台侧那条 stage 的日志**一个字都没有**（连成功时也是），
@@ -190,7 +190,7 @@ export const POST_EXIT_CLOSE_IDLE_MS = 45_000;
  * `--` 后面的每一个 token 都是**那条命令自己的**，本文件不解析、不改写 —— 这正是
  * `ci-toolchain-selfcheck.mjs` 踩过的「把探针参数拼进真命令」那一类的反面。
  *
- * @param {string[]} argv `process.argv.slice(2)`
+ * @param {string[]} argv `scriptArgs()`
  * @returns {{command: string | null, args: string[], usage: string}}
  */
 export function parseInvocation(argv) {

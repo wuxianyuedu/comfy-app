@@ -18,6 +18,8 @@ import {
   splitStreamChunk,
   writeCp936,
 } from "./ci-cp936-exit-support.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 export * from "./ci-cp936-exit-support.mjs";
 
@@ -57,7 +59,7 @@ export async function runWithCp936Exit(
   } = {},
 ) {
   const { command, args, usage } = parseInvocation(argv);
-  const emit = out ?? ((chunk) => process.stdout.write(chunk));
+  const emit = out ?? ((chunk) => writeStdout(chunk));
   if (!command) {
     emit(`${usage}\n`);
     return Promise.resolve(2);
@@ -247,7 +249,6 @@ export async function runWithCp936Exit(
        * 字节被按 936 解成乱码串，后面拿 PowerShell 再按 936 编回去只是把乱码换个
        * 编码存下来（「先解对、再编回」两段里的第一段，`ci-console-encoding.mjs`
        * 钉的是控制台那一半，这里钉的是抓子进程这一半）。 */
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
       stream.setEncoding?.("utf8");
       stream.on("data", (d) => {
         const split = splitStreamChunk(carry, String(d));
@@ -393,7 +394,7 @@ export async function runWithCp936Exit(
  * 在 Windows 上恒不相等，那段就一次都不跑（与 `ci-toolchain-selfcheck.mjs`
  * /`python-probe.mjs` 同一条处置，它们的头注记着这个形态）。 */
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
-  const code = await runWithCp936Exit(process.argv.slice(2));
+  const code = await runWithCp936Exit(scriptArgs());
   /* 退出码**必须**转出去：外壳吞掉它等于把被包那条命令的结论一起吞掉
    * （`ci-toolchain-selfcheck.mjs` 的 `main()` 返回值被丢那一次就是这么红的）。 */
   process.exit(code);

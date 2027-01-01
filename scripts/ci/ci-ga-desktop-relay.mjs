@@ -98,6 +98,7 @@ import {
   uploadAsset,
 } from "./ci-ga-desktop-release.mjs";
 import { shellInputsHash, shellInputTargets } from "../launcher-core/shell-inputs.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
 
 export {
   ensureRelease,
@@ -270,7 +271,7 @@ export function buildShellInfo(shell, meta) {
  */
 export async function main(io = {}) {
   const env = io.env ?? process.env;
-  const argv = io.argv ?? process.argv.slice(2);
+  const argv = io.argv ?? scriptArgs();
   const log =
     io.log ??
     ((line) => {

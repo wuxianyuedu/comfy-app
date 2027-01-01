@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 /**
  * `ci-log.mjs` — 门禁脚本与 CI 跑批**唯一的一行判决出口**（ISSUE #2506）。
- *
  * ## 它治的形态
  *
  * 同一个「跑批」里并排放着的判据，说同一件事时长得完全不一样（ISSUE #2506 的当场读数）：
@@ -79,6 +78,7 @@
  */
 
 /** 前缀：三态共用一列，宽度固定到 6 格（`[skip]` 最长）。 */
+import { writeStdout } from "../lib/gate.mjs";
 export const TAGS = {
   ok: "[ok]",
   skip: "[skip]",
@@ -564,7 +564,7 @@ function emit(lines, options = {}) {
     /* 多行内容（`renderTally()` 的那一块）按 `\n` 拆成行重新上色 —— 一行一条，
      * 每一行都要有自己的竖线，否则那一块会在中间「断掉」。 */
     for (const one of String(line).split("\n")) {
-      process.stdout.write(`${paintLine(one, { enabled, band })}\n`);
+      writeStdout(`${paintLine(one, { enabled, band })}\n`);
     }
   }
 }

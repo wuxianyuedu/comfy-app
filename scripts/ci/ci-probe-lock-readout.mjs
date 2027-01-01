@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 /**
  * ci-probe-lock-readout.mjs — 锁编排探针的**取数**那一半（ISSUE #2363）。
- *
  * 本件不起流水线，只回答「刚才那几跑各自在什么时候活着」。它存在的理由是同一条
  * 诉求里那个「先测再定形态」：平台给不给跨跑串行，只能从**时间线**读出来 ——
  * 两跑的 `createTime` 与状态起止相交不相交，是「排队」「跳过」「照样并行」三种
@@ -28,6 +27,7 @@ import path from "node:path";
 import { localStampOf } from "../launcher-core/log.mjs";
 
 import { buildSnFromOutput, makeRunner } from "../ship/ship-exec.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 /** 工作树根：`makeRunner` 的 `cwd`（与 `ship` 那一路同一个宿主适配层，不再自带 `execFileSync`）。 */
 const ROOT = path.resolve(import.meta.dirname, "../..");
@@ -585,7 +585,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.met
             v === null || v === undefined
             ? undefined
             : v === "true";
-    process.stdout.write(
+    writeStdout(
       probeConfig({
         event: String(f["event"]),
         key: String(f["key"]),

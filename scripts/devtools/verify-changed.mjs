@@ -58,7 +58,7 @@ import process from "node:process";
 import { gateFail, gatePass, gateSkip } from "../ci/ci-log.mjs";
 import { isMainModule, parseCliArgs, scriptArgs } from "../lib/cli.mjs";
 import { resolveChangedFiles } from "../lib/changed-scope.mjs";
-import { gateResult } from "../lib/gate.mjs";
+import { gateResult, writeStdout } from "../lib/gate.mjs";
 import { repoRoot } from "../lib/git.mjs";
 import {
   DOC_FACE,
@@ -177,7 +177,7 @@ function reportStep(name, r) {
 function main(argv) {
   const args = parseArgs(argv);
   if (args.help) {
-    process.stdout.write(
+    writeStdout(
       "用法：pnpm verify:changed [--changed <路径…>] [--no-tests] [--workers <n>] [--json]\n" +
         "  按改动面串跑 format / docs / doc-lines / doc-table / lint / typecheck / 受影响用例（每档都调既有执行者）。\n" +
         "  --changed <路径…> 显式点名：各档照跑，format 档按点名面判（--files），不再跳过。\n" +
@@ -257,11 +257,11 @@ function main(argv) {
       problems,
       details: { via, files: files.length, workers, budgetMs, steps },
     });
-    process.stdout.write(
+    writeStdout(
       `${JSON.stringify({ ...gate, via, files: files.length, workers, budgetMs, steps }, null, 2)}\n`,
     );
   } else {
-    process.stdout.write(
+    writeStdout(
       `${TAG} 改动面 ${files.length} 个文件（${via}）· 各档合计退码 ${code}` +
         `${code === 0 ? "（绿）" : code === 1 ? "（有档红）" : "（没跑起来，不是绿）"}\n`,
     );

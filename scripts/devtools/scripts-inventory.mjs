@@ -25,7 +25,6 @@
  *   pnpm scripts:inventory --report <路径>  # 落全量逐文件清单（可复查）
  *   pnpm scripts:inventory --check         # 无引用候选为零 + 独立工具登记完整 + 本次 diff 贡献（趋势读数）
  */
-import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -41,7 +40,8 @@ import {
   TAG,
   trendSummary,
 } from "./scripts-inventory-checks.mjs";
-
+import { scriptArgs } from "../lib/cli.mjs";
+import { gitText } from "../lib/git.mjs";
 export {
   collectDiffContribution,
   formatDiffContribution,
@@ -95,10 +95,10 @@ export function parseArgs(argv) {
  * @returns {Array<string>}
  */
 export function trackedFiles(root) {
-  const out = execFileSync("git", ["-c", "core.quotePath=false", "ls-files"], {
-    cwd: root,
-    encoding: "utf8",
-  });
+  const { ok, out } = gitText(["-c", "core.quotePath=false", "ls-files"], { cwd: root });
+  if (!ok) {
+    throw new Error("git ls-files 失败");
+  }
   return out.split(/\r?\n/).filter((s) => s !== "");
 }
 
@@ -425,7 +425,7 @@ export function buildInventory(root, baseline) {
 }
 
 /** @param {string[]} argv @returns {number} */
-export function main(argv = process.argv.slice(2)) {
+export function main(argv = scriptArgs()) {
   const args = parseArgs(argv);
   if (args.bad.length > 0) {
     console.error(`${TAG} ${args.bad.join("；")}`);
