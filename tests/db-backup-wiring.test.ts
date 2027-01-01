@@ -50,6 +50,27 @@ describe("db-sync.mjs：--force 之前必须备份", () => {
   });
 });
 
+describe("CLI db:push/db:migrate：应用变更前必须备份", () => {
+  it("db:push 在实际写库前创建备份（先于 sweep 与 force push）", () => {
+    const src = read("scripts/db/db-push.mjs");
+    const backup = lineOf(src, "createBackup(root)");
+    expect(backup).toBeLessThan(lineOf(src, "sweepDuplicateRowsForUniqueIndexes(dbPath);"));
+    expect(backup).toBeLessThan(lineOf(src, "const result = pushSchema(root, {"));
+    expect(src).toContain("backupNotice(backup)");
+    expect(src).toContain("if (pending.length > 0 && fs.existsSync(dbPath)) {");
+  });
+
+  it("db:migrate 在应用迁移前创建备份（先于 sweep 与 drizzle-kit migrate）", () => {
+    const src = read("scripts/db/db-migrate.mjs");
+    const backup = lineOf(src, "createBackup(root)");
+    expect(backup).toBeLessThan(lineOf(src, "sweepDuplicateRowsForUniqueIndexes(dbPath);"));
+    expect(backup).toBeLessThan(
+      lineOf(src, 'const run = runPnpmSync(["exec", "drizzle-kit", "migrate"]'),
+    );
+    expect(src).toContain("backupNotice(backup)");
+  });
+});
+
 describe("启动链：换文件必须排在起服务之前", () => {
   /* 编排器那一行的**实现**住在 `launcher-core/startup-gates.mjs`（ISSUE #1811
    * 拆 R5 超限文件）：`applyPendingRestoreAtBoot` 的调用点随预检桥段搬了过去，
