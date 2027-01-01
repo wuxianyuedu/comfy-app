@@ -38,10 +38,12 @@ import {
   importBackupFromDirectory,
   listAppDataBackupSets,
   listBackupEntries,
+  readArtifactsCheckReport,
   readLastRestoreResult,
   readRestoreReport,
   readRestoreRequestState,
   requestRestore,
+  runArtifactsCheck,
 } from "~/lib/db-backup/backup";
 import { openUrlInBrowser } from "~/lib/shell/open-in-browser";
 import { isHttpUrl } from "~/lib/url-scheme";
@@ -389,18 +391,16 @@ export const settingRouter = createTRPCRouter({
     const root = process.cwd();
     const { request, corrupt } = readRestoreRequestState(root);
     return {
-      backups: listBackupEntries(process.cwd()),
-      /* 本机应用数据的备份套（app-data-backup-<时刻>/，#3732）：与数据库快照
-       * 同刻成套，恢复时一起覆盖回 data/。 */
       appDataBackups: listAppDataBackupSets(root),
+      backups: listBackupEntries(process.cwd()),
+      lastArtifactsCheck: readArtifactsCheckReport(process.cwd()),
+      lastRestore: readRestoreReport(process.cwd()),
+      lastRestoreResult: readLastRestoreResult(root),
       pending: request,
       pendingMarkerError: corrupt,
-      /* 上一次启动恢复尝试的结果与恢复后产物缺失读数。 */
-      lastRestoreResult: readLastRestoreResult(root),
-      lastRestore: readRestoreReport(process.cwd()),
     };
   }),
-
+  backupArtifactsCheck: authedProcedure.mutation(() => runArtifactsCheck(process.cwd())),
   /** 立即做一份完整备份（手动档：数据库 + 应用数据 + 共享 CAS 素材 + manifest）。
    *  失败**如实返回**原因而不是抛 —— 备份失败是可预期的一档（磁盘满 / 库被独占），
    *  界面上要能看见「为什么没成」；任一环节失败都不留下半个快照。 */
