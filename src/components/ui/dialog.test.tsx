@@ -121,14 +121,15 @@ describe("ui/dialog 的关闭按钮", () => {
     render(<Demo />);
     const popup = await openDialog(user);
 
-    /* 内置那枚的可访问名是 sr-only 的 "Close"，自绘那枚是「我自己关」——
+    /* 内置那枚的可访问名是 sr-only 的「关闭」，自绘那枚是「我自己关」——
        两枚都在右上角一带，DOM 靠后的内置那枚吃掉点击，两枚之间的间隙成了
        「点了没反应」的死区。这一条把现场钉死，是为了让下一条（正确用法）
        的「一枚」不是靠少渲染内容蒙对的。 */
     const closes = popup.querySelectorAll(CLOSE_MARK);
     expect(closes).toHaveLength(2);
     const names = [...closes].map((el) => el.textContent.trim());
-    expect(names).toContain("Close");
+    expect(names).toContain("关闭");
+    expect(names).not.toContain("Close");
     expect(names).toContain("我自己关");
     /* 内置那枚带绝对定位（右上角），自绘那枚不带 —— 位置重合是事故的几何成因。 */
     const builtin = [...closes].find((el) => el.className.includes("absolute"));
