@@ -47,6 +47,7 @@ const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(
 function request(body: Record<string, unknown>): NextRequest {
   return new NextRequest("http://127.0.0.1:3000/api/llm/test", {
     method: "POST",
+    headers: { host: "127.0.0.1:3000" },
     body: JSON.stringify(body),
   });
 }

@@ -39,9 +39,9 @@ export type HostHeartbeat = {
   t: number;
 };
 
-/** 读心跳文件；缺失 / 损坏 / 形状不对都返回 `null`（= 证据不足，按死处理）。
- *  「读不到按死」的方向是安全的：心跳是宿主每 5s 主动留下的，读不到只能说明
- *  它已经（至少）5s 没有报活 —— 调用方还有 `maxAgeMs` 这一层余量兜底。 */
+/** 读心跳文件；缺失 / 损坏 / 形状不对都返回 `null`（= 证据不足）。
+ *  宿主写侧已改为临时文件 + rename 原子替换，正常不会读到半截；调用方仍须
+ *  按「连续多轮不可用」确认，单次 null 不等于宿主已停跳（见 `reaper` 判死窗口）。 */
 export function readHostHeartbeat(): HostHeartbeat | null {
   let raw: string;
   try {

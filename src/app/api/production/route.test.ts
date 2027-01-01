@@ -34,7 +34,10 @@ beforeEach(() => {
 });
 
 function putRequest(body: unknown) {
-  const req = new NextRequest("http://localhost/api/production", { method: "PUT" });
+  const req = new NextRequest("http://localhost/api/production", {
+    method: "PUT",
+    headers: { host: "localhost" },
+  });
   req.json = () => Promise.resolve(body);
   return req;
 }
@@ -168,7 +171,7 @@ function getRequest(project: string | null) {
   if (project !== null && project !== "") {
     url.searchParams.set("project", project);
   }
-  return new NextRequest(url);
+  return new NextRequest(url, { headers: { host: "localhost" } });
 }
 
 describe("GET /api/production", () => {

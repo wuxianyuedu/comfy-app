@@ -102,7 +102,10 @@ describe("/api/logs/diagnostics", () => {
   it.skipIf(!PYTHON_OK)("打出能解开的 zip，含本次 current/ 与历史 runs/", async () => {
     /* 路由现在带同源闸与限流（#4723/#4725）：本机形态请求（无 Origin = 放行）。 */
     const res = await POST(
-      new NextRequest("http://127.0.0.1:3100/api/logs/diagnostics", { method: "POST" }),
+      new NextRequest("http://127.0.0.1:3100/api/logs/diagnostics", {
+        method: "POST",
+        headers: { host: "127.0.0.1:3100" },
+      }),
     );
     expect(res.status).toBe(200);
     const data: unknown = await res.json();
@@ -131,7 +134,10 @@ describe("/api/logs/diagnostics", () => {
   it("未登录不打包（鉴权与同族端点一致）", async () => {
     authed = false;
     const res = await POST(
-      new NextRequest("http://127.0.0.1:3100/api/logs/diagnostics", { method: "POST" }),
+      new NextRequest("http://127.0.0.1:3100/api/logs/diagnostics", {
+        method: "POST",
+        headers: { host: "127.0.0.1:3100" },
+      }),
     );
     expect(res.status).toBe(401);
     expect(fs.existsSync(path.join(logRoot, "exports"))).toBe(false);

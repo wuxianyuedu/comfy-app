@@ -1,4 +1,6 @@
 /* sequential-await: 顺序依赖：后一步要用前一步的结果（串行路径） */
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { lookup } from "node:dns/promises";
 
@@ -15,12 +17,15 @@ import {
 
 const lookupMock = vi.mocked(lookup);
 
+/** 设定 `dns.lookup(all: true)` 的 mock 结果：返回类型在 @types/node 里是重载联合，只能按数组形态喂一次断言。 */
+function mockLookupAddresses(records: Array<{ address: string; family: number }>): void {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- dns.lookup(all) 的返回类型是重载联合，mock 只能按数组形态喂
+  lookupMock.mockResolvedValue(records as unknown as Awaited<ReturnType<typeof lookup>>);
+}
+
 beforeEach(() => {
   lookupMock.mockReset();
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- dns.lookup(all) mock 返回数组
-  lookupMock.mockResolvedValue([{ address: "93.184.216.34", family: 4 }] as unknown as Awaited<
-    ReturnType<typeof lookup>
-  >);
+  mockLookupAddresses([{ address: "93.184.216.34", family: 4 }]);
   vi.unstubAllGlobals();
 });
 
@@ -92,28 +97,19 @@ describe("assertSafeOutboundUrl（统一出网约束，#3904/#4052）", () => {
   });
 
   it("remote-media 允许解析到公网地址的域名", async () => {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- dns.lookup(all) mock 返回数组
-    lookupMock.mockResolvedValue([{ address: "93.184.216.34", family: 4 }] as unknown as Awaited<
-      ReturnType<typeof lookup>
-    >);
+    mockLookupAddresses([{ address: "93.184.216.34", family: 4 }]);
     await expect(
       assertSafeOutboundUrl("https://cdn.example.com/img.png", "remote-media"),
     ).resolves.toContain("cdn.example.com");
   });
 
   it("域名解析到私网/链路本地地址时按场景拒绝", async () => {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- dns.lookup(all) mock 返回数组
-    lookupMock.mockResolvedValue([{ address: "192.168.1.5", family: 4 }] as unknown as Awaited<
-      ReturnType<typeof lookup>
-    >);
+    mockLookupAddresses([{ address: "192.168.1.5", family: 4 }]);
     await expect(
       assertSafeOutboundUrl("https://img.example.com/a.png", "remote-media"),
     ).rejects.toThrow(/内网|私有/);
 
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- dns.lookup(all) mock 返回数组
-    lookupMock.mockResolvedValue([{ address: "169.254.169.254", family: 4 }] as unknown as Awaited<
-      ReturnType<typeof lookup>
-    >);
+    mockLookupAddresses([{ address: "169.254.169.254", family: 4 }]);
     await expect(
       assertSafeOutboundUrl("https://api.example.com/v1", "llm-upstream"),
     ).rejects.toThrow(/链路本地|元数据/);
@@ -201,5 +197,144 @@ describe("safeFetch（逐跳校验重定向，#3904/#4052）", () => {
     });
     const init = fetchMock.mock.calls[0]?.[1];
     expect(init?.signal).toBe(controller.signal);
+  });
+});
+
+/** 取监听端口（`address()` 的联合类型收窄，不做类型断言）。 */
+function portOf(server: Server): number {
+  const address = server.address();
+  if (address === null || typeof address === "string") {
+    throw new Error("本地服务没有取到端口");
+  }
+  return address.port;
+}
+
+/** 起一个只听 127.0.0.1 的本地 HTTP 服务，把收到的 Host 头记下来。 */
+async function startLocalServer(hosts: Array<string>): Promise<{ port: number; server: Server }> {
+  const server = createServer((req: IncomingMessage, res: ServerResponse) => {
+    hosts.push(req.headers.host ?? "");
+    res.writeHead(200, { "content-type": "text/plain" });
+    res.end("ok");
+  });
+  await new Promise<void>((resolve) => {
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  return { port: portOf(server), server };
+}
+
+async function stopLocalServer(server: Server): Promise<void> {
+  server.closeAllConnections();
+  await new Promise<void>((resolve) => {
+    server.close(() => {
+      resolve();
+    });
+  });
+}
+
+describe("连接层钉住已校验的解析结果（DNS 重绑定 / TOCTOU）", () => {
+  it("域名解析出的地址就是连接层用的那份：不再二次解析", async () => {
+    const hosts: Array<string> = [];
+    const { server, port } = await startLocalServer(hosts);
+    mockLookupAddresses([{ address: "127.0.0.1", family: 4 }]);
+    try {
+      const res = await safeFetch(`http://pinned.invalid:${port}/x`, { scenario: "llm-upstream" });
+      expect(res.status).toBe(200);
+      expect(await res.text()).toBe("ok");
+      // 只解析一次：校验那一次。若连接层自己又解析，`.invalid` 域名必然失败。
+      expect(lookupMock).toHaveBeenCalledTimes(1);
+      // URL 主机名保持不变（Host / TLS SNI / 证书校验仍按原域名走）
+      expect(hosts).toEqual([`pinned.invalid:${port}`]);
+    } finally {
+      await stopLocalServer(server);
+    }
+  });
+
+  it("重定向的每一跳各自重新校验并重新钉住", async () => {
+    const hosts: Array<string> = [];
+    const { server, port } = await startLocalServer(hosts);
+    const redirector = createServer((_req: IncomingMessage, res: ServerResponse) => {
+      res.writeHead(302, { location: `http://second.invalid:${port}/final` });
+      res.end();
+    });
+    await new Promise<void>((resolve) => {
+      redirector.listen(0, "127.0.0.1", resolve);
+    });
+    const redirectPort = portOf(redirector);
+    mockLookupAddresses([{ address: "127.0.0.1", family: 4 }]);
+    try {
+      const res = await safeFetch(`http://first.invalid:${redirectPort}/start`, {
+        scenario: "llm-upstream",
+      });
+      expect(res.status).toBe(200);
+      expect(await res.text()).toBe("ok");
+      expect(lookupMock).toHaveBeenCalledTimes(2);
+      expect(hosts).toEqual([`second.invalid:${port}`]);
+    } finally {
+      redirector.closeAllConnections();
+      await new Promise<void>((resolve) => {
+        redirector.close(() => {
+          resolve();
+        });
+      });
+      await stopLocalServer(server);
+    }
+  });
+
+  it("解析失败被钉住：不再放行让 fetch 二次解析（报的是连接错误，不是绕过）", async () => {
+    lookupMock.mockRejectedValue(new Error("ENOTFOUND"));
+    await expect(
+      safeFetch("http://no-such-host.invalid/x", { scenario: "llm-upstream" }),
+    ).rejects.not.toBeInstanceOf(UnsafeOutboundUrlError);
+    expect(lookupMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("localhost 也钉住回环地址，不依赖连接层再解析一次", async () => {
+    const hosts: Array<string> = [];
+    const { server, port } = await startLocalServer(hosts);
+    try {
+      const res = await safeFetch(`http://localhost:${port}/x`, { scenario: "llm-upstream" });
+      expect(res.status).toBe(200);
+      expect(await res.text()).toBe("ok");
+      // localhost 是特例分支（不走 dns.lookup），地址由钉住的那份给出
+      expect(lookupMock).not.toHaveBeenCalled();
+      expect(hosts).toEqual([`localhost:${port}`]);
+    } finally {
+      await stopLocalServer(server);
+    }
+  });
+});
+
+describe("内嵌 IPv4 的 IPv6 前缀与解析结果分类", () => {
+  it("remote-media 拦截内嵌回环/内网的 IPv6 过渡前缀", async () => {
+    const blocked = [
+      "http://[::127.0.0.1]/a.png",
+      "http://[::7f00:1]/a.png",
+      "http://[64:ff9b::7f00:1]/a.png",
+      "http://[64:ff9b::a00:1]/a.png",
+      "http://[2002:7f00:1::]/a.png",
+      "http://[2002:a00:1::1]/a.png",
+      "http://[::ffff:169.254.169.254]/a.png",
+      "http://[::ffff:0:7f00:1]/a.png",
+      "http://[2001:db8::1]/a.png",
+      "http://[fec0::1]/a.png",
+    ];
+    for (const url of blocked) {
+      await expect(assertSafeOutboundUrl(url, "remote-media")).rejects.toBeInstanceOf(
+        UnsafeOutboundUrlError,
+      );
+    }
+  });
+
+  it("remote-media 放行可路由的 IPv6 全局单播", async () => {
+    await expect(
+      assertSafeOutboundUrl("http://[2606:2800:220:1:248:1893:25c8:1946]/a.png", "remote-media"),
+    ).resolves.toContain("2606:2800");
+  });
+
+  it("域名解析到内嵌回环的 IPv6 地址时按场景拒绝", async () => {
+    mockLookupAddresses([{ address: "64:ff9b::7f00:1", family: 6 }]);
+    await expect(
+      assertSafeOutboundUrl("https://img.example.com/a.png", "remote-media"),
+    ).rejects.toThrow(/回环/);
   });
 });
