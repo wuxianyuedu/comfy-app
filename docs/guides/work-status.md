@@ -28,6 +28,10 @@ pnpm work:status --help
 `--json` 想要干净的 JSON，用 `pnpm --silent …`（避开 pnpm 自己的 `$ node …` banner），
 或直接 `node scripts/work-status/work-status.mjs --json`。
 
+`--limit N` 的截断发生在**分组之后**：三格（领取中 / 待处理高优 / CI 红单）都先在全部开放工单上
+按各自的判据筛选，再各自按 `--limit` 截断。顺序反过来会让排在截断线之外的领取单从屏上消失 ——
+读出「我没有领取中的单」的假象。
+
 ## 三态纪律：「没读到」≠「没有」
 
 每一格带一个状态：
