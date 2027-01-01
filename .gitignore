@@ -122,6 +122,10 @@ playwright-report/
 # 本机应用设置（含 ComfyUI 路径等，local-only）
 /data/
 
+# 项目回收站（应用自己的删除链收在这里，不进系统回收站）：一批一个目录 + 一份
+# 清单，随时可清；它跟这台机器的运行状态走，不进版本库（`/data/` 与 `/log/` 同族）。
+/.comfyui-trash/
+
 # 代码智能 / 语义检索索引（agent 工具链本地产物，不入版本库）
 # codegraph（Rust 内核本地图）
 .codegraph/

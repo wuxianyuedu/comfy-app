@@ -150,6 +150,12 @@ export const COVERAGE_THRESHOLDS = {
     statements: 75,
     branches: 60,
   },
+  "src/lib/trash/**": {
+    lines: 85,
+    functions: 85,
+    statements: 85,
+    branches: 70,
+  },
   "src/lib/review-package/**": {
     lines: 95,
     functions: 95,

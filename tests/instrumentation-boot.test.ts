@@ -7,7 +7,7 @@
  * 本文件钉住它的耗时契约（不能靠读源码形状 —— 那类判据拦得住「忘了写」，拦不住
  * 「写成了串行」）：
  *   ① 串行段是三步：进程级兜底 → 产物根搬迁 → 流捕获（后两者有先后契约）；
- *   ② 五支后台分支（reaper / dispatch / film 恢复 / 事件循环观测 / Sentry）互不依赖，
+ *   ② 六支后台分支（reaper / dispatch / film 恢复 / 事件循环观测 / 回收站清理 / Sentry）互不依赖，
  *      **并行踢出、不阻塞 register 返回**；
  *   ③ film 恢复必须排在产物搬迁完成之后（它读镜头视频）；
  *   ④ 单支失败只记日志，不许把 register 变成拒绝（自愈/观测网失效不该拖垮首请求）。
@@ -94,7 +94,7 @@ const neverResolves = (): Promise<void> =>
   });
 
 describe("instrumentation register —— 启动分支的耗时契约（ISSUE #4137）", () => {
-  it("串行段是兜底→搬迁→流捕获三步；五支后台分支全部被踢出且各恰好一次", async () => {
+  it("串行段是兜底→搬迁→流捕获三步；六支后台分支全部被踢出且各恰好一次", async () => {
     const register = await loadRegister();
     await register();
     await flushAsync();

@@ -42,18 +42,15 @@ const HISTORY_TASK_REF_CONTEXT = /反模式|§/;
 const BLOCK_COMMENT_CLOSE = /\*\//;
 /* ── R13/R14:src/lib 的域归属纪律(ISSUE #565 / 规范 §12.5.3) ──────────
  *
- * 背景:根目录曾长期平铺 60+ 个模块 —— 其中「log-paths.ts」与「log-ansi.ts」
- * 相隔 20 个文件名,查找全靠 grep;更糟的是同一件事的模块散在两处
- * (尺寸预设的纯逻辑 size-presets.ts / 存 size-preset-store.ts / 消费它的
- *  DimensionControl 各在一层),读代码的人先得自己拼出「这几份是一伙的」。
+ * 背景:根目录曾长期平铺 60+ 个模块 —— 查找全靠 grep,同一件事的模块散在两处
+ * (尺寸预设的纯逻辑 / 存储 / 消费各在一层),读代码的人先得拼出「这几份是一伙的」。
  *
  * 判据只做两件可机器判断的事,不做「归属是否合理」这种评审判断:
  *   R13 根目录只许放 DOMAIN_EXEMPT 列出的顶层单例;其余模块必须有子域目录。
  *   R14 子域目录名必须在 DOMAINS 里登记 —— 与 §18.6 的覆盖率门槛同一条
  *       治理原则:「新增域」必须同时登记它的门禁,否则新目录默认零约束。
- * 为什么不禁止子域再嵌套(leaf-only):`comfyui/**` 与 `workshop/**` 自有子结构
- * (执行链 / 通道)、`core/**` 的平铺是「一个仓储一个文件」的刻意形态。机器判
- * 「嵌套深度」只会逼出 admin/ 这种既说不出归属、又绕开判据的目录。
+ * 不禁止子域再嵌套:`comfyui/**` 与 `workshop/**` 自有子结构、`core/**` 的平铺是
+ * 「一个仓储一个文件」；机器判「嵌套深度」只会逼出 admin/ 那种绕开判据的目录。
  */
 const DOMAINS = [
   "agent",
@@ -131,6 +128,7 @@ const DOMAINS = [
   "review-package",
   /* 分享令牌域（FR-TM-05）：HMAC 签名/校验与预览水印滤镜文本的纯逻辑；不依赖仓储。 */
   "share-token",
+  "trash", // 项目回收站：应用受管废弃文件的批次落点与恢复语义（不上系统回收站）
   "project-canvas",
   "shell",
   "workflow",
@@ -509,6 +507,7 @@ const SCAN_EXCLUDED = [
   "temp/",
   "python-venv/",
   "log/",
+  ".comfyui-trash/", // 项目回收站：应用运行期落点，不是仓库内容
   "dist/",
   "docs/",
   "playwright-report/",
