@@ -248,15 +248,14 @@ function renderPlan(measured, root = ROOT) {
     "",
     "## 进度",
     "",
-    `- 已 import 公共层的脚本：**${progress.migrated} / ${progress.face} 份**`,
-    `- 仍命中至少一条形态（真正还要迁的）：**${progress.pendingFiles} 份**`,
-    `- 一条形态都不占：${progress.cleanFiles} 份（= ${progress.face} − ${progress.pendingFiles}；与上一行口径不同，别互相减）`,
-    `- 三条形态命中合计：**${progress.pendingTotal} 份次**（较上一批 ${signed(progress.deltaTotal)}）`,
+    `- 待迁移面：**${progress.face} 份** = 仍待迁（命中至少一条形态）**${progress.pendingFiles} 份** + 干净（一条都不占）**${progress.cleanFiles} 份**`,
+    `- 其中已 import 公共层的脚本：**${progress.migrated} / ${progress.face} 份**（与上一行的两类口径不同、可重叠，**不可相加**）`,
+    `- 三条形态命中合计：**${progress.pendingTotal} 份次**（较上一批 ${metrics.signed(progress.deltaTotal)}）`,
     "",
   ];
   for (const f of progress.forms) {
     lines.push(
-      `- \`${f.id}\`（${f.label}）：剩余 **${f.remaining} 份** · 上一批 ${f.previous} 份 · 较上批 ${signed(f.delta)} → \`${f.runtime}\``,
+      `- \`${f.id}\`（${f.label}）：剩余 **${f.remaining} 份** · 上一批 ${f.previous} 份 · 较上批 ${metrics.signed(f.delta)} → \`${f.runtime}\``,
     );
   }
   lines.push(
@@ -330,19 +329,6 @@ function renderPlan(measured, root = ROOT) {
     lines.push("");
   }
   return `${lines.join("\n").trimEnd()}\n`;
-}
-
-/**
- * 带符号的增减：`0` / `+3` / `−3`。
- *
- * @param {number} n
- * @returns {string}
- */
-function signed(n) {
-  if (n === 0) {
-    return "0";
-  }
-  return n > 0 ? `+${n}` : `−${Math.abs(n)}`;
 }
 
 /**
@@ -482,13 +468,10 @@ function main(argv, deps = {}) {
     console.log(`${TAG} 待迁移面 ${measured.files} 份脚本：`);
     for (const f of progress.forms) {
       console.log(
-        `  ${f.id.padEnd(12)} ${String(f.remaining).padStart(4)} 份（${f.label}）· 较上批 ${signed(f.delta)} → ${f.runtime}`,
+        `  ${f.id.padEnd(12)} ${String(f.remaining).padStart(4)} 份（${f.label}）· 较上批 ${metrics.signed(f.delta)} → ${f.runtime}`,
       );
     }
-    console.log(
-      `${TAG} 进度：已迁 ${progress.migrated} / ${progress.face} 份 · 仍待迁 ${progress.pendingFiles} 份` +
-        ` · 干净 ${progress.cleanFiles} 份 · 三条形态合计 ${progress.pendingTotal} 份次（较上批 ${signed(progress.deltaTotal)}）`,
-    );
+    console.log(metrics.formatProgressLine(progress));
     const planned = batches.planBatches(domains);
     console.log(`${TAG} 分批剩余（${planned.batches.length} 批）：`);
     for (const b of planned.batches) {

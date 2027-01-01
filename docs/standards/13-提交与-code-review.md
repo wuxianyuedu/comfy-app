@@ -312,7 +312,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
    # 口径只有一处出处（`scripts/lib/runtime-metrics.mjs`）；存量按域分**五批**推进，批次 / 风险 /
    # 周节奏 / 验收口径是政策（`scripts/lib/runtime-migration-batches.mjs`，不抄份数），份数与
    # 按域逐文件清单 `scripts/lib/runtime-migration-plan.md` 由 `--write-plan` 生成；
-   # `--init` 只用于首次落地。`--report` 出进度（已迁 / 仍待迁 / 干净 + 各形态「较上批」下降，
+   # `--init` 只用于首次落地。`--report` 出进度（待迁移面 = 仍待迁 + 干净；已 import 公共层单列、可重叠不可相加；各形态「较上批」下降，
    # 上一批 = 基线的 `previous`）、`--json` 是机读读数档。
    # 纯文本扫 660 份脚本、实测 0.1s ⇒ 与同族棘轮同档（重档）
 ✅ node scripts/gates/check-scripts-typecheck.cjs  # 脚本档的类型层（见下 13.5.14.1）：主 tsconfig 的 include 里没有
