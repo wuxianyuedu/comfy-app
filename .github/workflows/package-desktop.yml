@@ -38,15 +38,28 @@
 # `uses:` 版本口径同 pr-gate.yml 文件头（有 v7 上 v7；pnpm/action-setup 与 rust-cache
 # 的最新主版本分别是 v6 与 v2）。
 #
-# ⚠️ `push`（master + paths，ISSUE #4326）：壳相关内容合入 master 即自动构建一次，
+# ⚠️ `push`（master + paths）：壳相关内容合入 master 即自动构建一次，
 # 不等每晚 03:37 的定时档。镜像格把 CNB master 的 squash 合并以 --force 推到本仓
 # 默认分支（force push 必触发 push 事件，§7.7.1 已坐实），paths 按 before/after
 # compare 取这一次合并的改动面；compare 解析不了 before（force-push 边缘形态）时
 # GitHub 按「全部变更」处理 ⇒ 宁可多建不漏建，与「master 上永远有最新壳」同向。
-# paths 刻意只收「改了它，壳或它的装配链就变了」的输入，**不收 `src/**`**：嵌入包里的
-# 前端由每日定时档兜底刷新，别让每次前端合并都付一次 Windows 全量构建（触发面由
-# `tests/ci-ga-trigger-map.test.ts` 钉住）。push 触发与 schedule / 手点口共用下面那把
-# `package` 并发锁（cancel-in-progress）：更新的一跑掐掉在跑的旧跑，最新者胜。
+# paths 收的是「改了它，桌包内容或它的装配链就变了」的输入，分四类：
+#   · 壳与装配链：`src-tauri/**`、`public/splash.html`、`scripts/build-desktop.mjs`、
+#     `scripts/sidecar-name.mjs`、`scripts/standalone-private-inputs.mjs`、
+#     `scripts/launcher-core/splash-assets.mjs`、`scripts/build/**`；
+#   · 依赖与 Next 构建配置：`package.json`、`pnpm-lock.yaml`、`pnpm-workspace.yaml`、
+#     `next.config.js` —— 这四件直接决定 `pnpm build` 的 standalone 载荷与内嵌 node_modules，
+#     改完不建 = master 上的桌包与源码不一致，直到次日定时档才刷新；
+#   · `pnpm build` 链上那三道判据脚本（`check-standalone-contents.cjs` /
+#     `check-bundle-budget.cjs` / `smoke-executor-host-standalone.mjs`）：它们是构建步的一部分；
+#   · 本 workflow 自身。
+# 刻意**不收 `src/**`**：嵌入包里的前端由每日定时档兜底刷新，别让每次前端合并都付一次
+# Windows 全量构建（触发面由 `tests/ci-ga-trigger-map.test.ts` 钉住）。依赖那一类同理有
+# 代价：`git log --since=2026-12-02 --until=2027-01-01` 的 1,247 笔合并里，旧触发面命中 49
+# 笔、补上依赖与构建配置后 117 笔（有触发的日子平均 2.3 → 4.3 笔，单日峰值 16 笔；读数与
+# 取舍见 `docs/standards/desktop-packaging.md` §7.7）。并发锁 cancel-in-progress 让同一时刻
+# 只有最新一跑在跑（更新的一跑掐掉在跑的旧跑），push 触发与 schedule / 手点口共用下面那把
+# `package` 并发锁：最新者胜。
 name: Package desktop (mirror)
 
 # `nightly` 滚动 Release 要写 tag / 上传资产；其余格只需要读代码。
@@ -64,6 +77,10 @@ on:
     branches: [master]
     paths:
       - .github/workflows/package-desktop.yml
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - next.config.js
       - src-tauri/**
       - public/splash.html
       - scripts/build-desktop.mjs
@@ -71,6 +88,9 @@ on:
       - scripts/standalone-private-inputs.mjs
       - scripts/launcher-core/splash-assets.mjs
       - scripts/build/**
+      - scripts/gates/check-standalone-contents.cjs
+      - scripts/gates/check-bundle-budget.cjs
+      - scripts/devtools/smoke-executor-host-standalone.mjs
   workflow_dispatch:
     inputs:
       head_sha:
