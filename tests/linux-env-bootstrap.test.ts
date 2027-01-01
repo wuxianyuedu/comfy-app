@@ -171,6 +171,54 @@ describe("pnpm env:init：跨平台补齐 .env 的必填项", () => {
     expect(r.stdout).toContain("跳过");
   });
 
+  it("双引号必填值带行尾注释 ⇒ 判为已有值，.env 逐字不变（不再被随机值顶掉）", () => {
+    const example = fs.readFileSync(EXAMPLE, "utf8");
+    // 用户把注释写在同一行是很常见的形态（`KEY="值" # 我的注释`）。判空若另写正则
+    // （引号后还要求行尾）就会把这一行读成「缺」，接着整行覆盖成新随机密钥。
+    const filled = example
+      .replace(
+        /^BETTER_AUTH_SECRET=.*$/m,
+        `BETTER_AUTH_SECRET="${"a".repeat(64)}" # 我的注释：不要覆盖我`,
+      )
+      .replace(
+        /^BETTER_AUTH_GITHUB_CLIENT_ID=.*$/m,
+        'BETTER_AUTH_GITHUB_CLIENT_ID="mine" # 行尾注释',
+      )
+      .replace(
+        /^BETTER_AUTH_GITHUB_CLIENT_SECRET=.*$/m,
+        "BETTER_AUTH_GITHUB_CLIENT_SECRET='mine' # 单引号 + 行尾注释",
+      );
+    const r = runEnvInitIn({ ".env.example": example, ".env": filled });
+    expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
+    expect(fs.readFileSync(path.join(tmp, ".env"), "utf8"), ".env 必须逐字不变").toBe(filled);
+    expect(checkEnvFile(tmp, {})).toBeNull();
+  });
+
+  it("值确实为空时才补，且行尾注释原样保留（只换值、不动用户写的注释）", () => {
+    const example = fs.readFileSync(EXAMPLE, "utf8");
+    const mine = example
+      .replace(/^BETTER_AUTH_SECRET=.*$/m, 'BETTER_AUTH_SECRET="" # 我的注释')
+      .replace(
+        /^BETTER_AUTH_GITHUB_CLIENT_ID=.*$/m,
+        'BETTER_AUTH_GITHUB_CLIENT_ID="mine" # 已经填了，别动',
+      )
+      .replace(
+        /^BETTER_AUTH_GITHUB_CLIENT_SECRET=.*$/m,
+        'BETTER_AUTH_GITHUB_CLIENT_SECRET="" # 这一项也空',
+      );
+    const r = runEnvInitIn({ ".env.example": example, ".env": mine });
+    expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
+    const after = fs.readFileSync(path.join(tmp, ".env"), "utf8");
+    const parsed = parseEnvFile(after);
+    // 空值那一项被补上（值非空），注释还在原处。
+    expect(parsed.get("BETTER_AUTH_SECRET")!.length).toBeGreaterThanOrEqual(32);
+    expect(after).toMatch(/^BETTER_AUTH_SECRET="[0-9a-f]{64}" # 我的注释$/m);
+    expect(after).toMatch(/^BETTER_AUTH_GITHUB_CLIENT_SECRET="[^"]+" # 这一项也空$/m);
+    // 已经有值的那一行一字不动（连注释一起）。
+    expect(after).toMatch(/^BETTER_AUTH_GITHUB_CLIENT_ID="mine" # 已经填了，别动$/m);
+    expect(checkEnvFile(tmp, {})).toBeNull();
+  });
+
   it("必填项本来就齐时也只补缺失的键 —— #2175 那格留痕这才传得到已有检出（#2186）", () => {
     const example = fs.readFileSync(EXAMPLE, "utf8");
     // 模拟「早在 #2175 之前生成的 .env」：必填齐、改过日志级别、没有后来新增的那个可选键。
@@ -181,8 +229,7 @@ describe("pnpm env:init：跨平台补齐 .env 的必填项", () => {
       .replace(/^COMFYAPP_DEV_HANDLE=.*$/m, "")
       .replace(/^LOG_LEVEL=.*$/m, 'LOG_LEVEL="debug"');
     const r = runEnvInitIn({ ".env.example": example, ".env": mine });
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    expect(r.status, `${r.stdout ?? ""}${r.stderr ?? ""}`).toBe(0);
+    expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
     const after = fs.readFileSync(path.join(tmp, ".env"), "utf8");
     const parsed = parseEnvFile(after);
     expect(parsed.has("COMFYAPP_DEV_HANDLE"), "缺的可选键要被补上").toBe(true);
@@ -209,8 +256,7 @@ describe("pnpm env:init：跨平台补齐 .env 的必填项", () => {
       .replace(/^BETTER_AUTH_GITHUB_CLIENT_SECRET=.*$/m, 'BETTER_AUTH_GITHUB_CLIENT_SECRET="mine"')
       .replace(/^COMFYAPP_DEV_HANDLE=.*$/m, "");
     const r = runEnvInitIn({ ".env.example": example, ".env": mine });
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    expect(r.status, `${r.stdout ?? ""}${r.stderr ?? ""}`).toBe(0);
+    expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
     const after = fs.readFileSync(path.join(tmp, ".env"), "utf8");
     const parsed = parseEnvFile(after);
     expect(
@@ -320,6 +366,20 @@ describe("预检判据与 src/env.js 同口径", () => {
     );
     expect(parsed.get("BETTER_AUTH_SECRET")).toBe("abc");
     expect(parsed.get("BETTER_AUTH_GITHUB_CLIENT_ID")).toBe("plain");
+  });
+
+  it("解析器剥掉行尾注释（先剥注释再去成对引号），引号里的 `#` 属于值", () => {
+    const parsed = parseEnvFile(
+      [
+        'BETTER_AUTH_SECRET="abc" # 我的注释',
+        "BETTER_AUTH_GITHUB_CLIENT_ID=plain # 行尾注释",
+        'BETTER_AUTH_GITHUB_CLIENT_SECRET="p#ss" # 值里的 # 不是注释（只有前导空白后的 # 才算）',
+      ].join("\n"),
+    );
+    // 注释里写着「去行尾注释」，实现却只 trim + 去引号时，这一格读到的是 `abc" # 我的注释`。
+    expect(parsed.get("BETTER_AUTH_SECRET")).toBe("abc");
+    expect(parsed.get("BETTER_AUTH_GITHUB_CLIENT_ID")).toBe("plain");
+    expect(parsed.get("BETTER_AUTH_GITHUB_CLIENT_SECRET")).toBe("p#ss");
   });
 });
 
