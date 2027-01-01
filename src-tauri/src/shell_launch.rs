@@ -328,7 +328,8 @@ pub fn ensure_launch_mode(project_root: &str) -> String {
             if let Ok(mode) = std::env::var("COMFYAPP_LAUNCH_MODE") {
                 return mode;
             }
-            let mode = if orchestrator_script(project_root).is_some() {
+            let installed_standalone = crate::single_instance::is_installed_standalone_layout();
+            let mode = if !installed_standalone && orchestrator_script(project_root).is_some() {
                 "prebuilt"
             } else {
                 "standalone"

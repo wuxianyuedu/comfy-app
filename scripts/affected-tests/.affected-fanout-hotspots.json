@@ -67,7 +67,7 @@
     },
     {
       "file": "src/lib/process/executable-resolve.ts",
-      "reason": "进程可执行文件解析唯一出口（resolveExecutable），经启动/构建/门禁多条链路传递到近全量用例；躲不开：Windows/POSIX 解析口径必须一份。处置：改动按近全量对待，本机点名跑相关用例。"
+      "reason": "进程可执行文件解析唯一出口（resolveExecutable）；B4 把 115 份 gates 判据迁到公共运行时后，脚本族用例经 shell.mjs 传递把本文件扇出推回全量三分之一以上（主干单独已摘掉，B4 合并态重新越线）。躲不开：Windows/POSIX 解析口径必须一份。处置：改动按近全量对待，本机点名跑相关用例。"
     }
   ]
 }

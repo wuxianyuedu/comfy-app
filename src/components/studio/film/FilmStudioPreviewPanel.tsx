@@ -82,6 +82,8 @@ export const FilmStudioPreviewPanel = ({
       {/* 成片播放器（完成后） */}
       {c.film?.status === "DONE" && c.film.finalVideo !== null && c.film.finalVideo !== "" && (
         <MediaThumbnail
+          alt="最终成片视频"
+          as="video"
           autoPlay
           className="absolute inset-0 h-full w-full bg-black object-contain"
           controls
