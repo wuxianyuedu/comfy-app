@@ -18,7 +18,7 @@ import { NodeChip, PORT_STYLE, StatusBadge, StatusDot } from "./CanvasNodePrimit
 type CanvasNodeKindBodyProps = {
   d: CanvasNodeData;
   modelTagLib: ImageGenerationPanelProps["modelTagLib"];
-  onUploadFile: (file: File) => Promise<void>;
+  onUploadFile: (file: File, kind: "picture" | "movie") => Promise<void>;
   patch: ImageGenerationPanelProps["patch"];
   pickFile: (target: "inputImage" | "firstFrame" | "lastFrame" | "media") => void;
   pickMedia: (k: "picture" | "movie") => void;

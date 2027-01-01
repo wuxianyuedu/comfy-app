@@ -33,10 +33,8 @@ export const ResultCardMedia = ({
           isVideo ? (
             <MediaThumbnail
               as="video"
-              autoPlay
               className="max-h-56 w-full object-contain"
               controls
-              loop
               muted
               src={src}
             />
