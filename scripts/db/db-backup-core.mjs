@@ -131,9 +131,10 @@ export function createBackup(root, options = {}) {
   if (!fs.existsSync(source)) {
     return { ok: false, reason: "数据库文件还不存在，没有什么可备份的" };
   }
-
   const lock = acquireBackupLock(root);
-  if (!lock.ok) return { ok: false, reason: lock.reason };
+  if (!lock.ok) {
+    return { ok: false, reason: lock.reason };
+  }
   let target, tmp;
   try {
     const dir = backupDir(root);
@@ -143,15 +144,16 @@ export function createBackup(root, options = {}) {
       for (;;) {
         const candidate = backupFileName(now, ordinal);
         target = path.join(dir, candidate);
-        if (!backupTargetTaken(root, candidate)) break;
+        if (!backupTargetTaken(root, candidate)) {
+          break;
+        }
         ordinal += 1;
       }
       tmp = `${target}.${process.pid}.partial`;
-      if (fs.existsSync(/* turbopackIgnore: true */ tmp)) fs.unlinkSync(tmp);
+      fs.rmSync(tmp, { force: true });
     } catch (error) {
       return { ok: false, reason: `备份目录不可写：${messageOf(error)}` };
     }
-
     try {
       /* 逐字路径进 SQL 字面量：SQLite 的 `VACUUM INTO` 只收字符串字面量，收不了
        * 绑定参数（旧版本甚至只收字面量）。路径里的单引号因此必须转义 ——
@@ -168,7 +170,6 @@ export function createBackup(root, options = {}) {
       cleanup(tmp);
       return { ok: false, reason: `VACUUM INTO 失败：${messageOf(error)}` };
     }
-
     /* 验产物**能读通**，而不是「文件存在」：这是台账判据的第 1 条。
      * 只读打开 + `integrity_check`，顺带数一次表数（0 张表的「备份」是空壳）。 */
     const verify = verifyBackupFile(tmp);

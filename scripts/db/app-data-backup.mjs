@@ -409,6 +409,59 @@ export function restoreAppDataBackup(root, dirName, options = {}) {
  * @returns {{ ok: true, imported: string[], skipped: string[] }
  *          | { ok: false, reason: string, imported: string[], skipped: string[] }}
  */
+
+/**
+ * @param {string} source
+ * @param {import("node:fs").Dirent} entry
+ * @param {string} target
+ * @param {(file: string) => { ok: boolean, reason?: string }} verify
+ */
+function importDbEntry(source, entry, target, verify) {
+  const file = path.join(source, entry.name);
+  const verdict = verify(file);
+  if (!verdict.ok) {
+    return { ok: false, reason: verdict.reason ?? "校验失败", skipped: true };
+  }
+  const tmp = `${target}.importing-${process.pid}-${Date.now()}`;
+  try {
+    fs.copyFileSync(file, tmp);
+    const copiedVerdict = verify(tmp);
+    if (!copiedVerdict.ok) {
+      fs.rmSync(tmp, { force: true });
+      return { ok: false, reason: `落盘后校验失败：${copiedVerdict.reason}` };
+    }
+    fs.renameSync(tmp, target);
+    return { ok: true };
+  } catch (error) {
+    try {
+      fs.rmSync(tmp, { force: true });
+    } catch {
+      /* ignore */
+    }
+    return { ok: false, reason: messageOf(error) };
+  }
+}
+
+/**
+ * @param {string} source
+ * @param {import("node:fs").Dirent} entry
+ * @param {string} target
+ */
+function importDirEntry(source, entry, target) {
+  const tmpDir = `${target}.importing-${process.pid}-${Date.now()}`;
+  try {
+    fs.cpSync(path.join(source, entry.name), tmpDir, { recursive: true });
+    fs.renameSync(tmpDir, target);
+    return { ok: true };
+  } catch (error) {
+    try {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    } catch {
+      /* ignore */
+    }
+    return { ok: false, reason: messageOf(error) };
+  }
+}
 export function importBackupFromDir(root, fromDir, options) {
   const verify = options.verify;
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
@@ -446,30 +499,16 @@ export function importBackupFromDir(root, fromDir, options) {
           skipped.push(`${entry.name}（不是认得出的备份名，需要 db-backup-*.sqlite）`);
           continue;
         }
-        const file = path.join(source, entry.name);
-        const verdict = verify(file);
-        if (!verdict.ok) {
-          skipped.push(`${entry.name}（${verdict.reason}）`);
-          continue;
-        }
-        const tmp = `${target}.importing-${process.pid}-${Date.now()}`;
-        try {
-          fs.copyFileSync(file, tmp);
-          const copiedVerdict = verify(tmp);
-          if (!copiedVerdict.ok) {
-            throw new Error(`落盘后校验失败：${copiedVerdict.reason}`);
-          }
-          fs.renameSync(tmp, target);
-        } catch (error) {
-          try {
-            fs.rmSync(tmp, { force: true });
-          } catch {
-            /* ignore */
+        const res = importDbEntry(source, entry, target, verify);
+        if (!res.ok) {
+          if (res.skipped) {
+            skipped.push(`${entry.name}（${res.reason}）`);
+            continue;
           }
           rollback();
           return {
             ok: false,
-            reason: `导入 ${entry.name} 失败：${messageOf(error)}`,
+            reason: `导入 ${entry.name} 失败：${res.reason}`,
             imported: [],
             skipped,
           };
@@ -478,26 +517,20 @@ export function importBackupFromDir(root, fromDir, options) {
         continue;
       }
       if (entry.isDirectory() && APP_DATA_DIR_RE.test(entry.name)) {
-        const tmpDir = `${target}.importing-${process.pid}-${Date.now()}`;
-        try {
-          fs.cpSync(path.join(source, entry.name), tmpDir, { recursive: true });
-          fs.renameSync(tmpDir, target);
-        } catch (error) {
-          try {
-            fs.rmSync(tmpDir, { recursive: true, force: true });
-          } catch {
-            /* ignore */
-          }
+        const res = importDirEntry(source, entry, target);
+        if (!res.ok) {
           rollback();
           return {
             ok: false,
-            reason: `导入 ${entry.name} 失败：${messageOf(error)}`,
+            reason: `导入 ${entry.name} 失败：${res.reason}`,
             imported: [],
             skipped,
           };
         }
         imported.push(entry.name);
+        continue;
       }
+      skipped.push(`${entry.name}（不是认得出的备份件）`);
     }
     const cas = importBackupCasFromDir(root, source);
     imported.push(...cas.imported);

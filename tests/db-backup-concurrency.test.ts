@@ -61,9 +61,18 @@ afterEach(() => {
 describe("createBackup 并发互斥", () => {
   it("同刻并发备份不会互相覆盖或删掉已发布快照", async () => {
     const [a, b] = await Promise.all([runBackupOnce(process.cwd()), runBackupOnce(process.cwd())]);
-    const parse = (out: string) => {
+    const parse = (out: string): { name?: string; ok: boolean; reason?: string } => {
       const line = out.trim().split(/\r?\n/).filter(Boolean).at(-1) ?? "{}";
-      return JSON.parse(line) as { name?: string; ok: boolean; reason?: string };
+      const raw: unknown = JSON.parse(line);
+      if (!raw || typeof raw !== "object") {
+        return { ok: false, reason: "bad json" };
+      }
+      const rec = raw as Record<string, unknown>;
+      return {
+        name: typeof rec["name"] === "string" ? rec["name"] : undefined,
+        ok: rec["ok"] === true,
+        reason: typeof rec["reason"] === "string" ? rec["reason"] : undefined,
+      };
     };
     const ra = parse(a.stdout);
     const rb = parse(b.stdout);

@@ -82,7 +82,9 @@ export function acquireBackupLock(root, options = {}) {
       return {
         ok: true,
         release() {
-          if (released) return;
+          if (released) {
+            return;
+          }
           released = true;
           try {
             const current = readLock(lockFile);
