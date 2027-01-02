@@ -89,6 +89,7 @@
   - [导入图与文件组织卫生](code-org-import-graph-and-hygiene.md)（§12.7–§12.11）
   - [重复块、函数长度与出口纪律](code-org-duplication-and-dead-code.md)（§12.12–§12.17）
   - [复用优先与手工流程收口](code-org-reuse-and-entrypoints.md)（§12.18–§12.20）
+- **launch-and-build（启动与构建母章）**：[启动与构建规范](launch-and-build.md)
 - **launch-and-build（启动与构建流程）**
   - [启动预检与进程树管理](launch-preflight-and-process.md)（§2–§3）
   - [日志布局与排障手册](launch-logs-and-troubleshooting.md)（§4–§5）
