@@ -21,7 +21,7 @@ function makeDb(dir: string): string {
 
 async function runBackupOnce(
   cwd: string,
-): Promise<{ code: number | null; stdout: string; stderr: string }> {
+): Promise<{ code: number | null; stderr: string; stdout: string }> {
   const scriptPath = pathToFileURL(path.join(cwd, "scripts/db/db-backup-core.mjs")).href;
   const script = `
     import { createBackup } from ${JSON.stringify(scriptPath)};
@@ -42,7 +42,9 @@ async function runBackupOnce(
     child.stderr.on("data", (d) => {
       stderr += String(d);
     });
-    child.on("close", (code) => resolve({ code, stdout, stderr }));
+    child.on("close", (code) => {
+      resolve({ code, stderr, stdout });
+    });
   });
 }
 

@@ -377,10 +377,10 @@ function importObjectsFromDir(root, fromDir, imported, skipped) {
     if (fs.existsSync(dest)) {
       try {
         const existing = sha256FileSync(dest);
-        if (existing !== object.sha256) {
-          skipped.push(`${relative}（已存在但哈希冲突：实际 ${existing}）`);
-        } else {
+        if (existing === object.sha256) {
           skipped.push(`${relative}（备份库已有同名且哈希一致）`);
+        } else {
+          skipped.push(`${relative}（已存在但哈希冲突：实际 ${existing}）`);
         }
       } catch (error) {
         skipped.push(`${relative}（已存在但无法校验：${messageOf(error)}）`);
