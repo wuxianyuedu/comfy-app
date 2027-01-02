@@ -309,17 +309,17 @@ export function parseJunitReport(xml) {
   for (const suite of text.matchAll(
     /<testsuite\b(?<attrs>[^>]*)>(?<body>[\s\S]*?)<\/testsuite>/g,
   )) {
-    const suiteAttrs = suite.groups?.attrs ?? "";
-    const body = suite.groups?.body ?? "";
+    const suiteAttrs = suite.groups?.["attrs"] ?? "";
+    const body = suite.groups?.["body"] ?? "";
     const suiteFile =
-      /\bfile="(?<v>[^"]*)"/.exec(suiteAttrs)?.groups?.v ??
-      /\bname="(?<v>[^"]*)"/.exec(suiteAttrs)?.groups?.v ??
+      /\bfile="(?<v>[^"]*)"/.exec(suiteAttrs)?.groups?.["v"] ??
+      /\bname="(?<v>[^"]*)"/.exec(suiteAttrs)?.groups?.["v"] ??
       "";
     for (const testCase of body.matchAll(
       /<testcase\b(?<attrs>[^>]*?)(?:\/>|>(?<body>[\s\S]*?)<\/testcase>)/g,
     )) {
-      const attrs = testCase.groups?.attrs ?? "";
-      const timeRaw = /\btime="(?<time>[0-9.eE+-]+)"/.exec(attrs)?.groups?.time;
+      const attrs = testCase.groups?.["attrs"] ?? "";
+      const timeRaw = /\btime="(?<time>[0-9.eE+-]+)"/.exec(attrs)?.groups?.["time"];
       if (timeRaw === undefined) {
         continue;
       }
@@ -327,9 +327,9 @@ export function parseJunitReport(xml) {
       if (!Number.isFinite(durationMs) || durationMs < 0) {
         continue;
       }
-      const name = /\bname="(?<v>[^"]*)"/.exec(attrs)?.groups?.v ?? "(未命名用例)";
-      const classname = /\bclassname="(?<v>[^"]*)"/.exec(attrs)?.groups?.v ?? "";
-      const file = /\bfile="(?<v>[^"]*)"/.exec(attrs)?.groups?.v ?? suiteFile;
+      const name = /\bname="(?<v>[^"]*)"/.exec(attrs)?.groups?.["v"] ?? "(未命名用例)";
+      const classname = /\bclassname="(?<v>[^"]*)"/.exec(attrs)?.groups?.["v"] ?? "";
+      const file = /\bfile="(?<v>[^"]*)"/.exec(attrs)?.groups?.["v"] ?? suiteFile;
       const fullName =
         classname && name && !name.startsWith(classname) ? `${classname} > ${name}` : name;
       tests.push({ file, fullName, durationMs });

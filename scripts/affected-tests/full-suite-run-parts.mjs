@@ -131,9 +131,9 @@ export function printSlowReadout(input) {
       input.out(`${line}\n`);
     }
     input.out(`[test-budget] 慢用例读数已归档：${input.archiveRelativePath}\n`);
-  } catch (err) {
+  } catch (error) {
     input.err(
-      `[test-budget] 慢用例读数生成失败（不阻断全量档）：${err instanceof Error ? err.message : String(err)}\n`,
+      `[test-budget] 慢用例读数生成失败（不阻断全量档）：${error instanceof Error ? error.message : String(error)}\n`,
     );
   }
 }
