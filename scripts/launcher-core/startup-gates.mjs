@@ -167,7 +167,14 @@ export async function runStartupGates(ctx, target) {
   if (restore.status === "restored") {
     log(`数据库已从备份恢复（${restore.from}）`, "OK");
   } else if (restore.status === "failed") {
-    log(`数据库恢复没能完成：${restore.reason}`, "WARN");
+    /* 库已换好、但应用数据那半没恢复：这一句要说清「只有数据库恢复了」，
+     * 不能与「库都没换成」共用一句话（那两件事对用户的下一步完全不同）。 */
+    log(
+      restore.databaseRestored
+        ? `数据库已从备份换好，但本机应用数据没有恢复：${restore.appDataReason ?? restore.reason}`
+        : `数据库恢复没能完成：${restore.reason}`,
+      "WARN",
+    );
   }
 
   // 2) 端口（单一事实源：app-port.mjs，绝不在这里重算）

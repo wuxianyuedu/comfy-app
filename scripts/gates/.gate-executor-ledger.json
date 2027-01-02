@@ -2013,6 +2013,18 @@
       "what": "一次增量快照的原子发布与失败回滚实现，由 db-backup-core.mjs 的 createBackup 调用",
       "why": "模块件：被 db-backup-core.mjs 静态 import，没有独立命令行入口或门禁判决。"
     },
+    "backup-database.mjs": {
+      "what": "备份快照的数据库完整性校验、清单 database 段实物比对与跨目录导入实现，由 backup-manifest.mjs / restore-pipeline.mjs 静态 import",
+      "why": "模块件：只提供校验与导入的纯函数，没有独立命令行入口或门禁判决（判据在 tests/db-backup-manifest-integrity.test.ts）。"
+    },
+    "app-data-entries.mjs": {
+      "what": "应用数据备份的逐文件清单（名字 / 字节 / sha256）与实物比对，外加「机器本地文件不覆盖 / 设置里的本机键按目标机当前值合并」的恢复写入实现；由 app-data-backup.mjs 与 backup-manifest.mjs 静态 import",
+      "why": "模块件：只提供校验与写入的纯函数，没有独立命令行入口，也不自行判决某件事的成败（判决在调用方），所以不占判据表那一格。"
+    },
+    "restore-pipeline.mjs": {
+      "what": "恢复链路的守卫与读数：待恢复标记读写、备份件 integrity_check、应用数据两阶段（换库前校验 / 换库后覆盖）；由 db-backup-core.mjs 静态 import",
+      "why": "模块件：被 db-backup-core.mjs 静态 import 的实现件，本身没有独立入口或门禁判决。"
+    },
     "db-restore-swap.mjs": {
       "what": "恢复时换主库的原子替换实现（临时文件 + fsync + 校验 → 旧三件挪进回滚目录 → 新文件 rename 上位，失败按反序回滚），由 db-backup-core.mjs 的 applyPendingRestore 调用",
       "why": "模块件：被 db-backup-core.mjs 静态 import，没有独立命令行入口或门禁判决。"

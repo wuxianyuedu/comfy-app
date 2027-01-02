@@ -231,7 +231,8 @@ export type SettingsPageController = {
   isInitialLoad: boolean;
   /** 最近一次产物完整性体检读数。 */
   lastArtifactsCheck: LastArtifactsCheck | null;
-  /** 上一次恢复的读数（启动链落盘的那份）：恢复后库里引用的产物缺了几个。 */
+  /** 上一次恢复的落盘读数：恢复后库里引用的产物缺了几个，以及「只成了一半」
+   *  （库换了、应用数据没换）那一档 —— 界面两件都要念出来。 */
   lastRestore: LastRestore | null;
   /** 最近一次启动恢复的结果（失败原因回到界面）。 */
   lastRestoreResult: LastRestoreResult | null;

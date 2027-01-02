@@ -50,6 +50,10 @@ function rememberDiscover(key: string, result: Array<DiscoveredSubpkg>): void {
  * 与 RPC 单飞同一条纪律：只共享「时序与结果」，进程的取消仍由发起方的 signal 负责。 */
 const discoverInFlight = new Map<string, Promise<Array<DiscoveredSubpkg>>>();
 
+/* 在飞探测的事件订阅者：发起方与跟随方都在里面，扫描发出的进度 / 收尾事件
+ * 广播给所有订阅者，跟随方的 ndjson 事件序列与发起方同形（不再停住无进度）。 */
+const discoverSubscribers = new Map<string, Set<(ev: SettingsStreamEvent) => void>>();
+
 /** 同一 key 的在飞任务共享一次；落定后即摘除，下一拍该重建就重建（不缓存错误）。 */
 async function shareInFlight(
   key: string,
@@ -136,21 +140,33 @@ export async function runDiscoverStreaming(
     return Promise.resolve(cached.result);
   }
 
-  /* 已有同一父目录的探测量在跑 ⇒ 不再起第二组进程：等那次落定，把结果按正常
-   * 收尾事件发出去（流式事件只有发起方那一侧看得到，跟随方拿到的是结果本身）。 */
+  /* 已有同一父目录的探测量在跑 ⇒ 不再起第二组进程：订阅这次扫描的事件广播
+   * （进度 + 收尾与发起方同形），同时等它落定拿结果。 */
   const running = discoverInFlight.get(parent);
   if (running) {
-    const shared = await running;
-    send({ type: "discover_done", parent, packages: shared, cached: false });
-    return shared;
+    const subscribers = discoverSubscribers.get(parent);
+    subscribers?.add(send);
+    try {
+      return await running;
+    } finally {
+      subscribers?.delete(send);
+    }
   }
 
-  const task = spawnDiscoverStreaming(parent, send, signal);
+  const subscribers = new Set<(ev: SettingsStreamEvent) => void>([send]);
+  discoverSubscribers.set(parent, subscribers);
+  const broadcast = (ev: SettingsStreamEvent): void => {
+    for (const listener of subscribers) {
+      listener(ev);
+    }
+  };
+  const task = spawnDiscoverStreaming(parent, broadcast, signal);
   discoverInFlight.set(parent, task);
   try {
     return await task;
   } finally {
     discoverInFlight.delete(parent);
+    discoverSubscribers.delete(parent);
   }
 }
 

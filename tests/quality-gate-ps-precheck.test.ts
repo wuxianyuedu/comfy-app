@@ -236,6 +236,15 @@ describe.skipIf(!hasPs)("依赖预检真跑（Windows / 有 PowerShell 时）", 
     expect(r.out).toContain("[DEP-JUDGE]");
     expect(r.out).not.toContain("[DEP-DRIFT]");
   });
+
+  it("传递依赖 scripts/lib/cli.mjs 缺失：同样判 judge-broken 而不是依赖漂移", () => {
+    const { root } = makeFakeRepo({
+      dropFiles: ["scripts/lib/cli.mjs"],
+    });
+    const r = runGate(root);
+    expect(r.out).toContain("[DEP-JUDGE]");
+    expect(r.out).not.toContain("[DEP-DRIFT]");
+  });
 });
 
 /**

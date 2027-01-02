@@ -36,15 +36,24 @@ let baseline: {
   restart: GroupFingerprints;
 } | null = null;
 
-/** 扫一次全仓指纹（经缓存 + 单飞）：并发未命中只扫一遍，别的调用方共享这次扫描。 */
-async function scanNow(): Promise<{ recompile: GroupFingerprints; restart: GroupFingerprints }> {
-  return await cacheJson(SCAN_CACHE_KEY, SCAN_CACHE_MS, async () => {
-    const [restart, recompile] = await Promise.all([
-      scanGroup(RESTART_ROOTS, REPO_ROOT),
-      scanGroup(RECOMPILE_ROOTS, REPO_ROOT),
-    ]);
-    return { recompile, restart };
-  });
+/** 真正扫描一次全仓指纹。 */
+async function scanGroups(): Promise<{ recompile: GroupFingerprints; restart: GroupFingerprints }> {
+  const [restart, recompile] = await Promise.all([
+    scanGroup(RESTART_ROOTS, REPO_ROOT),
+    scanGroup(RECOMPILE_ROOTS, REPO_ROOT),
+  ]);
+  return { recompile, restart };
+}
+
+/** 扫一次全仓指纹（默认经 3s 缓存 + 单飞）；`fresh` 为显式手动检测绕过缓存，
+ *  但仍在同一道限流闸内（见 GET 开头的守卫）。 */
+async function scanNow(
+  fresh = false,
+): Promise<{ recompile: GroupFingerprints; restart: GroupFingerprints }> {
+  if (fresh) {
+    return await scanGroups();
+  }
+  return await cacheJson(SCAN_CACHE_KEY, SCAN_CACHE_MS, scanGroups);
 }
 
 export async function GET(req: NextRequest) {
@@ -62,7 +71,7 @@ export async function GET(req: NextRequest) {
   }
 
   const currentBaseline = baseline;
-  const current = await scanNow();
+  const current = await scanNow(req.nextUrl.searchParams.get("fresh") === "1");
   const restart = compareGroup(current.restart, currentBaseline?.restart);
   const recompile = compareGroup(current.recompile, currentBaseline?.recompile);
   const groups = [
