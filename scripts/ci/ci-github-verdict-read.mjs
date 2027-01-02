@@ -117,7 +117,6 @@ import {
 import { requestJson } from "./ci-github-verdict-request.mjs";
 import { dumpFailingRunLogs } from "./ci-github-verdict-logs.mjs";
 import {
-  reportBothDenied,
   failState,
   reportHttpReject,
   reportEgressDown,
@@ -126,6 +125,7 @@ import {
   isRecord,
   workflowRunsUrl,
   isUnclaimedNonEmpty,
+  resolveChecksFailure,
   checkRunsUrl,
   POLL_INTERVAL_MS,
   POLL_BUDGET_MS,
@@ -547,18 +547,12 @@ export async function runVerdict(io) {
           sawRun = true;
           summary = summarizeCheckRuns(fb.runs);
         }
-      } else if (fb.state === "auth") {
-        fbNote = `（兜底（checks API）不可用：HTTP ${String(fb.status)}，无 checks: read，仅降级读数）`;
-        log(
-          `[verdict] 兜底（checks API）被拒 HTTP ${String(fb.status)} —— 无 checks: read，**仅降级读数**（不参与结论、不需补权限）`,
-        );
-        if (mainAuthStatus > 0) {
-          return reportBothDenied(log, mainAuthStatus, fb.status);
-        }
-      } else if (fb.state === "http") {
-        return reportHttpReject(log, "兜底（checks API）", fb.status, fb.body);
       } else {
-        return reportEgressDown(log, "兜底（checks API）", fb.error);
+        const fail = resolveChecksFailure(log, fb, mainAuthStatus);
+        if ("code" in fail) {
+          return fail.code;
+        }
+        fbNote = fail.note;
       }
     }
     if (summary?.total === 0) {

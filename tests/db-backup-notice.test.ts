@@ -89,6 +89,34 @@ describe("backupNotice 念 CAS 素材份数", () => {
     expect(text).toContain("挂载失联");
     expect(text).toContain("没有这一份可以回退");
   });
+
+  it("轮转后清理了未引用对象：念出个数与释放字节数", () => {
+    const withCleanup = backupNotice({
+      ok: true,
+      file: "/x",
+      name: "db-backup-x.sqlite",
+      size: 1,
+      pruned: ["db-backup-old.sqlite"],
+      cleanup: { ok: true, removed: ["objects/sha256/aa/aa"], kept: 3, freedBytes: 1234 },
+    });
+    expect(withCleanup?.level).toBe("info");
+    const text = withCleanup?.lines.join("") ?? "";
+    expect(text).toContain("已清理未被引用的备份对象：1 个（释放 1234 字节）");
+  });
+
+  it("清单损坏导致清理被拒：升到 warn 并念出原因", () => {
+    const refused = backupNotice({
+      ok: true,
+      file: "/x",
+      name: "db-backup-x.sqlite",
+      size: 1,
+      pruned: [],
+      cleanup: { ok: false, reason: "快照清单损坏（manifest.json），拒绝清理" },
+    });
+    expect(refused?.level).toBe("warn");
+    expect(refused?.lines.join("")).toContain("备份对象清理被拒");
+    expect(refused?.lines.join("")).toContain("拒绝清理");
+  });
 });
 
 describe("restoreNotice", () => {

@@ -178,6 +178,28 @@ describe("非 CAS 产物的备份 / 恢复", () => {
     expect(twice.artifacts).toEqual({ count: 2, copied: 0, skipped: 2 });
   });
 
+  it("产物对象同尺寸损坏时，再次备份用源文件原子修复", () => {
+    const artifact = putArtifact("image/flux/dev/task-1/img_0.png", "artifact-repair-source");
+    seedDb([artifact.url]);
+    const first = createBackup(root, { databaseUrl: "file:./db.sqlite" });
+    expect(first.ok).toBe(true);
+    const blob = path.join(backupObjectsDir(root), artifact.sha.slice(0, 2), artifact.sha);
+    const tampered = `${"Y".repeat("artifact-repair-source".length - 1)}!`;
+    fs.writeFileSync(blob, tampered);
+    expect(fs.statSync(blob).size).toBe("artifact-repair-source".length);
+
+    const repaired = createBackup(root, {
+      databaseUrl: "file:./db.sqlite",
+      now: new Date(2026, 10, 1, 10, 0, 2),
+    });
+    expect(repaired.ok, JSON.stringify(repaired)).toBe(true);
+    if (!repaired.ok) {
+      return;
+    }
+    expect(repaired.artifacts).toMatchObject({ copied: 1, skipped: 0 });
+    expect(fs.readFileSync(blob, "utf8")).toBe("artifact-repair-source");
+  });
+
   it("备份后被改写的产物由恢复覆盖回清单记录的字节", () => {
     const kept = putArtifact("image/flux/dev/task-1/img_0.png", "kept-bytes");
     const film = putArtifact("films/task-2/final.mp4", "film-bytes");

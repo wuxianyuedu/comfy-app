@@ -47,9 +47,13 @@
 - 状态：已上线
 - 需求：数据库可备份 / 恢复；保留最近 3 份；恢复下次启动生效。
 - 行为与验收：备份走 `VACUUM INTO` + `integrity_check` 验证，落
-  `<应用根>/data/backups/`；恢复**只写标记**，真正换文件在下次启动
-  （`applyPendingRestoreAtBoot`）；**刻意不提供**就地换文件
-  （运行期多进程持有该库）；换文件前必先留退路。
+  `<应用根>/data/backups/`；一份完整快照含数据库、本机应用数据、共享 CAS / 产物
+  对象与快照清单，清单记录数据库大小 / 表数 / sha256、应用数据逐文件 sha256 与
+  对象引用；恢复前逐项校验清单与实物，不一致拒绝登记 / 恢复。缺清单只在真正的
+  旧备份（无快照元数据目录、无 CAS 对象）上保留带警告的兼容通道；轮转后自动清理
+  未被剩余快照引用的 CAS 对象并报告释放量，清单损坏时拒绝清理并报出原因。
+  恢复**只写标记**，真正换文件在下次启动（`applyPendingRestoreAtBoot`）；
+  **刻意不提供**就地换文件（运行期多进程持有该库）；换文件前必先留退路。
 - 落点：`scripts/db/db-backup-core.mjs`、
   `src/server/api/routers/setting.ts`（`backup*`）、
   `docs/guide-database-backup.md`

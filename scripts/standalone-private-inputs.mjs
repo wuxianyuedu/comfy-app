@@ -272,9 +272,9 @@ export const RUNTIME_SCRIPTS = [
   // 起来（骨架阶段只走 boot + 心跳 + SIGTERM 三条，Phase 3 才接管任务）。与
   // launcher 的关系同 `dev-launcher.mjs`——走同一份 spawnInGroup / killProcessTree
   // 语义，因此必须在 standalone 产物里；桌面包用户想试 host 模式（改 `.env` 的
-  // COMFY_EXECUTOR）时，脚本得随包带出去。清单必须与 check-standalone-contents
-  // 里的 ALLOWED_SCRIPTS 同源（tests/dist-artifact-hygiene.test.ts 核对）。
+  // COMFY_EXECUTOR）时，脚本得随包带出去。清单与 check-standalone-contents 的 ALLOWED_SCRIPTS 同源。
   "executor-host.mjs",
+  "launcher-core/executor-heartbeat.mjs", // 宿主 + 心跳原子写入
   "launcher-core/executor-host-supervisor.mjs", // 宿主监督者（退出即重启 + 重启读数）
   // 宿主的预编译运行时图与它的构建清单（3-E1，ISSUE #1169）：这两件**不是仓库源码**，
   // 而是构建期由 scripts/build/build-executor-host.mjs 写进产物的（桌包里没有 tsx，也不该
@@ -394,12 +394,12 @@ export const RUNTIME_SCRIPTS = [
   "renderer/blender/addons/VRM_Addon_for_Blender-4_10_5.zip",
 ];
 RUNTIME_SCRIPTS.push("launcher-core/storage-preflight.mjs", "launcher-core/storage-root.mjs");
-RUNTIME_SCRIPTS.push("db/backup-cas.mjs", "db/backup-manifest.mjs", "db/backup-snapshot.mjs");
-RUNTIME_SCRIPTS.push("db/db-restore-swap.mjs", "db/backup-listing.mjs", "db/restore-marker.mjs");
-RUNTIME_SCRIPTS.push("db/app-data-merge-settings.mjs");
+RUNTIME_SCRIPTS.push("db/backup-cas.mjs", "db/backup-database.mjs", "db/backup-manifest.mjs");
+RUNTIME_SCRIPTS.push("db/backup-snapshot.mjs", "db/db-restore-swap.mjs", "db/backup-listing.mjs");
+RUNTIME_SCRIPTS.push("db/restore-marker.mjs", "db/app-data-merge-settings.mjs");
+RUNTIME_SCRIPTS.push("db/app-data-entries.mjs", "db/restore-pipeline.mjs");
 /**
  * `src-tauri/static`（= 装进安装包的 `bundle.resources`）允许的**顶层条目**。
- *
  * 为什么这里必须是白名单而不是再列一份黑名单：`bundle.resources` 从 ISSUE #1216
  * 起是真的会分发出去的东西（此前 `resources` 段是空的，`static/` 里多脏都没人看见），
  * 而 file tracing 每次升级都可能多带一个目录。**哪几样会在场，每台机、每一趟都不一样**：

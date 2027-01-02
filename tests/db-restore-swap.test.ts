@@ -252,16 +252,22 @@ describe("应用数据那半失败：不算 restored，标记保留", () => {
   it("库已换好但应用数据没恢复 ⇒ failed + databaseRestored，下次启动重试", () => {
     fs.mkdirSync(path.join(root, "data"), { recursive: true });
     fs.writeFileSync(path.join(root, "data", "app-settings.json"), '{"theme":"light"}');
+    /* 第二份（非设置文件）走普通复制路径 —— mock 拦在它身上，失败发生在换库之后。 */
+    fs.writeFileSync(path.join(root, "data", "llm-secret.key"), "secret-bytes");
     const from = makeBackupAndRequest(["备份里的数据"]);
     const pending = readRestoreRequest(root);
     expect(pending?.appDataDir).toBeTruthy();
-    /* 把同套的应用数据备份源目录删掉：库换得动，应用数据那半恢复不了。 */
-    fs.rmSync(path.join(backupDir(root), pending?.appDataDir ?? "missing"), {
-      recursive: true,
-      force: true,
+    const original = fs.copyFileSync;
+    const spam = vi.spyOn(fs, "copyFileSync").mockImplementation((src, dest, mode) => {
+      if (String(src).includes(pending?.appDataDir ?? "missing")) {
+        const error = new Error("EACCES: 拒绝访问");
+        (error as NodeJS.ErrnoException).code = "EACCES";
+        throw error;
+      }
+      original(src, dest, mode);
     });
-
     const result = applyPendingRestore(root, { databaseUrl });
+    spam.mockRestore();
 
     expect(result.status, JSON.stringify(result)).toBe("failed");
     if (result.status !== "failed") {
@@ -272,6 +278,33 @@ describe("应用数据那半失败：不算 restored，标记保留", () => {
     expect(result.reason).toContain("本机应用数据没能恢复");
     // 库确实已换成备份内容；标记留着，下次启动重试应用数据那半
     expect(readValues()).toEqual(["备份里的数据"]);
+    expect(readRestoreRequest(root)).not.toBeNull();
+  });
+
+  it("同套应用数据备份已不可校验 ⇒ 换库之前就拒，库与标记都不动", () => {
+    fs.mkdirSync(path.join(root, "data"), { recursive: true });
+    fs.writeFileSync(path.join(root, "data", "app-settings.json"), '{"theme":"light"}');
+    makeBackupAndRequest(["备份里的数据"]);
+    const pending = readRestoreRequest(root);
+    expect(pending?.appDataDir).toBeTruthy();
+    /* 备份套被清空：校验在换库之前就拦下，库不能已经被换掉。 */
+    for (const name of fs.readdirSync(
+      path.join(backupDir(root), pending?.appDataDir ?? "missing"),
+    )) {
+      fs.rmSync(path.join(backupDir(root), pending?.appDataDir ?? "missing", name), {
+        recursive: true,
+        force: true,
+      });
+    }
+
+    const result = applyPendingRestore(root, { databaseUrl });
+
+    expect(result.status, JSON.stringify(result)).toBe("failed");
+    if (result.status !== "failed") {
+      return;
+    }
+    expect(result.databaseRestored).toBeUndefined();
+    expect(result.reason).toContain("应用数据");
     expect(readRestoreRequest(root)).not.toBeNull();
   });
 });

@@ -96,7 +96,7 @@ export const UpdateCheckProvider = () => {
 
   // 把手动检测注册给共享 store（导航栏按钮经 store 触发）
   useEffect(() => {
-    registerManual(checkNow);
+    registerManual(() => checkNow({ fresh: true }));
     return () => {
       registerManual(null);
     };
@@ -106,7 +106,7 @@ export const UpdateCheckProvider = () => {
    * 此前只判 `ctrlKey` —— macOS 上按 ⌘ 没有任何反应（Issue 的一次收口）。 */
   const checkFromShortcut = useCallback(() => {
     void (async () => {
-      const ok = await checkNow();
+      const ok = await checkNow({ fresh: true });
       if (!ok) {
         return;
       }

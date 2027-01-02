@@ -32,74 +32,21 @@ import { CODE, exitCodeFor } from "../scripts/ci/ci-github-mirror-push.mjs";
 /* 退避表自 2026-11-05 起单独一份（主文件贴着 900 行闸）；这一格只吃它的前两项。 */
 import { RETRY_BACKOFF_MS } from "../scripts/ci/ci-mirror-retry-policy.mjs";
 
-const TOKEN = "gh-token-secret-value";
-const SHA = "26a3c3ed06deb679974200d68005ff583178d63f";
-const REPO = "wuxianyuedu/comfy-app";
-
-const okEnv = {
-  GITHUB_MIRROR_TOKEN: TOKEN,
-  CNB_PULL_REQUEST_IID: "2649",
-};
-
-/** 假条目（workflow run / check-run 的判定最小面同构；display_title 是主路径
- *  认领本跑的锚点 —— pr-gate.yml 的 run-name 把 payload 的 head_sha 写进标题）。 */
-const run = (name: string, status: string, conclusion: string | null = null) => ({
-  conclusion,
-  display_title: `PR #2649 · ${SHA}`,
-  name,
-  status,
-});
-
-/** 主路径假 200 回话体（runs API）。 */
-const runsBodyOf = (runs: Array<unknown>) =>
-  JSON.stringify({ total_count: runs.length, workflow_runs: runs });
-
-/** 兜底路径假 200 回话体（check-runs API）。 */
-const checksBodyOf = (runs: Array<unknown>) =>
-  JSON.stringify({ check_runs: runs, total_count: runs.length });
-
-const ALL_GREEN = [
-  run("static-gates", "completed", "success"),
-  run("heavy-gates", "completed", "neutral"),
-  run("affected-tests", "completed", "skipped"),
-];
-
-const gitOk = (args: Array<string>) => {
-  if (args[0] === "rev-parse") {
-    return { code: 0, stdout: `${SHA}\n`, stderr: "" };
-  }
-  return { code: 0, stdout: "", stderr: "" };
-};
-
-/* ── ISSUE #3153 的结构判定假件：默认给「三件正证据都在」的合形态 ──────────
- * 零条 run 的用例都会先走一次结构判定；默认合形态让老用例保持「判不出 ⇒ 短窗口」
- * 那一形，只有显式编排 `chainSteps` 的用例才落进「结构上不会有 run」。 */
-const WORKFLOW_PATH = ".github/workflows/pr-gate.yml";
-
-const PR_GATE_WORKFLOW = [
-  "name: pr-gate",
-  "on:",
-  "  repository_dispatch:",
-  "    types: [pr-gate]",
-  "jobs:",
-  "  gate:",
-  "    runs-on: ubuntu-latest",
-].join("\n");
-
-const repoBodyOf = (defaultBranch = "main") => JSON.stringify({ default_branch: defaultBranch });
-
-const workflowsBodyOf = (state = "active") =>
-  JSON.stringify({
-    total_count: 1,
-    workflows: [{ id: 1, name: "pr-gate", path: WORKFLOW_PATH, state }],
-  });
-
-const workflowFileBodyOf = (text = PR_GATE_WORKFLOW) =>
-  JSON.stringify({
-    content: Buffer.from(text, "utf8").toString("base64"),
-    encoding: "base64",
-    path: WORKFLOW_PATH,
-  });
+import {
+  ALL_GREEN,
+  PR_GATE_WORKFLOW,
+  REPO,
+  SHA,
+  TOKEN,
+  WORKFLOW_PATH,
+  checksBodyOf,
+  harness,
+  repoBodyOf,
+  run,
+  runsBodyOf,
+  workflowFileBodyOf,
+  workflowsBodyOf,
+} from "./helpers/ci-github-verdict-read-fixtures";
 
 describe("纯函数", () => {
   it("workflowRunsUrl：主路径按 event=repository_dispatch 拉 dispatch 触发表，单页 100 条（不用 ?head_sha= —— dispatch 触发的 run 其 head_sha 落默认分支 HEAD，按它过滤恒得零条）", () => {
@@ -279,100 +226,6 @@ describe("纯函数", () => {
 });
 
 describe("runVerdict（fetch / git / sleep / now 全假件，按 URL 分流两条路径）", () => {
-  /** 收口假件与量具；`runsSteps` / `checksSteps` 按各自路径的调用次序出假回话/假异常，耗尽后落各自的 `fallback`。 */
-  function harness(
-    opts: {
-      /** 结构判定（#3153）三跳的编排次序：仓库身份 → workflow 清单 → workflow 文件。 */
-      chainSteps?: Array<Response | Error>;
-      checksFallback?: Response | (() => Response);
-      checksSteps?: Array<Response | Error>;
-      /** 上游派发形状那份落盘（#3148）：缺省 = 读不到，退回「自己猜」的老行为。 */
-      dispatchState?: { dispatched: boolean; reason: string; sha?: string } | null;
-      env?: Record<string, string | undefined>;
-      nowStep?: number;
-      runsFallback?: Response | (() => Response);
-      runsSteps?: Array<Response | Error>;
-    } = {},
-  ) {
-    const calls: Array<string> = [];
-    const heard: Array<string> = [];
-    const sleeps: Array<number> = [];
-    const chainSteps = opts.chainSteps ? [...opts.chainSteps] : null;
-    const runsSteps = opts.runsSteps ? [...opts.runsSteps] : null;
-    const checksSteps = opts.checksSteps ? [...opts.checksSteps] : null;
-    /* 时钟只被 `sleep` 推进（真实轮次各 30s），`now()` 是**纯读**。`nowStep` 只给「预算耗尽」那几条用 ——
-     * 它们一轮就到点，不陪跑 90 轮。⚠️ 缺省**不**给大步长：#3136 那批第一次就是这么写坏的 ——
-     * `now()` 一轮被问两次（算 deadline 一次、循环尾一次），步长挂在读上就成了「跳一次睡一轮」的错拍，
-     * 主路径三跳就到点。 */
-    const nowStep = opts.nowStep ?? 0;
-    let clock = 0;
-    const fetchImpl: typeof fetch = (input: RequestInfo | URL): Promise<Response> => {
-      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-      calls.push(url);
-      const isRuns = url.includes("/actions/runs");
-      const isChecks = url.includes("/check-runs");
-      const isWorkflows = url.includes("/actions/workflows");
-      const isContents = url.includes("/contents/");
-      const isChain = isWorkflows || isContents || (!isRuns && !isChecks);
-      const head = (isChain ? chainSteps : isRuns ? runsSteps : checksSteps)?.shift();
-      if (head instanceof Error) {
-        return Promise.reject(head);
-      }
-      if (head) {
-        return Promise.resolve(head);
-      }
-      if (isChain) {
-        /* 默认合形态：仓库可查、pr-gate active、默认分支上的文件仍监听 repository_dispatch。 */
-        if (isWorkflows) {
-          return Promise.resolve(new Response(workflowsBodyOf(), { status: 200 }));
-        }
-        if (isContents) {
-          return Promise.resolve(new Response(workflowFileBodyOf(), { status: 200 }));
-        }
-        return Promise.resolve(new Response(repoBodyOf(), { status: 200 }));
-      }
-      /* 缺省形态：两条路径都读通、都读到 0 条（＝ GitHub 侧还没起跑）。**不**把兜底
-       * 默认成 200 全绿 —— 那是 #3136 修之前那种「读到 0 条就当作有结论」的替身，
-       * 留着它会让每条老用例都被「兜底兜住了」掩盖掉真实的轮询形状。 */
-      /* fallback 每次**新造**一份：`Response` 的 body 只能读一次，复用同一个对象
-       * 会在第二轮抛「Body has already been read」而被误诊成 egress 故障 ——
-       * 「读到 0 条 ⇒ 继续轮询」这条语义恰恰要靠第二轮及以后才测得出。 */
-      const fresh = () =>
-        isRuns
-          ? new Response(runsBodyOf([]), { status: 200 })
-          : new Response(checksBodyOf([]), { status: 200 });
-      const pick = (fallback: Response | (() => Response) | undefined) =>
-        fallback === undefined ? null : typeof fallback === "function" ? fallback() : fallback;
-      return Promise.resolve(pick(isRuns ? opts.runsFallback : opts.checksFallback) ?? fresh());
-    };
-    const io = {
-      env: opts.env ?? okEnv,
-      fetchImpl,
-      log: (line: string) => heard.push(line),
-      readFile: (file: string, encoding: "utf8") => {
-        if (file.includes("mirror-dispatch.json") && opts.dispatchState) {
-          return JSON.stringify(opts.dispatchState);
-        }
-        throw new Error(`ENOENT: ${file}（${encoding}）`);
-      },
-      root: "/repo",
-      /* 时钟假件：`sleep` 把等待记量并拨钟（真实轮次），`now()` 只额外叠加 `nowStep`
-       * —— 预算耗尽那条用 `nowStep` 大跳，一轮就到点，不陪它跑 90 轮。 */
-      now: () => {
-        const t = clock;
-        clock += nowStep;
-        return t;
-      },
-      runGit: gitOk,
-      sleep: (ms: number) => {
-        sleeps.push(ms);
-        clock += ms;
-        return Promise.resolve();
-      },
-    };
-    return { calls, heard, io, sleeps };
-  }
-
   it("主路径全绿 ⇒ 退 0：一跳拿全，根本不发兜底请求", async () => {
     const { calls, heard, io } = harness({
       nowStep: 0,
@@ -769,6 +622,28 @@ describe("runVerdict（fetch / git / sleep / now 全假件，按 URL 分流两�
     const all = heard.join("\n");
     expect(all).toContain("全部完成且没有红");
     expect(all).not.toContain("前提没落地（权限）");
+  });
+
+  it("主路径读得通 + 兜底 422 ⇒ 只记降级读数，不早退（仍按短窗口轮询到点）", async () => {
+    /* 现场：主路径 200 只是读到 0 条 / 认不上，兜底 checks 按本格 HEAD 那笔查回 422
+     * （`No commit found for SHA` —— 那笔在镜像仓里不存在）。兜底只是降级读数，
+     * 它的 HTTP 错与 403 同形：不许顶掉主路径的形状、不许一秒就退 2。 */
+    const { calls, heard, io, sleeps } = harness({
+      checksFallback: new Response(`{"message":"No commit found for ${TOKEN}"}`, { status: 422 }),
+      nowStep: 0,
+    });
+    const code = await runVerdict(io);
+    expect(code).toBe(CODE.NO_FACT);
+    const all = heard.join("\n");
+    /* 轮询了不止一次（短窗口到点才收工），不是第一轮就退。 */
+    expect(sleeps).toContain(POLL_INTERVAL_MS);
+    expect(calls.filter((u) => u === workflowRunsUrl(REPO)).length).toBeGreaterThan(1);
+    expect(all).toContain("仅降级读数");
+    expect(all).not.toContain("前提没落地");
+    /* 硬规则 17：降级读数也不许回显令牌原值。 */
+    expect(all).not.toContain(TOKEN);
+    /* 零条那一形按短窗口收工（结构判定之后的那条路径）。 */
+    expect(all).toContain(`${String(NO_RUN_WINDOW_MS / 60_000)}m 内触发表零条 run`);
   });
 
   it("零条 run + 派发已确认 + 链上证据齐全 ⇒ 5m 短窗口到点退 2，念「没找到对应 run」与判定依据（#3153）", async () => {

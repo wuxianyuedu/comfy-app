@@ -1,5 +1,6 @@
 /**
- * 两份指南（`docs/guides/TESTING.md` / `docs/guides/DEV-QUERIES.md`）与 `.githooks/pre-commit`
+ * 三份指南（`docs/guides/TESTING.md` / `docs/guides/DEV-QUERIES.md` /
+ * `docs/guides/multi-checkout-collaboration.md`）与 `.githooks/pre-commit`
  * 的**过期口径钉子**：同一件事在指南里被写成两个互相矛盾的版本，读者照着旧句子做就会走错。
  *
  * 判两半，缺一半都会静默：
@@ -21,6 +22,7 @@ const TESTING = "docs/guides/TESTING.md";
 const DEV_QUERIES = "docs/guides/DEV-QUERIES.md";
 const HOOK = ".githooks/pre-commit";
 const CROSS = "docs/standards/windows-and-cross-platform.md";
+const MULTI_CHECKOUT = "docs/guides/multi-checkout-collaboration.md";
 
 function read(rel: string): string {
   return readFileSync(path.join(ROOT, rel), "utf8");
@@ -101,6 +103,16 @@ const STALE_CLAIMS: ReadonlyArray<readonly [string, RegExp, string]> = [
     /\.cnb\.yml` 的「oxfmt 格式」/,
     "那一格在 GA .github/workflows/pr-gate.yml（两格：--changed 与全量档），.cnb.yml 里没有它",
   ],
+  [
+    MULTI_CHECKOUT,
+    /缺少编辑锁（P2 未落地）|P2 未落地/,
+    "活动流、旧版保存提示与评审状态已上线；并发编辑锁未做不等于 P2 整期未落地",
+  ],
+  [
+    MULTI_CHECKOUT,
+    /^- 登录、成员 \/ 角色、产物按用户鉴权$/,
+    "无登录、不接成员 / 角色鉴权是多检出拓扑的刻意边界，不是整个应用没有团队能力",
+  ],
 ];
 
 describe("指南与钩子注释里的过期口径不许回来", () => {
@@ -123,6 +135,14 @@ describe("当前入口必须在场（只判「旧词不在」会退化成删空�
     [DEV_QUERIES, "check:all"],
     [CROSS, "oxfmt 格式硬闸"],
     [CROSS, "pr-gate.yml"],
+    [MULTI_CHECKOUT, "旧版保存提示与显式采纳"],
+    [MULTI_CHECKOUT, "项目主页「最近活动」"],
+    [MULTI_CHECKOUT, "镜头评审状态"],
+    [MULTI_CHECKOUT, "仍未提供并发编辑锁（同一镜头同时编辑仍可能冲突）"],
+    [MULTI_CHECKOUT, "多检出协作能做什么 / 不能做什么"],
+    [MULTI_CHECKOUT, "team-architecture-roadmap.md"],
+    [MULTI_CHECKOUT, "feature-catalog.md"],
+    [MULTI_CHECKOUT, "2026-11-27-multi-checkout-series-collaboration.md"],
   ];
 
   it.for(anchors)("%s 里仍写着 `%s`", ([file, token]) => {
