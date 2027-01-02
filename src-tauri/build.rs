@@ -12,43 +12,70 @@ use std::path::PathBuf;
 ///    再被 cargo build 一并嵌进 app.exe。现在 frontendDist 改为只放启动页的
 ///    splash-assets，独立运行所需资源改由 build-desktop.mjs 直接落到资源目录。
 fn sync_splash_html() {
+    // 无论源文件是否存在、目标是否已是最新，都声明依赖，避免删源后不重新触发本脚本。
+    println!("cargo:rerun-if-changed=../public/splash.html");
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let src = manifest_dir.join("..").join("public").join("splash.html");
     let assets_dir = manifest_dir.join("splash-assets");
 
+    // 缺源必须硬失败：静默 return 会把空/旧启动页嵌进 exe，冷启动直接黑屏。
     if !src.is_file() {
-        return;
+        panic!(
+            "启动页源文件不存在：{}（public/splash.html 是启动页唯一源）",
+            src.display()
+        );
     }
-    if let Err(e) = std::fs::create_dir_all(&assets_dir) {
-        println!("cargo:warning=无法创建 src-tauri/splash-assets：{}", e);
-        return;
-    }
+    std::fs::create_dir_all(&assets_dir)
+        .unwrap_or_else(|e| panic!("无法创建启动页资源目录 {}：{}", assets_dir.display(), e));
 
-    let content = match std::fs::read(&src) {
-        Ok(c) => c,
-        Err(e) => {
-            println!("cargo:warning=无法读取 public/splash.html：{}", e);
-            return;
-        }
-    };
+    let content = std::fs::read(&src)
+        .unwrap_or_else(|e| panic!("无法读取启动页源文件 {}：{}", src.display(), e));
 
     // 两个目标（splash.html 与兜底 index.html）内容都与源文件一致时直接跳过，
     // 避免每次都改动 mtime 触发无谓的重新编译。
-    let dst = assets_dir.join("splash.html");
-    let index = assets_dir.join("index.html");
-    let up_to_date = std::fs::read(&dst).map(|c| c == content).unwrap_or(false)
-        && std::fs::read(&index).map(|c| c == content).unwrap_or(false);
-    if up_to_date {
+    let targets = [
+        assets_dir.join("splash.html"),
+        assets_dir.join("index.html"),
+    ];
+    let mut pending = Vec::new();
+    for target in targets {
+        let up_to_date = std::fs::read(&target)
+            .map(|current| current == content)
+            .unwrap_or(false);
+        if !up_to_date {
+            pending.push(target);
+        }
+    }
+    if pending.is_empty() {
         return;
     }
 
-    if let Err(e) = std::fs::write(&dst, &content) {
-        println!("cargo:warning=无法写入 splash-assets/splash.html：{}", e);
+    // 先把所有待更新副本写成同目录临时文件，再逐个原子 rename；任何一步失败都
+    // 清理临时文件并 panic，不让构建带着半新半旧的启动页继续。
+    let mut temps: Vec<(PathBuf, PathBuf)> = Vec::new();
+    for target in &pending {
+        let file_name = target
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("splash.html");
+        let tmp = target.with_file_name(format!(".{}.tmp-{}", file_name, std::process::id()));
+        if let Err(e) = std::fs::write(&tmp, &content) {
+            for (written, _) in &temps {
+                let _ = std::fs::remove_file(written);
+            }
+            let _ = std::fs::remove_file(&tmp);
+            panic!("无法写入启动页临时文件 {}：{}", tmp.display(), e);
+        }
+        temps.push((tmp, target.clone()));
     }
-    if let Err(e) = std::fs::write(&index, &content) {
-        println!("cargo:warning=无法写入 splash-assets/index.html：{}", e);
+    for (tmp, target) in &temps {
+        if let Err(e) = std::fs::rename(tmp, target) {
+            for (leftover, _) in &temps {
+                let _ = std::fs::remove_file(leftover);
+            }
+            panic!("无法原子替换启动页 {}：{}", target.display(), e);
+        }
     }
-    println!("cargo:rerun-if-changed=../public/splash.html");
 }
 
 fn main() {
