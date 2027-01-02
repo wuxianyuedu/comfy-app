@@ -13,6 +13,7 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
+const { scriptArgs } = require("../lib/cli.mjs");
 
 const TAG = "[gate-self-tests]";
 const GATES_DIR = path.join(__dirname);
@@ -105,7 +106,7 @@ function findSelfTestViolations({ files, testsText: text, ledger }) {
  * @param {Array<string>} [argv]
  * @returns {number}
  */
-function main(argv = process.argv.slice(2)) {
+function main(argv = scriptArgs()) {
   const reportOnly = argv.includes("--report");
   let ledger;
   try {
