@@ -1081,7 +1081,7 @@ describe("pnpm 探测的记忆化（一次启动只探一次）", () => {
     );
     const body = raw.slice(raw.indexOf("export function preparePnpm"));
     const clearAt = body.indexOf("clearPnpmProbeCache()");
-    const spawnAt = body.indexOf("spawnSync(command");
+    const spawnAt = body.indexOf("runCommand(command");
     expect(clearAt, "preparePnpm 必须显式弃用探测缓存").toBeGreaterThan(-1);
     expect(spawnAt).toBeGreaterThan(-1);
     expect(clearAt, "弃用必须发生在 spawn **之前**").toBeLessThan(spawnAt);

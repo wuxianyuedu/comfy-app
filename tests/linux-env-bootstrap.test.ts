@@ -402,7 +402,7 @@ describe("dev/start 在起 Next 之前预检", () => {
     const src = fs.readFileSync(path.join(ROOT, rel), "utf8");
     expect(src).toContain('import { exitIfEnvNotReady } from "./devtools/env-preflight.mjs"');
     const gate = src.indexOf("exitIfEnvNotReady(root)");
-    const spawn = src.search(/spawnSync\(/);
+    const spawn = src.search(/runCommand\(/);
     expect(gate, "必须调用预检").toBeGreaterThan(-1);
     expect(spawn, "必须起子进程").toBeGreaterThan(-1);
     // 顺序才是关键：预检在 spawn 之前，Next 才没机会先打印「✓ Ready」。

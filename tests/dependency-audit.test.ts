@@ -48,6 +48,7 @@ function mkRepo(): string {
     "scripts/launcher-core/shell-outcomes.mjs",
     "scripts/lib/proc/stats.cjs",
     "scripts/lib/cli.mjs",
+    "scripts/lib/gate.mjs",
     "scripts/launcher-core/command-echo.mjs",
     // `shell.mjs` 静态 import 它（ISSUE #1327）：可执行形态判据的唯一实现。
     // 漏了同样在加载阶段就断，见上面那条注释。

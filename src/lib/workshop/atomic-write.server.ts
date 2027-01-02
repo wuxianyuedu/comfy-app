@@ -3,9 +3,9 @@
 // 配置时读侧撞到半截 JSON），模型适配的本机存档（#3951）是第二个用家 ——
 // 按复用优先收到这里（§12.18），不再各写一份。
 //
-// 带 `server-only`：它只服务端用（浏览器侧没有这种落盘需求）。
-
-import "server-only";
+// 带 `.server.ts` 后缀作为服务端拆件标记；不额外加顶层 `import "server-only"`：
+// `app-settings.server.ts` 被纯 Node 宿主 `scripts/executor-host.mjs` 经
+// `executor-cli.ts` 静态加载，额外运行期 throw 会让宿主注入链在加载期直接失败。
 
 import { promises as fs } from "node:fs";
 import path from "node:path";

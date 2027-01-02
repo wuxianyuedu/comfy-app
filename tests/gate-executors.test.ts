@@ -195,8 +195,7 @@ describe("判据执行者台账（ISSUE #1451 要求 2）", () => {
       "scripts/gates/.gate-executor-ledger.json",
       JSON.stringify({
         onDemand: {
-          /* 夹具里的被测判据没有执行者来源（临时区不建钩子 / package.json / tests），
-           * 它登记成按需召唤是这套夹具的既有形状，与 ⑤ 无关。 */
+          /* 夹具里的被测判据没有执行者来源（临时区不建钩子 / package.json / tests），登记成按需召唤是既有形状。 */
           "check-gate-executors.cjs": { why: "夹具里的被测判据", who: "探针" },
         },
         notGates: {
@@ -207,6 +206,7 @@ describe("判据执行者台账（ISSUE #1451 要求 2）", () => {
           "repo-context.cjs": { what: "仓库上下文快照读取", why: "共享实现件" },
           "stats.cjs": { what: "子进程读数账本", why: "共享实现件" },
           "command-echo.mjs": { what: "命令行回显", why: "共享实现件" },
+          "gate.mjs": { what: "标准输出写入", why: "共享实现件" },
           "shell-outcomes.mjs": { what: "子进程三态判读", why: "共享实现件" },
           "shell.mjs": { what: "子进程执行外壳", why: "共享实现件" },
           "cli.mjs": { what: "脚本命令行参数入口", why: "共享实现件" },

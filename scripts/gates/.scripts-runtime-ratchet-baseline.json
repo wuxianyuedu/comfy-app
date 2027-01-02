@@ -1,45 +1,18 @@
 {
-  "files": 700,
+  "files": 702,
   "counts": {
+    "spawnDirect": 0,
+    "stdoutWrite": 0,
+    "argvSlice": 0
+  },
+  "hits": {
+    "spawnDirect": [],
+    "stdoutWrite": [],
+    "argvSlice": []
+  },
+  "previous": {
     "spawnDirect": 9,
     "stdoutWrite": 10,
     "argvSlice": 5
-  },
-  "hits": {
-    "spawnDirect": [
-      "scripts/dev.mjs",
-      "scripts/install-git-hooks.mjs",
-      "scripts/launcher-core/corepack.mjs",
-      "scripts/launcher-core/executor-host-supervisor.mjs",
-      "scripts/launcher-core/node-runner.mjs",
-      "scripts/launcher-core/runtime-heal.mjs",
-      "scripts/launcher-core/shell.mjs",
-      "scripts/standalone-runtime.mjs",
-      "scripts/start.mjs"
-    ],
-    "stdoutWrite": [
-      "scripts/dev-launcher.mjs",
-      "scripts/dev.mjs",
-      "scripts/install-git-hooks.mjs",
-      "scripts/launcher-core/command-echo.mjs",
-      "scripts/launcher-core/dev-shell-update.mjs",
-      "scripts/launcher-core/executor-host-supervisor.mjs",
-      "scripts/launcher-core/log.mjs",
-      "scripts/reap-process.mjs",
-      "scripts/standalone-runtime.mjs",
-      "scripts/start.mjs"
-    ],
-    "argvSlice": [
-      "scripts/dev-launcher-facade.mjs",
-      "scripts/dev-launcher.mjs",
-      "scripts/dev.mjs",
-      "scripts/executor-host.mjs",
-      "scripts/start.mjs"
-    ]
-  },
-  "previous": {
-    "spawnDirect": 36,
-    "stdoutWrite": 49,
-    "argvSlice": 98
   }
 }

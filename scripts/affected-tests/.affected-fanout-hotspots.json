@@ -68,6 +68,10 @@
     {
       "file": "src/lib/process/executable-resolve.ts",
       "reason": "进程可执行文件解析唯一出口（resolveExecutable）；B4 把 115 份 gates 判据迁到公共运行时后，脚本族用例经 shell.mjs 传递把本文件扇出推回全量三分之一以上（主干单独已摘掉，B4 合并态重新越线）。躲不开：Windows/POSIX 解析口径必须一份。处置：改动按近全量对待，本机点名跑相关用例。"
+    },
+    {
+      "file": "scripts/lib/gate.mjs",
+      "reason": "脚本公共运行时的标准输出写入出口（writeStdout）；B5 把 command-echo 的默认回显迁到它之后，command-echo 这个脚本族枢纽的直接依赖把本文件扇出推到全量三分之一以上（单独改它拉 860 份用例）。躲不开：回显与判据输出必须共用同一标准输出口径。下一步：评估让 command-echo 保持本地默认 sink、只在需要共享写入口的调用方显式注入，避免把 gate.mjs 带入全脚本闭包。"
     }
   ]
 }
