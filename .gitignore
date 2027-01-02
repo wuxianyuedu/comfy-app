@@ -71,6 +71,15 @@ build_log*.txt
 /public/generated/
 # 文档生成态镜像（#3586：谁需要谁本地生成 —— `pnpm doc:render`；不再进 git）
 /docs/generated/
+# TypeDoc 链已整体删除，API 文档退役（不入库）—— 本地生成残留一并忽略
+/docs/api/
+# 未展开的 Windows 系统缓存路径（`%SystemDrive%` 字面量落进工作区时不许入库）
+/%SystemDrive%/
+# 系统缓存 / 数据库二进制（资产目录里的真实文件不受此条约束，见 check-tracked-hygiene）
+*.db
+*.sqlite
+*.sqlite3
+*.ldb
 /temp/
 /temp/comfy-cli/
 # 全量单测分文件耗时读数的 junit 落点（ISSUE #2697）：仓库内、非链接、不入库。

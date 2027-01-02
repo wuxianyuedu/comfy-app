@@ -1,7 +1,7 @@
 /**
- * AST 判据聚合档（`scripts/gates/run-ast-gates.cjs`）的**接线判据**——规范 §13.5.8.2「第四笔账」。聚合把 7 条判据从 7 个独立进程收成 1 个进程、一次解析（省 ≈1.9s），而省错了不会有任何判据看见：少跑一条、把某条判定换成「永远绿」、让 `--staged` 短路面变宽/变窄，跑起来都只是「快了一点」、退出码照样 0。所以钉的都是**静默失效点**：
- * 7 条逐条点名真跑（不是数个数）；输出与 7 条单跑**逐字节相同**（判定是复用不是重写）；任一条红 ⇒ rc 1 且继续跑完其余；`--staged` 按条判；`--report`/`--update` 等人为动作被拒（基线按单条记账）；钩子 D 组里只有聚合档这一行。
- * 全部在**真仓库**里起子进程，不搭临时夹具：临时仓库的 `src/` 是空的，7 条会全部报「0 处」，那种绿判不出任何东西。
+ * AST 判据聚合档（`scripts/gates/run-ast-gates.cjs`）的**接线判据**——规范 §13.5.8.2「第四笔账」。聚合把 8 条判据从 8 个独立进程收成 1 个进程、一次解析（省 ≈1.9s），而省错了不会有任何判据看见：少跑一条、把某条判定换成「永远绿」、让 `--staged` 短路面变宽/变窄，跑起来都只是「快了一点」、退出码照样 0。所以钉的都是**静默失效点**：
+ * 8 条逐条点名真跑（不是数个数）；输出与 8 条单跑**逐字节相同**（判定是复用不是重写）；任一条红 ⇒ rc 1 且继续跑完其余；`--staged` 按条判；`--report`/`--update` 等人为动作被拒（基线按单条记账）；钩子 D 组里只有聚合档这一行。
+ * 全部在**真仓库**里起子进程，不搭临时夹具：临时仓库的 `src/` 是空的，8 条会全部报「0 处」，那种绿判不出任何东西。
  */
 import { spawnSync } from "node:child_process";
 import {
@@ -32,6 +32,7 @@ const GATES = [
   "gates/check-idempotency.cjs",
   "gates/check-function-complexity.cjs",
   "gates/check-swallowed-errors.cjs",
+  "gates/check-failure-path-exit.cjs",
   "gates/check-view-hotspots.cjs",
 ];
 
@@ -62,10 +63,10 @@ describe("run-ast-gates.cjs（AST 判据聚合档，ISSUE #1747 续）", () => {
     expect(listed).toEqual(GATES.map((g) => g.split("/").pop()));
   });
 
-  it("聚合档的输出与 7 条单跑各自输出**逐字节相同**（判定是复用不是重写）", () => {
-    /* 输入面**故意收窄到探针**（ISSUE ＃1747「C 组第五笔账」）：早期在**真仓库**上跑全量 `src/`（1082 份 / 7.3MB），7 条判据**全是绿的** —— 只走过 `OK` 分支，
+  it("聚合档的输出与 8 条单跑各自输出**逐字节相同**（判定是复用不是重写）", () => {
+    /* 输入面**故意收窄到探针**（ISSUE ＃1747「C 组第五笔账」）：早期在**真仓库**上跑全量 `src/`（1082 份 / 7.3MB），8 条判据**全是绿的** —— 只走过 `OK` 分支，
      * 违规分支、点名话术、退出码这些最该被对拍的一半一次没走到；实测墙钟 4.76s，大头是 6 次「require typescript + walk + createSourceFile 全量」。
-     * 换成「临时仓库 + 7 条各自的违规探针」后两边只解析 1–3 份文件：更便宜（4.76s → 约 1.1s）、更强（5 条走违规分支、1 条走基线缺失档）。
+     * 换成「临时仓库 + 8 条各自的违规探针」后两边只解析 1–3 份文件：更便宜（4.76s → 约 1.1s）、更强（5 条走违规分支、1 条走基线缺失档）。
      * 等式本身（同一份输入 ⇒ 两边逐字节相同）没有改变，改变的是**喂什么输入**；判据的扫描根由脚本自己的 `__dirname/..` 决定，所以把脚本与探针
      * 一起放进临时仓库就够（与 `tests/form-field-wiring-gate.test.ts` 同一个样板）。 */
     const repo = probeRepo();
@@ -121,7 +122,7 @@ describe("run-ast-gates.cjs（AST 判据聚合档，ISSUE #1747 续）", () => {
       repo.cleanup();
     }
   });
-  it("7 条判据**每条都真跑**：每条自己的 OK/盘点行都在聚合档输出里逐条出现", () => {
+  it("8 条判据**每条都真跑**：每条自己的 OK/盘点行都在聚合档输出里逐条出现", () => {
     const { output } = run(AGG);
     /* 逐条点名的形态各有不同（`OK` / `总数` / `扫描 N 个文件`），所以用各判据自己的
      * 输出前缀来核 —— 只数「有几行」会把两条合并成一条还看不出来。 */
@@ -175,7 +176,7 @@ describe("run-ast-gates.cjs（AST 判据聚合档，ISSUE #1747 续）", () => {
     }
   });
 
-  it("钩子 D 组里 7 条单条脚本不再各占一行，只留聚合档这一行（否则等于跑两遍）", () => {
+  it("钩子 D 组里 8 条单条脚本不再各占一行，只留聚合档这一行（否则等于跑两遍）", () => {
     const hook = readFileSync(HOOK, "utf8");
     const runLines = hook.split("\n").filter((l) => l.startsWith("  run "));
     const aggLines = runLines.filter((l) => l.includes("scripts/gates/run-ast-gates.cjs"));
@@ -218,9 +219,9 @@ function runInScratchGit(rel: Array<string>) {
 }
 
 /**
- * 搭一个「只含违规探针」的临时仓库，把 7 条判据 + 聚合档 + 它们的同目录依赖一起放进去。对拍要在**真判据、真基线、真判定代码**上比等式，而真仓库的全量 `src/` 让等式只在**全绿**输入成立（违规分支一次都走不到）；判据的扫描根由脚本自己的 `__dirname/..` 决定，所以「脚本落 `scripts/`、探针落 `src/`」这一份布局就足以扫到东西。
+ * 搭一个「只含违规探针」的临时仓库，把 8 条判据 + 聚合档 + 它们的同目录依赖一起放进去。对拍要在**真判据、真基线、真判定代码**上比等式，而真仓库的全量 `src/` 让等式只在**全绿**输入成立（违规分支一次都走不到）；判据的扫描根由脚本自己的 `__dirname/..` 决定，所以「脚本落 `scripts/`、探针落 `src/`」这一份布局就足以扫到东西。
  * 探针按每条判据各自的违规形态构造（一条覆盖一条判据，互不干扰）：`a.tsx` → updater-purity 函数式 updater 里的副作用裸调用；`b.ts` → non-null `!` 断言（无基线）；`c.ts` → void-floats `void someFn()`；`d.ts` → ts-duplicate-keys 重复键；`e.tsx` → form-field-wiring `<FormField>` plain-children；`f.tsx` → click-keyboard 非原生元素挂 `onClick` 无键等价物。
- * `typescript` 靠 `NODE_PATH` 指回本仓库（与 `ratchet-update-guards` 的 `AST_ENV` 同一招）：这 7 条走 CJS `require`，`NODE_PATH` 对它们是有效的。
+ * `typescript` 靠 `NODE_PATH` 指回本仓库（与 `ratchet-update-guards` 的 `AST_ENV` 同一招）：这 8 条走 CJS `require`，`NODE_PATH` 对它们是有效的。
  */
 function probeRepo(): {
   cleanup: () => void;

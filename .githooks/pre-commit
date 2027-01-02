@@ -281,6 +281,9 @@ run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   # 命中时只报 `文件:行 + 形状名`，**绝不回显内容**（把密钥抄进输出就是第二次泄漏，
   # 与 §7 那条「ERROR 镜像不许整包 `JSON.stringify`」同一条理由）。口径见规范 §7.3 末节。
   run "被跟踪文字里的凭据形状" node scripts/gates/check-tracked-secrets.cjs --staged
+  # 被跟踪路径的提交物卫生（#8295）：未展开的 %VAR% / ${...} / $NAME 路径、非资产目录的
+  # 系统缓存 / 数据库二进制、非资产路径超过 5MB 的二进制即红。硬闸，无基线。
+  run "被跟踪路径的提交物卫生" node scripts/gates/check-tracked-hygiene.cjs
   # 写端点同源闸覆盖（#4723，#3904 子项）：凡带 POST/PUT/DELETE/PATCH 的 REST 路由
   # 必须过 `~/server/lib/same-origin` 的统一同源出口 —— 跨站「简单请求」不经
   # preflight，而鉴权在单用户模式下不构成边界。硬闸：缺一处即阻断，无基线、无豁免。
