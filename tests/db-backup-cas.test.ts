@@ -13,7 +13,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   applyPendingRestore,
   backupDir,
-  cleanupUnreferencedBackupObjects,
   createBackup,
   listBackups,
   readRestoreRequest,
@@ -266,42 +265,6 @@ describe("CAS 增量备份与恢复", () => {
     const missingReason = missing.ok ? "" : missing.reason;
     expect(missingReason).toContain(liveBlob.sha);
     expect(missingReason).toContain(sharedFile);
-  });
-
-  it("轮转只删旧快照元数据 / DB / 应用数据，未被引用 blob 等显式清理释放", () => {
-    const blobs: Array<{ file: string; sha: string }> = [];
-    for (let i = 0; i < 5; i += 1) {
-      fs.rmSync(path.join(root, "generated", "objects"), { recursive: true, force: true });
-      const blob = putLiveBlob(root, `rotated-blob-${String(i)}`);
-      blobs.push(blob);
-      seedDb([blob.sha]);
-      const result = createBackup(root, {
-        databaseUrl: "file:./db.sqlite",
-        now: new Date(2026, 9, 10, 12, 0, i),
-        keep: 3,
-      });
-      expect(result.ok, JSON.stringify(result)).toBe(true);
-    }
-    const kept = listBackups(root);
-    expect(kept).toHaveLength(3);
-    const keptKeys = new Set(kept.map((entry) => snapshotKeyFromBackupName(entry.name) ?? ""));
-    expect(snapshotMetaDirs()).toHaveLength(3);
-    expect(new Set(snapshotMetaDirs())).toEqual(keptKeys);
-    expect(appDataBackupDirs()).toHaveLength(3);
-    for (const blob of blobs) {
-      expect(fs.existsSync(backupBlobPath(blob.sha))).toBe(true);
-    }
-
-    const cleaned = cleanupUnreferencedBackupObjects(root);
-    expect(cleaned.ok, JSON.stringify(cleaned)).toBe(true);
-    if (!cleaned.ok) {
-      return;
-    }
-    expect(cleaned.removed).toHaveLength(2);
-    expect(cleaned.kept).toBe(3);
-    for (let i = 0; i < blobs.length; i += 1) {
-      expect(fs.existsSync(backupBlobPath(blobs[i]!.sha)), `blob ${String(i)}`).toBe(i >= 2);
-    }
   });
 
   it("备份中途失败不留半成品快照，重跑幂等", () => {

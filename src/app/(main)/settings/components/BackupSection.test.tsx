@@ -253,6 +253,92 @@ describe("恢复是两步，界面必须说清", () => {
     expect(cancelRestore).toHaveBeenCalledTimes(1);
   });
 
+  it("上一次恢复只成了一半（库换了、应用数据没换）时，界面把它念出来（不是只留启动日志）", () => {
+    render(
+      <BackupSection
+        c={controller({
+          lastRestore: {
+            status: "failed",
+            databaseRestored: true,
+            at: new Date().toISOString(),
+            from: "db-backup-20261010-120000.sqlite",
+            safetyBackup: "db-backup-20261010-120100.sqlite",
+            reason: null,
+            appDataNote: "",
+            appDataDir: "app-data-backup-20261010-120000",
+            appDataFiles: null,
+            appDataReason: "这份本机应用数据备份校验失败：缺少文件：llm-secret.key",
+            appDataSafety: "app-data-pre-restore-20261010-120100",
+            artifactsNote: "",
+            artifactsRestored: 0,
+            missingArtifacts: [],
+          },
+        })}
+      />,
+    );
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(/只完成了数据库那一半/);
+    expect(alert).toHaveTextContent(/缺少文件：llm-secret.key/);
+    expect(alert).toHaveTextContent(/app-data-pre-restore-20261010-120100/);
+    expect(alert).toHaveTextContent(/db-backup-20261010-120100\.sqlite/);
+  });
+
+  it("上一次恢复成功时不弹这条告警（不许把成功念成半成品）", () => {
+    render(
+      <BackupSection
+        c={controller({
+          lastRestore: {
+            status: "restored",
+            databaseRestored: false,
+            at: new Date().toISOString(),
+            from: "db-backup-20261010-120000.sqlite",
+            safetyBackup: null,
+            reason: null,
+            appDataNote: "",
+            appDataDir: "app-data-backup-20261010-120000",
+            appDataFiles: 2,
+            appDataReason: null,
+            appDataSafety: null,
+            artifactsNote: "",
+            artifactsRestored: 0,
+            missingArtifacts: [],
+          },
+        })}
+      />,
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText(/只完成了数据库那一半/)).toBeNull();
+  });
+
+  it("旧备份缺清单时把「无法校验 / 恢复 CAS 素材」的警告念出来", () => {
+    render(
+      <BackupSection
+        c={controller({
+          lastRestore: {
+            status: "restored",
+            databaseRestored: false,
+            at: new Date().toISOString(),
+            from: "db-backup-20261010-120000.sqlite",
+            safetyBackup: null,
+            reason: null,
+            appDataNote: "",
+            appDataDir: null,
+            appDataFiles: null,
+            appDataReason: null,
+            appDataSafety: null,
+            manifestWarning: "这份备份没有快照清单，无法校验 / 恢复 CAS 素材",
+            artifactsNote: "",
+            artifactsRestored: 0,
+            missingArtifacts: [],
+          },
+        })}
+      />,
+    );
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(/没有快照清单/);
+    expect(alert).toHaveTextContent(/无法校验 \/ 恢复 CAS 素材/);
+  });
+
   it("分区文案里说明「换文件之前会再做一份退路备份」", () => {
     render(<BackupSection c={controller()} />);
     expect(screen.getAllByText(/退路/).length).toBeGreaterThan(0);
@@ -269,11 +355,16 @@ describe("恢复是两步，界面必须说清", () => {
         c={controller({
           lastRestore: {
             status: "restored",
+            databaseRestored: false,
             at: new Date().toISOString(),
             from: "db-backup-20261101-000000.sqlite",
             safetyBackup: null,
             reason: null,
             appDataNote: "",
+            appDataDir: null,
+            appDataFiles: null,
+            appDataReason: null,
+            appDataSafety: null,
             artifactsNote: "库里引用的产物有 1 个在盘上缺失",
             artifactsRestored: 0,
             missingArtifacts: ["/api/generated/image/flux/dev/task-9/img_0.png"],

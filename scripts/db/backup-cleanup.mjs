@@ -24,8 +24,15 @@ export function collectManifestReferences(snapshotsDir, key, referenced) {
   let raw;
   try {
     raw = fs.readFileSync(manifestFile, "utf8");
-  } catch {
-    return null;
+  } catch (error) {
+    const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
+    if (code === "ENOENT") {
+      return { ok: false, reason: `快照清单缺失（${manifestFile}），拒绝清理` };
+    }
+    return {
+      ok: false,
+      reason: `读取快照清单失败（${manifestFile}）：${messageOf(error)}，拒绝清理`,
+    };
   }
   let parsed;
   try {
@@ -47,11 +54,12 @@ export function collectManifestReferences(snapshotsDir, key, referenced) {
   }
   return null;
 }
-/** 删除未被引用的对象。 @param {string} root @param {Set<string>} referenced @returns {{ok:true,removed:string[],kept:number} | {ok:false,reason:string}} */
+/** 删除未被引用的对象。 @param {string} root @param {Set<string>} referenced @returns {{ok:true,removed:string[],kept:number,freedBytes:number} | {ok:false,reason:string}} */
 function removeUnreferencedObjects(root, referenced) {
   const objectsRoot = backupObjectsDir(root);
   const removed = [];
   let kept = 0;
+  let freedBytes = 0;
   for (const object of listCasObjects(objectsRoot)) {
     if (referenced.has(object.sha256)) {
       kept += 1;
@@ -59,6 +67,7 @@ function removeUnreferencedObjects(root, referenced) {
     }
     try {
       fs.rmSync(object.file, { force: true });
+      freedBytes += object.size;
       removed.push(
         `${BACKUP_OBJECTS_SUBDIR}/${BACKUP_CAS_ALGORITHM}/${object.prefix}/${object.sha256}`,
       );
@@ -69,7 +78,7 @@ function removeUnreferencedObjects(root, referenced) {
       };
     }
   }
-  return { ok: true, removed, kept };
+  return { ok: true, removed, kept, freedBytes };
 }
 /**
  * 扫全部快照清单，收集被引用的对象哈希（blobs + artifacts）。
@@ -95,7 +104,7 @@ export function collectBackupManifestHashes(root) {
   return { ok: true, referenced };
 }
 
-/** 显式清理备份库中未被任何快照 manifest 引用的 CAS 对象。 @param {string} root @returns {{ok:true,removed:string[],kept:number} | {ok:false,reason:string}} */
+/** 显式清理备份库中未被任何快照 manifest 引用的 CAS 对象。 @param {string} root @returns {{ok:true,removed:string[],kept:number,freedBytes:number} | {ok:false,reason:string}} */
 export function cleanupUnreferencedBackupObjects(root) {
   const refs = collectBackupManifestHashes(root);
   if (!refs.ok) {

@@ -246,8 +246,16 @@ function sourceHashProblem(object) {
   return null;
 }
 
-/** 备份库已有对象的检查结果。 @param {string} dest @param {number} size @returns {{ok:true,reused:boolean} | {ok:false,reason:string}} */
-function existingBackupObject(dest, size) {
+/**
+ * 备份库已有对象的检查结果：存在、大小一致**且内容哈希一致**才复用。
+ * 大小 / 哈希不符时返回 `reused: false`（调用方用已校验的源对象原子覆盖修复）；
+ * 不是普通文件（例如被占成了目录）时返回失败，绝不把损坏对象计入清单。
+ * @param {string} dest
+ * @param {number} size
+ * @param {string} sha256
+ * @returns {{ok:true,reused:boolean} | {ok:false,reason:string}}
+ */
+function existingBackupObject(dest, size, sha256) {
   if (!fs.existsSync(dest)) {
     return { ok: true, reused: false };
   }
@@ -261,10 +269,18 @@ function existingBackupObject(dest, size) {
     return { ok: false, reason: `备份库里的 CAS 对象不是文件：${dest}` };
   }
   if (stat.size !== size) {
-    return {
-      ok: false,
-      reason: `备份库已有 CAS 对象大小不符（${dest}）：期望 ${String(size)}，实际 ${String(stat.size)}`,
-    };
+    /* 大小不符也是损坏对象：不复用，交给调用方用已校验的源对象覆盖修复。 */
+    return { ok: true, reused: false };
+  }
+  let actualHash;
+  try {
+    actualHash = sha256FileSync(dest);
+  } catch (error) {
+    return { ok: false, reason: `读取备份库 CAS 对象失败（${dest}）：${messageOf(error)}` };
+  }
+  if (actualHash !== sha256) {
+    /* 同尺寸但内容损坏：不能只凭 size 复用，交给调用方覆盖修复。 */
+    return { ok: true, reused: false };
   }
   return { ok: true, reused: true };
 }
@@ -325,7 +341,7 @@ export function backupCasObjects(root) {
       return { ok: false, reason: problem };
     }
     const dest = path.join(backupRoot, object.prefix, object.sha256);
-    const existing = existingBackupObject(dest, object.size);
+    const existing = existingBackupObject(dest, object.size, object.sha256);
     if (!existing.ok) {
       return existing;
     }

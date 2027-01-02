@@ -504,8 +504,7 @@ function main() {
 
 /**
  * 只在「被当作脚本执行」时跑：被 `require` 时（`tests/dist-artifact-hygiene.test.ts`
- * 要把两份清单拿来**逐字比对**）绝不能顺手 `process.exit` —— 那会把测试进程带走，
- * 而「比对代码在、但一条都没真的比过」正是这类清单判据最难发现的失效形态。
+ * 要把两份清单拿来逐字比对）绝不能顺手 `process.exit` —— 那会把测试进程带走。
  */
 if (require.main === module) {
   process.exit(main());

@@ -88,6 +88,8 @@ describe("setting.backupList", () => {
     const listed = await caller.backupList();
     expect(listed.backups).toEqual([]);
     expect(listed.pending).toBeNull();
+    /* 上一次恢复的读数：没恢复过就是 null（设置页据此不弹那条告警）。 */
+    expect(listed.lastRestore).toBeNull();
   });
 
   it("同秒多份备份按快照键精确下发配对，不按时刻子串误标", async () => {

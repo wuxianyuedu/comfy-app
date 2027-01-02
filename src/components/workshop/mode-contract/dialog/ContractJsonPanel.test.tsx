@@ -178,7 +178,9 @@ describe("JSON 面板的诊断与导入反馈", () => {
       expect(screen.getByText(/已导入当前模式 T2I 的 JSON/)).toBeTruthy();
     });
     expect(boxValue()).toBe("");
-    expect(confirmIfAny()).toBeNull();
+    await waitFor(() => {
+      expect(confirmIfAny()).not.toBeInTheDocument();
+    });
   });
 
   it("导入失败显示底层原因并保留输入", async () => {

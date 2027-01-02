@@ -30,12 +30,15 @@ const ALLOWED_SCRIPTS = new Set([
   "db/db-backup-core.mjs",
   "db/db-backup-core-parts.mjs", // 拆件带出的恢复提示文案分片（db-backup-core 静态 import）
   "db/app-data-backup.mjs", // 本机应用数据 / CAS 增量备份与恢复（db-backup-core.mjs 静态 import）
+  "db/app-data-entries.mjs", // 应用数据的逐文件清单与实物比对（app-data-backup.mjs / backup-manifest.mjs 静态 import）
   "db/backup-cas.mjs",
+  "db/backup-database.mjs",
   "db/backup-artifacts.mjs",
   "db/backup-cleanup.mjs",
   "db/backup-manifest.mjs",
   "db/backup-snapshot.mjs",
   "db/db-restore-swap.mjs", // 恢复换主库那一步（db-backup-core.mjs 静态 import）
+  "db/restore-pipeline.mjs",
   "db/backup-listing.mjs",
   "db/restore-marker.mjs",
   "db/app-data-merge-settings.mjs",
