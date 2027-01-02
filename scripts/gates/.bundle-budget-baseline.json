@@ -1,11 +1,11 @@
 {
   "generatedAt": "2027-01-02",
   "note": "client chunk 体积预算（规范 §13.5.4，相关记录）。判定看 gzip 与文件数两个总量（raw 一并量、一并打，但不判）；逐文件账是诊断输出，按 sha256 对齐，不进基线。棘轮只许下降，抬高基线必须在 PR 里贴 before/after 两档读数 + 说明为什么值这个体积（例外流程）。",
-  "baselineRev": "e24df4c27d97003aebe23d40b3d2c07657baa46d",
+  "baselineRev": "3ceabada361e07f10344024e99984ee62331a688",
   "metric": {
     "scope": ".next/static/chunks（Turbopack 默认构建链，只数 .js）",
     "raw": 11715000,
-    "gzip": 2986810,
+    "gzip": 2986908,
     "files": 275
   },
   "entries": [

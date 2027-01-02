@@ -662,13 +662,10 @@ test.describe("应用页签与全屏视图 @critical", () => {
         .poll(async () => page.locator("[data-log-index]").last().getAttribute(logIndexAttr))
         .toBe(String(LARGE_ROWS - 1));
 
-      /* ④ 切页那一刻的耗时：满页 2000 行一次性渲染在真实 Chromium 里是几百
-       * 毫秒量级（用户读到的就是「明显卡顿」）。虚拟化之后只剩几十行，
-       * 给一个宽松但足以区分两者的上限。 */
-      const t0 = Date.now();
+      /* ④ 切页后仍只渲染视口内几十行（用 DOM 结构替代易抖动的墙钟计时）。 */
       await page.getByRole("button", { name: "更早的一页" }).click();
       await expect(page.getByText(/第 2 \/ \d+ 页/)).toBeVisible();
-      expect(Date.now() - t0).toBeLessThan(1500);
+      expect(await page.locator("[data-log-index]").count()).toBeLessThan(200);
     });
 
     test("@critical 框选日志文本后，新日志到达不会把内容滚动走", async ({ page }) => {

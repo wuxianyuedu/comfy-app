@@ -6,6 +6,7 @@
  * 比 `<ref>...HEAD` 的基线树与 HEAD；`--report` 只读存量趋势（恒退 0）；退 2 = 没跑成。
  * 只认静态字符串字面量的 `vi.mock` / `vi.doMock`，动态目标不猜；注释与字符串先被掩码。
  */
+const fs = require("node:fs");
 const path = require("node:path");
 const { resolveBaseRef } = require("../lib/changed-scope.mjs");
 const { scriptArgs } = require("../lib/cli.mjs");
@@ -437,11 +438,12 @@ function runReport(log) {
     if (rel === "") {
       continue;
     }
-    const res = git(["show", `:${rel}`]);
-    const source = res.ok ? res.stdout : null;
-    if (source === null) {
+    const abs = path.join(ROOT, rel);
+    if (!fs.existsSync(abs)) {
       continue;
     }
+    /* 存量趋势读数直接读工作树当前内容：逐文件 git show 回放索引旧版会起 2000+ 个 git 子进程。 */
+    const source = fs.readFileSync(abs, "utf8");
     const found = businessMocksInSource(source, rel);
     if (found.length > 0) {
       files += 1;

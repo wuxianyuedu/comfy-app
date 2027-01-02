@@ -296,7 +296,9 @@ export default defineConfig({
    * 36 分钟被墙钟 kill（`cnb-m0t-1k54oljem`）。 */
   workers: resolveE2eWorkers(process.env),
   forbidOnly: !!process.env["CI"],
-  retries: process.env["CI"] ? 2 : 0,
+  /* 本地与 CI 都不自动重试：重试会把「第一次失败、第二次通过」的 flaky 用例洗成绿色，
+   * 缺陷因此进入主干；失败必须当场暴露（口径与 G-16「PR 档 retries:0」一致）。 */
+  retries: 0,
   /* E2E 失败摘要（#6381）：oneshot-e2e 在失败时要让「哪个 spec 红了」可见 ——
    * `COMFY_E2E_JSON_REPORT=1` 时多写一份 machine-readable results.json（本地默认
    * 仍只有 list，不额外产文件）。摘要脚本读它并转成 check-run 注解。 */
@@ -307,7 +309,9 @@ export default defineConfig({
   timeout: 60_000,
   use: {
     baseURL: appOrigin,
-    trace: "on-first-retry",
+    /* retries 恒为 0 时 on-first-retry 永远不会触发：改成失败即保留 trace，
+     * 保证第一次失败就有可回放的现场。 */
+    trace: "retain-on-failure",
     locale: "zh-CN",
   },
   projects: [
