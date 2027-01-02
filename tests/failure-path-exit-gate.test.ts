@@ -14,7 +14,9 @@ type Gate = {
 };
 
 function loadGate(): Gate {
-  return requireFromHere("../scripts/gates/check-failure-path-exit.cjs") as Gate;
+  const mod: unknown = requireFromHere("../scripts/gates/check-failure-path-exit.cjs");
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- CJS 门禁脚本无类型声明，测试只按导出契约读取
+  return mod as Gate;
 }
 
 const gate = loadGate();
