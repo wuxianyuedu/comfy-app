@@ -34,7 +34,7 @@ import { shareRouter } from "~/server/api/routers/share";
 import { runFFmpeg as runFFmpegMock } from "~/server/film/compose-ffmpeg";
 import { getTestDb, seedFilm, seedProduction, seedUser } from "./harness";
 import { createFakeClock } from "./harness/fakes";
-import { errorEnvelope, makeCtx, makeUser } from "./helpers/trpc";
+import { errorEnvelope, first, makeCtx, makeUser } from "./helpers/trpc";
 
 const createCaller = createCallerFactory(shareRouter);
 const tdb = getTestDb();
@@ -43,13 +43,6 @@ const SHOT_BYTES = Buffer.from("SHOT-VIDEO-BYTES");
 let root = "";
 let previousRoot: string | undefined;
 const watermarkState = { text: "" };
-
-function first<T>(value: T | undefined, label: string): T {
-  if (value === undefined) {
-    throw new Error(`缺少${label}`);
-  }
-  return value;
-}
 
 function tokenOf(input: { token: string }): string {
   return input.token;
@@ -98,6 +91,7 @@ beforeAll(async () => {
   root = await mkdtemp(path.join(tmpdir(), "comfy-share-"));
   previousRoot = process.env["COMFYAPP_GENERATED_ROOT"];
   process.env["COMFYAPP_GENERATED_ROOT"] = root;
+  process.env["COMFYAPP_WATERMARK_FONT"] = path.join(root, "films", "film-1.mp4");
   await mkdir(path.join(root, "films"), { recursive: true });
   await writeFile(path.join(root, "films", "film-1.mp4"), MASTER);
   await writeFile(path.join(root, "films", "shot-1.mp4"), SHOT_BYTES);
@@ -121,6 +115,7 @@ afterAll(async () => {
   } else {
     process.env["COMFYAPP_GENERATED_ROOT"] = previousRoot;
   }
+  delete process.env["COMFYAPP_WATERMARK_FONT"];
   await rm(root, { force: true, recursive: true });
 });
 

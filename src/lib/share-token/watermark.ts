@@ -1,5 +1,7 @@
 /** FR-TM-05 预览水印：文本由被分享者标识与时间组成，经 ffmpeg drawtext 烧入预览档。 */
 
+export const WATERMARK_FONT_ENV = "COMFYAPP_WATERMARK_FONT";
+
 export type ShareWatermarkInput = {
   expiresAt: Date;
   generatedAt: Date;
@@ -26,10 +28,55 @@ export function escapeDrawtextPath(filePath: string): string {
     .replaceAll("'", String.raw`\'`);
 }
 
-/** 预览档的 drawtext 滤镜（从 textfile 读水印文本，避免中文标点被 filtergraph 吃掉）。 */
-export function buildWatermarkFilter(textFilePath: string): string {
+/** 解析 CJK 字体候选：显式配置优先，其次当前平台已知中文字体路径。 */
+export function buildWatermarkFontCandidates(
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+): Array<string> {
+  const out: Array<string> = [];
+  const seen = new Set<string>();
+  const push = (candidate: string): void => {
+    const normalized = candidate.trim();
+    if (normalized !== "" && !seen.has(normalized)) {
+      seen.add(normalized);
+      out.push(normalized);
+    }
+  };
+  const explicit = env[WATERMARK_FONT_ENV];
+  if (explicit !== undefined) {
+    push(explicit);
+  }
+  if (platform === "win32") {
+    const windir = (
+      [env["WINDIR"], env["SystemRoot"]]
+        .map((value) => value?.trim())
+        .find((value) => value !== undefined && value !== "") ?? String.raw`C:\Windows`
+    ).replace(/[\\/]+$/u, "");
+    for (const name of ["msyh.ttc", "msyh.ttf", "simhei.ttf", "Deng.ttf", "simsun.ttc"]) {
+      push([windir, "Fonts", name].join(String.fromCharCode(92)));
+    }
+  } else if (platform === "darwin") {
+    push("/System/Library/Fonts/PingFang.ttc");
+    push("/System/Library/Fonts/STHeiti Medium.ttc");
+    push("/System/Library/Fonts/Hiragino Sans GB.ttc");
+    push("/Library/Fonts/Arial Unicode.ttf");
+  } else {
+    push("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc");
+    push("/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc");
+    push("/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc");
+    push("/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc");
+    push("/usr/share/fonts/opentype/noto/NotoSansCJKsc-Regular.otf");
+    push("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc");
+    push("/usr/share/fonts/truetype/wqy/wqy-microhei.ttc");
+  }
+  return out;
+}
+
+/** 预览档的 drawtext 滤镜（从 textfile 读水印文本，显式指定 CJK 字体避免方框）。 */
+export function buildWatermarkFilter(textFilePath: string, fontFilePath: string): string {
   return [
-    `drawtext=textfile='${escapeDrawtextPath(textFilePath)}'`,
+    `drawtext=fontfile='${escapeDrawtextPath(fontFilePath)}'`,
+    `textfile='${escapeDrawtextPath(textFilePath)}'`,
     "expansion=none",
     "fontcolor=white@0.75",
     "fontsize=24",
@@ -43,6 +90,7 @@ export function buildWatermarkFilter(textFilePath: string): string {
 
 /** 重新编码预览档并把水印烧进画面；原母版文件不改动。 */
 export function buildWatermarkFfmpegArgs(input: {
+  fontFilePath: string;
   sourcePath: string;
   targetPath: string;
   textFilePath: string;
@@ -52,7 +100,7 @@ export function buildWatermarkFfmpegArgs(input: {
     "-i",
     input.sourcePath,
     "-vf",
-    buildWatermarkFilter(input.textFilePath),
+    buildWatermarkFilter(input.textFilePath, input.fontFilePath),
     "-map",
     "0:v:0",
     "-map",

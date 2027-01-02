@@ -1,4 +1,4 @@
-import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { cuid, dateNotNull, dateNull, user } from "./schema-common";
 
 /**
@@ -37,7 +37,10 @@ export const teamRoleAssignment = sqliteTable(
       .$defaultFn(() => new Date())
       .$onUpdate(() => new Date()),
   },
-  (t) => [index("team_role_assignment_user_idx").on(t.userId)],
+  (t) => [
+    index("team_role_assignment_user_idx").on(t.userId),
+    uniqueIndex("team_role_assignment_user_scope_uniq").on(t.userId, t.scopeType, t.scopeId),
+  ],
 );
 
 /**

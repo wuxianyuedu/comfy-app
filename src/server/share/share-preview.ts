@@ -1,3 +1,4 @@
+/* sequential-await: 按优先级依次探测字体文件，命中第一个可用字体即返回 */
 import "server-only";
 
 import { randomUUID } from "node:crypto";
@@ -6,7 +7,11 @@ import path from "node:path";
 
 import { logger } from "~/lib/core/logger";
 import { generatedRoot } from "~/lib/media/output-paths";
-import { buildShareWatermarkText, buildWatermarkFfmpegArgs } from "~/lib/share-token/watermark";
+import {
+  buildShareWatermarkText,
+  buildWatermarkFfmpegArgs,
+  buildWatermarkFontCandidates,
+} from "~/lib/share-token/watermark";
 import { isFFmpegAvailable, runFFmpeg } from "~/server/film/compose-ffmpeg";
 import type { ShareLinkRow } from "../lib/share-access";
 
@@ -25,6 +30,19 @@ async function statFile(filePath: string): Promise<{ mtimeMs: number; size: numb
     /* catch-ignore: 文件缺失时由调用方按 404 / 重新生成处理 */
     return null;
   }
+}
+
+async function resolveWatermarkFont(shareId: string): Promise<string> {
+  const candidates = buildWatermarkFontCandidates();
+  for (const candidate of candidates) {
+    if ((await statFile(candidate)) !== null) {
+      return candidate;
+    }
+  }
+  logger.error({ candidates, shareId }, "share_preview_cjk_font_missing");
+  throw new SharePreviewError(
+    "未找到可用的中文字体（如微软雅黑或 Noto CJK），无法生成带水印预览；可设置 COMFYAPP_WATERMARK_FONT 指定字体文件",
+  );
 }
 
 /**
@@ -52,6 +70,7 @@ export async function ensureWatermarkedPreview(input: {
   if (!(await isFFmpegAvailable())) {
     throw new SharePreviewError("未检测到 ffmpeg，无法生成带水印预览");
   }
+  const fontFilePath = await resolveWatermarkFont(record.id);
   const watermarkText = buildShareWatermarkText({
     expiresAt: record.expiresAt,
     generatedAt: new Date(),
@@ -62,7 +81,12 @@ export async function ensureWatermarkedPreview(input: {
   try {
     await fs.writeFile(textFile, watermarkText, "utf8");
     const result = await runFFmpeg(
-      buildWatermarkFfmpegArgs({ sourcePath, targetPath: tempTarget, textFilePath: textFile }),
+      buildWatermarkFfmpegArgs({
+        fontFilePath,
+        sourcePath,
+        targetPath: tempTarget,
+        textFilePath: textFile,
+      }),
       undefined,
       10 * 60 * 1000,
     );

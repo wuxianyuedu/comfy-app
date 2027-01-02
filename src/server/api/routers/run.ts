@@ -45,8 +45,8 @@ export const runRouter = createTRPCRouter({
   /** 当前 run + 下一步动作（两视图轮询/刷新读它）。 */
   status: authedProcedure
     .input(z.object({ projectId: z.string().min(1) }))
-    .query(async ({ ctx, input }) => {
-      const row = await productionRepository.getForUser(ctx.user.id, input.projectId);
+    .query(async ({ input }) => {
+      const row = await productionRepository.getByProjectId(input.projectId);
       if (!row) {
         /* SAFETY: 类型断言已复核 */
         return { run: normalizeProductionRun(null), action: { kind: "idle" } as RunAction };
@@ -94,7 +94,7 @@ export const runRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const row = await productionRepository.getForUser(ctx.user.id, input.projectId);
+      const row = await productionRepository.getByProjectId(input.projectId);
       if (!row) {
         throw missingProductionError();
       }
@@ -123,7 +123,7 @@ export const runRouter = createTRPCRouter({
         if (input.scriptMarkdown !== undefined) {
           const scriptMarkdown = input.scriptMarkdown;
           await withProductionContentLock(input.projectId, async () => {
-            await productionRepository.patchContent(ctx.user.id, input.projectId, {
+            await productionRepository.patchContentByProjectId(input.projectId, {
               scriptMarkdown,
             });
           });
@@ -136,19 +136,19 @@ export const runRouter = createTRPCRouter({
         ttsDefault: workflows.defaults.ttsWorkflowId,
         videoWorkflowId: workflows.videoWorkflowId,
       });
-      const result = await applyControlMutation(ctx.user.id, input.projectId, (current) =>
+      const result = await applyControlMutation(input.projectId, (current) =>
         runStartDecision(current, startInput),
       );
       if (result.wrote) {
-        kickEngine(ctx.user.id, input.projectId);
+        kickEngine(result.ownerUserId, input.projectId);
       }
       return { action: result.action, run: result.run };
     }),
   /** 用户主动暂停（画布/工坊的「暂停」按钮）。 */
   pause: authedProcedure
     .input(z.object({ projectId: z.string().min(1) }))
-    .mutation(async ({ ctx, input }) => {
-      const result = await applyControlMutation(ctx.user.id, input.projectId, (current) =>
+    .mutation(async ({ input }) => {
+      const result = await applyControlMutation(input.projectId, (current) =>
         runControlDecision("pause", current),
       );
       return { action: result.action, run: result.run };
@@ -156,20 +156,20 @@ export const runRouter = createTRPCRouter({
   /** 继续（从 paused 恢复）。awaiting_approval 的点头走 approve。 */
   resume: authedProcedure
     .input(z.object({ projectId: z.string().min(1) }))
-    .mutation(async ({ ctx, input }) => {
-      const result = await applyControlMutation(ctx.user.id, input.projectId, (current) =>
+    .mutation(async ({ input }) => {
+      const result = await applyControlMutation(input.projectId, (current) =>
         runControlDecision("resume", current),
       );
       if (result.wrote) {
-        kickEngine(ctx.user.id, input.projectId);
+        kickEngine(result.ownerUserId, input.projectId);
       }
       return { action: result.action, run: result.run };
     }),
   /** 取消整条自主执行。 */
   cancel: authedProcedure
     .input(z.object({ projectId: z.string().min(1) }))
-    .mutation(async ({ ctx, input }) => {
-      const result = await applyControlMutation(ctx.user.id, input.projectId, (current) =>
+    .mutation(async ({ input }) => {
+      const result = await applyControlMutation(input.projectId, (current) =>
         runControlDecision("cancel", current),
       );
       return { action: result.action, run: result.run };
@@ -287,8 +287,8 @@ export const runRouter = createTRPCRouter({
         note: z.string().max(200).default(""),
       }),
     )
-    .mutation(async ({ ctx, input }) => {
-      const row = await productionRepository.getForUser(ctx.user.id, input.projectId);
+    .mutation(async ({ input }) => {
+      const row = await productionRepository.getByProjectId(input.projectId);
       if (!row) {
         throw missingProductionError();
       }
@@ -304,7 +304,7 @@ export const runRouter = createTRPCRouter({
       /* 写回收进 per-project 内容写锁（ISSUE #3864）：裁决快照的 rev 取**锁内
        * 重读**到的最新值，叠加裁决后整列写回——与引擎/评审器的并发修改不再互覆。 */
       const humanVerdict = await withProductionContentLock(input.projectId, async () => {
-        const fresh = await productionRepository.getForUser(ctx.user.id, input.projectId);
+        const fresh = await productionRepository.getByProjectId(input.projectId);
         if (!fresh) {
           throw missingProductionError();
         }
@@ -328,7 +328,7 @@ export const runRouter = createTRPCRouter({
           rev,
         };
         const nextList = applyHumanVerdict(freshList, input.targetId, verdict);
-        await productionRepository.patchContent(ctx.user.id, input.projectId, {
+        await productionRepository.patchContentByProjectId(input.projectId, {
           ...(input.kind === "shot" ? { shots: nextList } : { characters: nextList }),
         });
         return verdict;
@@ -350,9 +350,9 @@ export const runRouter = createTRPCRouter({
         mode: z.enum(["reextract", "rewrite"]).default("rewrite"),
       }),
     )
-    .mutation(async ({ ctx, input }) => {
+    .mutation(async ({ input }) => {
       const humanVerdict = await withProductionContentLock(input.projectId, async () => {
-        const fresh = await productionRepository.getForUser(ctx.user.id, input.projectId);
+        const fresh = await productionRepository.getByProjectId(input.projectId);
         if (!fresh) {
           throw missingProductionError();
         }
@@ -376,7 +376,7 @@ export const runRouter = createTRPCRouter({
         if (nextList === characters) {
           throw new TRPCError({ code: "NOT_FOUND", message: "找不到要裁决的角色卡" });
         }
-        await productionRepository.patchContent(ctx.user.id, input.projectId, {
+        await productionRepository.patchContentByProjectId(input.projectId, {
           characters: nextList,
         });
         return verdict;
@@ -393,15 +393,15 @@ export const runRouter = createTRPCRouter({
         rating: z.number().int().min(0).max(5).nullable(),
       }),
     )
-    .mutation(async ({ ctx, input }) => {
-      const row = await productionRepository.getForUser(ctx.user.id, input.projectId);
+    .mutation(async ({ input }) => {
+      const row = await productionRepository.getByProjectId(input.projectId);
       if (!row) {
         throw missingProductionError();
       }
       /* 写回收进 per-project 内容写锁（ISSUE #3864）：锁内重读最新 shots 再叠加
        * 评分，不与引擎/评审器的并发修改互覆。 */
       await withProductionContentLock(input.projectId, async () => {
-        const fresh = await productionRepository.getForUser(ctx.user.id, input.projectId);
+        const fresh = await productionRepository.getByProjectId(input.projectId);
         if (!fresh) {
           throw missingProductionError();
         }
@@ -413,7 +413,7 @@ export const runRouter = createTRPCRouter({
             message: "找不到要评分的镜头",
           });
         }
-        await productionRepository.patchContent(ctx.user.id, input.projectId, {
+        await productionRepository.patchContentByProjectId(input.projectId, {
           shots: nextShots,
         });
       });
@@ -429,8 +429,8 @@ export const runRouter = createTRPCRouter({
         note: z.string().max(200).default(""),
       }),
     )
-    .mutation(async ({ ctx, input }) => {
-      const row = await productionRepository.getForUser(ctx.user.id, input.projectId);
+    .mutation(async ({ input }) => {
+      const row = await productionRepository.getByProjectId(input.projectId);
       if (!row) {
         throw missingProductionError();
       }
@@ -444,12 +444,12 @@ export const runRouter = createTRPCRouter({
       /* 写回收进 per-project 内容写锁（ISSUE #3864）：锁内重读最新评审位再叠加
        * 人工裁决，裁决快照的指纹按当前剧本算。 */
       await withProductionContentLock(input.projectId, async () => {
-        const fresh = await productionRepository.getForUser(ctx.user.id, input.projectId);
+        const fresh = await productionRepository.getByProjectId(input.projectId);
         if (!fresh) {
           throw missingProductionError();
         }
         const next = applyScriptHumanVerdict(fresh.scriptReview, verdict);
-        await productionRepository.patchContent(ctx.user.id, input.projectId, {
+        await productionRepository.patchContentByProjectId(input.projectId, {
           scriptReview: next,
         });
       });
