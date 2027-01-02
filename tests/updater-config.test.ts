@@ -122,7 +122,9 @@ describe("应用更新通道配置", () => {
     expect(catalog).toContain("仅支持 Windows");
     expect(catalog).toContain("缺签名私钥直接失败");
     expect(catalog).not.toContain("降级为不产签");
-    expect(read("docs/product/feature-specs.md")).toContain("官方发布与自动更新仅支持 Windows");
+    expect(read("docs/product/feature-specs/specs-14-mc.md")).toContain(
+      "官方发布与自动更新仅支持 Windows",
+    );
   });
 
   it("定期发布自动递增版本号并按 D7 同步三处", () => {

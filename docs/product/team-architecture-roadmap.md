@@ -2,7 +2,7 @@
 
 > 本篇是**路线与需求登记**，不是实施规格：本单不要求一次性实现架构升级，
 > 每阶段另拆独立实施单。需求编号以 [feature-catalog.md](feature-catalog.md) §2.25
-> 为准；「怎么判做到」见 [feature-specs.md](feature-specs.md) §24。
+> 为准；「怎么判做到」见 [feature-specs FR-TM](feature-specs/specs-25-tm.md)。
 >
 > 排序口径沿用 #5486：**先质量、再团队、最后规模**。
 
@@ -104,7 +104,7 @@
 | FR-TM-06 | 共享存储与项目包导入导出（NAS / 去重 / 备份 / 权限隔离）                         | 部分实现 |
 | FR-TM-07 | Render Farm（节点池 / 多 GPU / 优先级 / 配额 / 夜间批量 / 低清→高清 / 成本估算） | 部分实现 |
 
-> 已落地子块、待接项与验收口径分别见 [feature-specs.md](feature-specs.md) 的同编号条与
+> 已落地子块、待接项与验收口径分别见 [feature-specs FR-TM](feature-specs/specs-25-tm.md) 的同编号条与
 > catalog §2.25 状态列的括注：FR-TM-03 的角色矩阵见 §4.1；FR-TM-06 的存储根与隔离粒度见 §4.2、
 > 评估结论见 §4.2.1；FR-TM-07 与 FR-QE-02 的关系见 §5。
 
@@ -135,7 +135,7 @@
 
 ### 4.2 FR-TM-06 存储根与隔离粒度（规格摘要）
 
-> 完整验收口径见 [feature-specs.md](feature-specs.md) FR-TM-06；本节只固定路线单要求先定的两个口径与拆单顺序。
+> 完整验收口径见 [feature-specs FR-TM-06](feature-specs/specs-25-tm.md)；本节只固定路线单要求先定的两个口径与拆单顺序。
 > 状态以 [feature-catalog.md](feature-catalog.md) §2.25 为准（现为 `部分实现`）：存储根可配置与启动预检、
 > CAS 资产库与项目包 v2 去重、应用层系列级权限隔离与增量备份均已落地；阶段 ② 身份入口 / 角色管理界面、
 > FR-QE-02 host 档与真实多机环境读数未完成前，不转 `已上线`。

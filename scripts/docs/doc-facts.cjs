@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-const { SCOPED_DOCS } = require("./doc-facts-parts.cjs");
+const { SCOPED_DOCS, FEATURE_SPECS_FILES } = require("./doc-facts-parts.cjs");
 const { extractArtifactLayout } = require("./doc-facts-layout.cjs");
 
 /**
@@ -14,8 +14,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const ROOT = path.resolve(__dirname, "..", "..");
-// 纳入「单一事实引用校验」的文档集合（只维护编辑态；生成态 doc:render 出原文、不入库；清单本体在 doc-facts-parts.cjs）。
-// 范围：standards 规范正文（01~19 章）+ guides 规范指南 + 启动链路/含值类文档，全量纳入。
+// 单一事实引用校验的文档面（清单在 doc-facts-parts.cjs）：standards / guides / 启动链路 / product。
 
 /** @param {string} p */ function readJson(p) {
   return JSON.parse(fs.readFileSync(path.join(ROOT, p), "utf8"));
@@ -521,6 +520,7 @@ function generatedPathFor(docRel) {
 module.exports = {
   ROOT,
   SCOPED_DOCS,
+  FEATURE_SPECS_FILES,
   SCOPED_DOC_DIRS,
   SCOPED_DOC_EXEMPTIONS,
   FACTS,

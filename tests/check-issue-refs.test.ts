@@ -20,6 +20,7 @@ import {
   isHistorySurface,
   main,
   refsInLine,
+  removedLinesFromDiff,
   stagedDiffArgs,
 } from "../scripts/gates/check-issue-refs.mjs";
 
@@ -321,6 +322,58 @@ describe("判据不是空转：它接在真实文件系统上", () => {
     });
     expect(result.files).toBe(1);
     expect(result.problems).toHaveLength(0);
+  });
+});
+
+describe("拆篇 / 搬移：与新删行逐字相同的是历史内容，不是新写的引用", () => {
+  const MOVE_DIFF = [
+    "diff --git a/docs/old.md b/docs/old.md",
+    "--- a/docs/old.md",
+    "+++ /dev/null",
+    "@@ -1,1 +0,0 @",
+    `-旧文档里的一条 ${ref(3101)} 说明`,
+    "diff --git a/docs/new.md b/docs/new.md",
+    "--- /dev/null",
+    "+++ b/docs/new.md",
+    "@@ -0,0 +1,2 @",
+    `+旧文档里的一条 ${ref(3101)} 说明`,
+    `+这一行是新写的 ${ref(3102)}`,
+  ].join("\n");
+
+  it("removedLinesFromDiff 收下被删行、跳过文件头", () => {
+    const removed = removedLinesFromDiff(
+      () => ({ status: 0, stdout: MOVE_DIFF, stderr: "", error: "" }),
+      ["--cached"],
+    );
+    expect(removed.has(`旧文档里的一条 ${ref(3101)} 说明`)).toBe(true);
+    expect(removed.has("a/docs/old.md")).toBe(false);
+  });
+
+  it("搬运来的原样行只数不判；同一次改动里新写的引用仍判红", () => {
+    const run = () => ({ status: 0, stdout: MOVE_DIFF, stderr: "", error: "" });
+    const moved = removedLinesFromDiff(run, ["--cached"]);
+    const rows = new Map([
+      [
+        "docs/new.md",
+        [
+          { line: 1, text: `旧文档里的一条 ${ref(3101)} 说明` },
+          { line: 2, text: `这一行是新写的 ${ref(3102)}` },
+        ],
+      ],
+    ]);
+    const result = main({
+      argv: ["--staged"],
+      cwd: workdir,
+      rows,
+      moved,
+      log: () => undefined,
+      run,
+      env: {},
+    });
+    expect(result.code).toBe(1);
+    /* 只点名新写的那一行，搬来的那条旧引用计入存量不判红。 */
+    expect(result.problems).toEqual([`docs/new.md:2 — 出现了 tracker 引用 ${ref(3102)}`]);
+    expect(result.legacy).toBe(1);
   });
 });
 

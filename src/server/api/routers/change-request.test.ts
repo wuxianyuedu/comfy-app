@@ -177,6 +177,26 @@ describe("FR-TM-04 AI 变更单与审计", () => {
     expect(audit.items.some((row) => row.event === "change_approved")).toBe(true);
   });
 
+  it("提案后同字段被改：批准返回 CONFLICT、保留 pending、不静默覆盖新内容", async () => {
+    const ctx = makeCtx({ user: makeUser({ email: `${USER}@test.dev`, id: USER }) });
+    const changeCaller = createCallerFactory(changeRequestRouter)(ctx);
+    const proposed = await changeCaller.requestContent({
+      projectId: PROJ,
+      reason: "旧提案",
+      patch: { shots: [NEW_SHOT] },
+    });
+    const CONFLICT_SHOT = { ...OLD_SHOT, prompt: "提案后的人工新改动" };
+    await productionRepository.patchContent(USER, PROJ, { shots: [CONFLICT_SHOT] });
+
+    await expect(changeCaller.approve({ id: proposed.request.id })).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
+    await expect(changeCaller.approve({ id: proposed.request.id })).rejects.toThrow("shots");
+    expect((await productionRepository.getForUser(USER, PROJ))?.shots).toEqual([CONFLICT_SHOT]);
+    const list = await changeCaller.list({ projectId: PROJ });
+    expect(list.items.find((item) => item.id === proposed.request.id)?.status).toBe("pending");
+  });
+
   it("auto 审批策略：提案后立即生效，仍留提案与批准两条审计", async () => {
     const caller = callerOf();
     const result = await writeAiContentPatch({

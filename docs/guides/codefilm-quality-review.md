@@ -2,7 +2,7 @@
 
 > 成片验收的可复做口径：每轮必跑哪些读数、抽帧看哪几帧、已知限制边界在哪。
 > 需求与状态仍以 [feature-catalog §2.26](../product/feature-catalog.md) /
-> [feature-specs §25](../product/feature-specs.md) 为准；术语按
+> [feature-specs FR-CF](../product/feature-specs/specs-26-cf.md) 为准；术语按
 > [术语表 §9](../glossary.md)。本篇不复制规范正文（规范见
 > [03 §3](../standards/03-样式与-tailwind.md) / [11 §11](../standards/11-测试与可观测性.md) 等对应章节）。
 
@@ -76,5 +76,5 @@ COMFYAPP_BLENDER="<本机 Blender 可执行文件路径>" \
 
 - 使用与排期：[codefilm-usage.md](codefilm-usage.md)
 - 需求状态：[feature-catalog §2.26](../product/feature-catalog.md)
-- 逐条验收：[feature-specs §25](../product/feature-specs.md)
+- 逐条验收：[feature-specs FR-CF](../product/feature-specs/specs-26-cf.md)
 - 渲染实现：`src/lib/codefilm/`、`src/server/codefilm/`、`scripts/renderer/blender/`

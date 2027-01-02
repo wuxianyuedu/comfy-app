@@ -21,10 +21,14 @@ import {
   type ChangeRequestStatus,
   type ContentPatch,
 } from "./change-request-fields";
+import { assertBaselineMatches } from "./change-request-conflict";
+
+export { ChangeRequestConflictError } from "./change-request-conflict";
 
 export type ChangeRequestDb = Pick<typeof AppDb, "delete" | "insert" | "select" | "update">;
 export type { ChangeRequestStatus, ContentPatch } from "./change-request-fields";
 export type ChangeRequestRow = typeof changeRequest.$inferSelect;
+
 export type AuditLogRow = typeof auditLog.$inferSelect;
 export type ProposeChangeInput = {
   actorId?: string | null | undefined;
@@ -258,6 +262,7 @@ export async function decideChangeWith(
   }
   const patch = parsePatchText(request.patch);
   const currentContent = contentFieldsOf(current);
+  assertBaselineMatches(safeParse(request.before), currentContent, patch);
   const updatedContent: ContentPatch = { ...currentContent, ...patch };
   await exec
     .update(production)

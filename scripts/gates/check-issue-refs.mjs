@@ -207,9 +207,42 @@ export function addedLinesFromDiff(run, diffArgs) {
 }
 
 /**
+ * 同一笔 diff 里被删掉的行（内容集合）—— 用来认「整段搬移 / 拆篇」里的原样搬运行。
+ *
+ * 拆篇 / 挪文件时，`git diff` 看不到「从旧位置搬过来」，只看到「新文件里全是 `+` 行」：
+ * 于是旧文档里本就存在的历史引用会被算成这一笔新写的，误报一片（规格拆篇一次就是 400 多处）。
+ * 判据的口径是「政策要管的是从现在起别再往里加」—— 一行若与本次 diff 里被删掉的某行
+ * **逐字相同**，它是搬运而非新写，归历史面只数不判；真正新写的带号行仍当场判红。
+ * 集合按行文本比对（去首尾空白），与 `addedLinesFromDiff` 读同一次 git diff，不多起子进程。
+ *
+ * @param {(cmd: string, args: Array<string>) => any} run
+ * @param {Array<string>} diffArgs
+ * @returns {Set<string>} 被删掉的行文本集合（空集合 = 没有可认的搬运行）
+ */
+export function removedLinesFromDiff(run, diffArgs) {
+  const r = run("git", ["diff", ...diffArgs, "-U0", "--no-color"]);
+  if (r?.status !== 0 || typeof r.stdout !== "string") {
+    return new Set();
+  }
+  /** @type {Set<string>} */
+  const removed = new Set();
+  for (const raw of r.stdout.split(/\r?\n/)) {
+    /* `--- a/…` 是文件头，不是被删的内容。 */
+    if (raw.startsWith("--- ") || !raw.startsWith("-")) {
+      continue;
+    }
+    const text = raw.slice(1).trim();
+    if (text !== "") {
+      removed.add(text);
+    }
+  }
+  return removed;
+}
+
+/**
  * 主流程。
  *
- * @param {{argv?: Array<string>, run?: ((cmd: string, args: string[], opts?: { maxBuffer?: number }) => any) | null, cwd?: string, log?: (line: string) => void, env?: Record<string, string | undefined>, files?: Array<string>, rows?: Map<string, Array<{line: number, text: string}>>}} [io]
+ * @param {{argv?: Array<string>, run?: ((cmd: string, args: string[], opts?: { maxBuffer?: number }) => any) | null, cwd?: string, log?: (line: string) => void, env?: Record<string, string | undefined>, files?: Array<string>, rows?: Map<string, Array<{line: number, text: string}>>, moved?: Set<string>}} [io]
  * @returns {{code: number, problems: Array<string>, hits: number, legacy: number, files: number}}
  */
 export function main(io = {}) {
@@ -229,12 +262,12 @@ export function main(io = {}) {
    * 两种面：
    *  · `rows` = 本次新增的行（改动面档，判红）；
    *  · `files` = 整文件（`--all` 读数档与用例面）。
-   * @type {{mode: "rows" | "files", rows?: Map<string, Array<{line: number, text: string}>>, files?: Array<string>, reason?: string}}
+   * @type {{mode: "rows" | "files", rows?: Map<string, Array<{line: number, text: string}>>, files?: Array<string>, reason?: string, moved?: Set<string> | undefined}}
    */
   let scope;
   if (io.rows instanceof Map) {
     // 用例面：直接给「新增行」，绕开真实 git（行级判读本身要能被单独测，见下面两条用例）。
-    scope = { mode: "rows", rows: io.rows };
+    scope = { mode: "rows", rows: io.rows, moved: io.moved ?? undefined };
   } else if (Array.isArray(io.files)) {
     scope = { mode: "files", files: io.files };
   } else if (report) {
@@ -244,20 +277,22 @@ export function main(io = {}) {
     if (readStagedPaths(cwd) === null) {
       scope = { mode: "files", files: [], reason: "读不到暂存清单（git diff --cached 失败）" };
     } else {
-      const rows = addedLinesFromDiff(run, stagedDiffArgs(run, cwd));
+      const diffArgs = stagedDiffArgs(run, cwd);
+      const rows = addedLinesFromDiff(run, diffArgs);
       scope =
         rows === null
           ? { mode: "files", files: [], reason: "读不到暂存改动的行级差异" }
-          : { mode: "rows", rows };
+          : { mode: "rows", rows, moved: removedLinesFromDiff(run, diffArgs) };
     }
   } else {
     const base = resolveBaseRef({ cwd, env });
     if (base.ok) {
-      const rows = addedLinesFromDiff(run, [`${base.ref}${base.dots === ".." ? "" : "..."}`]);
+      const diffArgs = [`${base.ref}${base.dots === ".." ? "" : "..."}`];
+      const rows = addedLinesFromDiff(run, diffArgs);
       scope =
         rows === null
           ? { mode: "files", files: [], reason: "读不到与基线的行级差异" }
-          : { mode: "rows", rows };
+          : { mode: "rows", rows, moved: removedLinesFromDiff(run, diffArgs) };
     } else {
       scope = { mode: "files", files: [], reason: `基线取不到（${base.reason}）` };
     }
@@ -315,8 +350,12 @@ export function main(io = {}) {
         }
         continue;
       }
+      const moved = scope.moved;
       for (const row of rows) {
-        scanText(rel, row.text, row.line, judge);
+        /* 与本次 diff 里被删行逐字相同的行 = 整段搬运 / 拆篇带来的历史内容，
+         * 不是新写的 tracker 引用：归历史面只数不判（见 removedLinesFromDiff）。 */
+        const isMoved = moved?.has(row.text.trim()) ?? false;
+        scanText(rel, row.text, row.line, judge && !isMoved);
       }
     }
   } else {
