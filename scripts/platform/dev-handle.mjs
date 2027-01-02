@@ -28,6 +28,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { readEnvFileValue } from "../app-port.mjs";
+import { mainCheckoutRoot } from "../lib/git.mjs";
 import { runGateStep } from "../launcher-core/shell.mjs";
 
 /** 提单人这一格读的键名（`.env` 与进程环境同一名）。 */
@@ -75,47 +76,7 @@ function dotenvValueAt(root, key) {
 }
 
 /**
- * 本检出若是**链接 worktree**，回主检出的根；否则回 `null`。
- *
- * 判据是**两次 rev-parse 的差**：`--git-dir`（本检出自己的 git 目录）与
- * `--git-common-dir`（共享的那份）在主检出里相等，在链接 worktree 里前者指向
- * 主检出的 worktrees/<名> 子目录 —— 不等 ⇒ 是链接 worktree，主检出根 =
- * commondir 的父目录。**不**拿根路径去硬拼 git 目录名：worktree / CI 缓存
- * 检出里那个名字对应的是一个文件而不是目录，那类拼接正是 `git-dir-literal-scan`
- * 判据存在要拦的形状（scripts/** 除 git-dir.mjs 外禁止；连注释里的形状都拦 ——
- * 实测 cnb-lpr-1k68pquq6：本文件的注释原样被它点名）。非 git 检出 spawn 非 0 ⇒
- * 同样 `null`。
- *
- * @param {string} root 本检出根
- * @returns {string | null}
- */
-function mainCheckoutRoot(root) {
-  try {
-    const cwd = root || process.cwd();
-    /** @param {string[]} args */
-    const rev = (args) => {
-      const got = runGateStep("git", args, { cwd, timeoutMs: 30_000, echo: false }); // gitdir 读数
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-      return got.status === 0 ? String(got.stdout ?? "").trim() : "";
-    };
-    const own = rev(["rev-parse", "--git-dir"]);
-    const common = rev(["rev-parse", "--git-common-dir"]);
-    if (own === "" || common === "") {
-      return null;
-    }
-    /** @param {string} p */
-    const abs = (p) => (path.isAbsolute(p) ? p : path.resolve(cwd, p));
-    if (path.resolve(abs(own)) === path.resolve(abs(common))) {
-      return null;
-    }
-    return path.dirname(abs(common));
-  } catch {
-    return null;
-  }
-}
-
-/**
- * 「这个 source 是**人填的**吗」—— 「名字稳不稳」那半问的共用谓词（ISSUE #2387）。
+ * 「这个 source 是**人填的**吗」—— 「名字稳不稳」那半问的共用谓词。
  *
  * 「去哪读名字」（source 分档）与「标签打不打得上」（名字在不在）是两个问题：
  * 话术里凡是要按 source 分支的，都必须经由这个谓词，不许各处手写字面量比对

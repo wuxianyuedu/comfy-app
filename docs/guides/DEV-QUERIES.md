@@ -258,3 +258,22 @@ pnpm report:session --run <taskId>     # 直接按任务账本生成汇报，不
 
 隐私与体积边界：只落本地、`.workbuddy/` 已被 gitignore；不存原始对话或密钥，键名命中凭据形态的值替换为 `[REDACTED]`；
 单事件超过 8KB 丢弃 `data` 只留摘要，单文件超过 5MB 轮转为 `events.1.jsonl`（保留一份）。
+
+## 12. AI 任务提交、收尾与规则路由（第三、四阶段）
+
+```bash
+pnpm ai:rules --json                  # 机器可读硬规则注册表（id / 触发 glob / 执行者 / 文档锚点 / 用例）
+pnpm ai:rules --changed <路径…> --json # 按改动面筛选命中的规则子集（ai:brief 同源注入）
+pnpm ai:rules --check --json          # 校验规则 ↔ 执行者 ↔ 文档锚点 ↔ 用例一致
+pnpm ai:submit --id <taskId> --dry-run --json  # 核对改动面/风险/验证证据，生成 PR 正文与提交命令预演
+pnpm ai:submit --id <taskId>          # 调 ship 完成提交/PR/等 CI；R0/R1 自动合并，R2/R3 需人工旗标
+pnpm ai:finish --id <taskId>          # 归档账本到 .workbuddy/archive/<taskId>/、清理 worktree、记录结束事件
+pnpm ai:finish --id <taskId> --close-issue  # 显式走 ship --close-issue 关单
+pnpm ai:friction --since 7d           # 周流程摩擦报告；加 --file-issues 时逐条立案
+```
+
+- **提交门禁**：路径超出合同 `allowedPaths`、实际风险高于声明风险、账本里最新验证不是 `pass`，三者任一即退 2。
+- **风险审批矩阵**：R0/R1 允许自动提交并绿后自动合并；R2 必须 `--human-approved` + `--rollback <说明>` 且不自动合并；R3 另需 `--confirm-r3` 且禁止自动合并。
+- **跨 worktree 账本**：在 `.worktrees/<taskId>` 里跑 `ai:brief` / `ai:verify` / `ai:submit` 时，任务合同与事件自动落主检出的 `.workbuddy/`，不会在 worktree 另写一份。
+- **规则一致性**：`tests/ai-rules.test.ts` 与 `pnpm ai:rules --check` 双向校验注册表；`AGENTS.md` 只保留路由层（≤80 行），硬规则正文在注册表与规范文档。
+- **周流程摩擦**：`pnpm ai:friction --since 7d --json` 输出失败门禁 Top、重复失败原因、重试 / CI 往返 / 人工介入候选与报告文件路径；`--file-issues` 显式立案。

@@ -14,6 +14,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { mainCheckoutRoot } from "../lib/git.mjs";
+
 export const EVENT_TYPES = Object.freeze([
   "task_created",
   "contract",
@@ -30,6 +32,8 @@ export const EVENT_TYPES = Object.freeze([
   "pr",
   "ci",
   "merged",
+  "submitted",
+  "finished",
 ]);
 
 export const MAX_EVENT_BYTES = 8 * 1024;
@@ -60,9 +64,32 @@ export function assertTaskId(taskId) {
   return taskId;
 }
 
+const taskRootCache = new Map();
+
+/**
+ * 任务合同与事件账本固定落在主检出的 `.workbuddy/` 下。
+ *
+ * 在隔离 worktree 里执行 `ai:brief` / `ai:verify` / `ai:submit` 时，传入的 root 是
+ * worktree 根；这里统一解析回主检出根，避免同一任务在 worktree 里另写一份账本。
+ * 非 git 目录（用例夹具）沿用传入 root。
+ *
+ * @param {string} root
+ * @returns {string}
+ */
+export function resolveTaskRoot(root) {
+  const key = path.resolve(root);
+  const cached = taskRootCache.get(key);
+  if (cached) {
+    return cached;
+  }
+  const resolved = mainCheckoutRoot(key) ?? key;
+  taskRootCache.set(key, resolved);
+  return resolved;
+}
+
 /** @param {string} root */
 export function tasksRoot(root) {
-  return path.join(root, ".workbuddy", "tasks");
+  return path.join(resolveTaskRoot(root), ".workbuddy", "tasks");
 }
 
 /** @param {string} root @param {string} taskId */
@@ -72,7 +99,17 @@ export function contractPath(root, taskId) {
 
 /** @param {string} root */
 export function runsRoot(root) {
-  return path.join(root, ".workbuddy", "runs");
+  return path.join(resolveTaskRoot(root), ".workbuddy", "runs");
+}
+
+/** @param {string} root */
+export function archiveRoot(root) {
+  return path.join(resolveTaskRoot(root), ".workbuddy", "archive");
+}
+
+/** @param {string} root */
+export function reportsRoot(root) {
+  return path.join(resolveTaskRoot(root), ".workbuddy", "reports");
 }
 
 /** @param {string} root @param {string} taskId */
@@ -287,8 +324,10 @@ export function summarizeEvents(root, events) {
       status = "red";
     } else if (type === "merged") {
       status = "merged";
-    } else if (type === "pr") {
-      status = "pr";
+    } else if (type === "pr" || type === "submitted") {
+      status = "submitted";
+    } else if (type === "finished") {
+      status = status === "merged" ? "merged" : status === "unknown" ? "finished" : status;
     } else if (type === "task_created" || type === "contract") {
       status = status === "unknown" ? "started" : status;
     }

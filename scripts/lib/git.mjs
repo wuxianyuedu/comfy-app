@@ -52,6 +52,37 @@ export function repoRoot(start = import.meta.dirname) {
 }
 
 /**
+ * 本检出若是链接 worktree，返回主检出根；否则返回 null。
+ *
+ * 判据是两次 `rev-parse` 的差：`--git-dir`（本检出自己的 git 目录）与
+ * `--git-common-dir`（共享的那份）在主检出里相等，在链接 worktree 里前者指向
+ * 共享目录的 `worktrees/<名>` 子目录 ⇒ 主检出根是共享目录的父目录。
+ * 非 git 目录（临时用例夹具）取不到读数 ⇒ 返回 null。
+ *
+ * @param {string} root
+ * @returns {string | null}
+ */
+export function mainCheckoutRoot(root) {
+  const cwd = root || process.cwd();
+  const own = gitText(["rev-parse", "--git-dir"], { cwd });
+  const common = gitText(["rev-parse", "--git-common-dir"], { cwd });
+  if (!own.ok || !common.ok) {
+    return null;
+  }
+  const ownText = own.out.trim();
+  const commonText = common.out.trim();
+  if (ownText === "" || commonText === "") {
+    return null;
+  }
+  /** @param {string} p */
+  const abs = (p) => (path.isAbsolute(p) ? p : path.resolve(cwd, p));
+  if (path.resolve(abs(ownText)) === path.resolve(abs(commonText))) {
+    return null;
+  }
+  return path.dirname(abs(commonText));
+}
+
+/**
  * 同步跑一次 git，返回 `runGateStep` 的三态结果（默认不回显，适合机器解析）。
  *
  * @param {string[]} args

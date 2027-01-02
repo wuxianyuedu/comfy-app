@@ -78,9 +78,20 @@ function asRecord(value) {
  * @returns {Record<string, unknown> | null}
  */
 function parseVerifyJson(stdout) {
+  const text = stdout.trim();
   try {
-    return asRecord(JSON.parse(stdout.trim()));
+    return asRecord(JSON.parse(text));
   } catch {
+    // verify:changed 在 --json 下仍会先打逐档人类可读行（回显 / 通过 / 跳过），
+    // JSON 信封固定是 stdout 末尾那一个对象：从最后一个行首 `{` 起截出再解析。
+    let index = text.lastIndexOf("\n{");
+    while (index !== -1) {
+      try {
+        return asRecord(JSON.parse(text.slice(index + 1)));
+      } catch {
+        index = text.lastIndexOf("\n{", index - 1);
+      }
+    }
     return null;
   }
 }

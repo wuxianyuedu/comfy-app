@@ -51,6 +51,7 @@ describe("ai:brief —— 上下文包拼装", () => {
       nextAction: "run-verify-changed",
     });
     expect(brief.docs.matched.map((x) => x.scope)).toContain("lib 层边界与门禁");
+    expect(brief.rules.map((rule) => rule.id)).toContain("lib-boundaries-and-size");
     expect(brief.commands).toMatchObject({
       verify: "pnpm verify:changed --json",
       testAffected: "pnpm test:affected --json",
@@ -155,6 +156,15 @@ describe("ai:verify —— 信封归一", () => {
     expect(got.nextAction).toBe("fix-environment-or-invocation");
   });
 
+  test("stdout 前置逐档人类可读行 ⇒ 仍能截出末尾 JSON 信封", () => {
+    const noisy = `[ok] verify:changed · format\n>>> pnpm run typecheck\n${successOut}\n`;
+    const got = normalizeVerifyResult({ childCode: 0, stdout: noisy, stderr: "" });
+    expect(got.ok).toBe(true);
+    expect(got.code).toBe(0);
+    expect(got.files).toBe(2);
+    expect(got.gates.map((g) => g.id)).toEqual(["format", "tests"]);
+  });
+
   test("参数解析与 verify:changed 同组旗标；非法 --workers 进 unknown", () => {
     expect(
       parseVerifyArgs(["--changed", "a.ts", "--workers", "8", "--json", "--no-tests"]),
@@ -191,6 +201,10 @@ describe("AGENTS.md 与 package.json —— 核心闭环入口一致", () => {
     "ai:verify",
     "ai:task",
     "ai:report",
+    "ai:rules",
+    "ai:submit",
+    "ai:finish",
+    "ai:friction",
     "gates:which",
     "verify:changed",
     "test:affected",
@@ -210,5 +224,11 @@ describe("AGENTS.md 与 package.json —— 核心闭环入口一致", () => {
     for (const name of required) {
       expect(agents).toContain(`pnpm ${name}`);
     }
+  });
+
+  test("AGENTS.md 收缩为 ≤80 行的路由层，硬规则正文不回流", () => {
+    expect(agents.split(/\r?\n/).length).toBeLessThanOrEqual(81);
+    expect(agents).not.toContain("## 硬规则（违反");
+    expect(agents).toContain("pnpm ai:rules");
   });
 });

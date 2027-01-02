@@ -25,6 +25,7 @@ import {
   resolveFace,
 } from "../gates/gates-which.mjs";
 import { appendEvent } from "./ai-ledger.mjs";
+import { selectRules } from "./ai-rules.mjs";
 
 const TAG = "[ai:brief]";
 const ROOT = repoRoot(import.meta.dirname);
@@ -38,6 +39,7 @@ const ROOT = repoRoot(import.meta.dirname);
  * @returns {{ok: boolean, code: number, problems: string[], details: unknown, via: string,
  *   stage: "ai:brief", files: string[], gates: ReturnType<typeof collectGates>,
  *   tests: ReturnType<typeof collectTests>, docs: ReturnType<typeof collectDocs>,
+ *   rules: Array<{id: string}>,
  *   e2e: ReturnType<typeof mapE2eSelection>,
  *   commands: {verify: string, testAffected: string, gatesWhich: string, e2e: string | null},
  *   nextAction: string}}
@@ -57,6 +59,7 @@ export function assembleBrief(facts) {
     gatesWhich: "pnpm gates:which --json",
     e2e: facts.e2e.command,
   };
+  const rules = selectRules(facts.files);
   const gate = gateResult({
     code,
     problems,
@@ -66,6 +69,7 @@ export function assembleBrief(facts) {
       gates: facts.gates,
       tests: facts.tests,
       docs: facts.docs,
+      rules,
       e2e: facts.e2e,
       commands,
     },
@@ -78,6 +82,7 @@ export function assembleBrief(facts) {
     gates: facts.gates,
     tests: facts.tests,
     docs: facts.docs,
+    rules,
     e2e: facts.e2e,
     commands,
     nextAction: code === 0 ? "run-verify-changed" : "resolve-missing-context",
@@ -114,6 +119,9 @@ function renderHuman(brief) {
   for (const entry of docs.actionOnly) {
     lines.push(`  · 按动作对照：${entry.scope} → ${entry.doc} ${entry.spec}`);
   }
+  lines.push(
+    `  · 命中硬规则：${brief.rules.length} 条（详情 pnpm ai:rules --changed <路径…> --json）`,
+  );
   lines.push(
     `  · E2E：${brief.e2e.specs.length > 0 ? brief.e2e.specs.join(" / ") : "无登记（自行判断）"}`,
   );
@@ -175,6 +183,7 @@ export function main(argv = scriptArgs()) {
         data: {
           files: files.slice(0, 20),
           docs: brief.docs.matched.map((entry) => entry.spec).slice(0, 20),
+          rules: brief.rules.map((rule) => rule.id).slice(0, 20),
           tests: brief.tests.tests.slice(0, 20),
         },
       });

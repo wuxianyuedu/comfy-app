@@ -210,8 +210,8 @@
       "why": "薄编排入口：判据与退码都来自 verify:changed，本脚本只做输出归一与透传；不是独立判据脚本。"
     },
     "ai-ledger.mjs": {
-      "what": "AI 任务过程账本模块（事件追加、脱敏、摘要与读取）",
-      "why": "模块件：被 ai-task / ai-report / ai-brief / ai-verify / session-report 静态 import，只落本地 .workbuddy 账本，不判门禁成败。"
+      "what": "AI 任务过程账本模块（事件追加、脱敏、摘要、归档路径与主检出根解析）",
+      "why": "模块件：被 ai-task / ai-report / ai-brief / ai-verify / ai-submit / ai-finish / ai-friction / session-report 静态 import，只落本地 .workbuddy 账本，不判门禁成败。"
     },
     "ai-risk.mjs": {
       "what": "AI 任务风险分级规则与审批矩阵（R0..R3）",
@@ -224,6 +224,30 @@
     "ai-report.mjs": {
       "what": "AI 任务过程账本聚合读账口（pnpm ai:report）",
       "why": "只读报告入口：汇总本地账本指标，不判红、不写平台，不是门禁链上的判据脚本。"
+    },
+    "ai-rules.mjs": {
+      "what": "AI 硬规则注册表与按改动面筛选入口（pnpm ai:rules）",
+      "why": "只读查询与一致性校验入口：读取规则数据并核对执行者/文档锚点/用例是否存在；不接 pre-commit 或平台门禁链。"
+    },
+    "ai-rules-data.mjs": {
+      "what": "AI 硬规则数据清单（id / 触发 glob / 执行者 / 文档锚点 / 用例）",
+      "why": "纯数据模块：被 ai-rules.mjs 与用例静态 import，不读写文件、不判退出码。"
+    },
+    "ai-submit.mjs": {
+      "what": "AI 任务提交闭环入口（pnpm ai:submit）：核对合同/风险/验证证据，生成 PR 正文并调用 ship",
+      "why": "任务编排入口：风险审批门与路径/证据校验在本地先行拦截，提交与平台判定全部转交既有 ship；不定义第二套门禁判据。"
+    },
+    "ai-submit-core.mjs": {
+      "what": "AI 提交闭环纯逻辑模块：风险审批门、提交前校验、PR 正文与 ship 参数",
+      "why": "纯函数模块件：被 ai-submit.mjs 与契约用例静态 import，不写账本、不调平台、不判门禁成败。"
+    },
+    "ai-finish.mjs": {
+      "what": "AI 任务收尾入口（pnpm ai:finish）：归档账本、清理隔离 worktree、显式关单",
+      "why": "收尾编排入口：复用 worktree-remove 与 ship --close-issue，只写本地账本归档，不判门禁成败。"
+    },
+    "ai-friction.mjs": {
+      "what": "AI 流程摩擦报告入口（pnpm ai:friction）：聚合账本并输出周报与立案候选",
+      "why": "报告入口：复用 ai-report 聚合读数，默认只写本地 Markdown；--file-issues 时才显式调 ship 建单。"
     },
     "dev-query.mjs": {
       "what": "跨平台开发问答入口（pnpm dev:query）：type-errors / find / scripts / clean-next-types",

@@ -376,7 +376,7 @@ export function main(argv = scriptArgs(), deps = {}) {
       writeStdout(
         `${TAG} ${taskId} · ${String(contract["risk"] ?? "")} · ${status}\n` +
           `  目标：${String(contract["goal"] ?? "")}\n` +
-          `  事件：${events.length} 条；下一步：${status === "verified" ? "pnpm ai:submit（后续阶段）" : "继续开发并运行 pnpm ai:verify --json"}\n`,
+          `  事件：${events.length} 条；下一步：${status === "verified" ? `pnpm ai:submit --id ${taskId}` : "继续开发并运行 pnpm ai:verify --json"}\n`,
       );
     }
     return 0;
