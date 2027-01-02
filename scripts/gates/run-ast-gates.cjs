@@ -114,6 +114,13 @@ const GATES = [
     parsedKey: "rel",
   },
   {
+    script: "check-failure-path-exit.cjs",
+    tag: "[failure-path-exit]",
+    what: "失败路径出口（server/lib 改动到的 catch 须有日志或可读错误/用户可见出口）",
+    roots: ["src/server", "src/lib"],
+    parsedKey: "rel",
+  },
+  {
     script: "check-view-hotspots.cjs",
     tag: "[view-hotspots]",
     what: "视图热点增量（改动文件 import≤25 / hook·组件≤200行 / props≤12）",

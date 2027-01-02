@@ -23,6 +23,10 @@
     "recompute-lint.mjs": {
       "why": "**读数入口不是判据**：它自己不发明判定 —— 红绿来自命令退出码，归属来自 base-check 的五态。本检出一遍约 17s、基线侧还要建快照再跑一遍，属排障开销，不进 pre-commit / check:all（登记见 quality-gate 的 lintRecompute run:false 与 .on-demand-duties.json 的 lint-recompute）。口径见规范 §13.5.45。它确是**判定型**（有三态退码），所以按 §13.5.12 的口径走的是「登记按需召唤」那一格，不是 notGates —— notGates 只收 0 处 process.exit 的模块件与报告件，把判定型登记在那里会让这条判据自相矛盾（#5550 首次跑 CI 时的那条红）。",
       "who": "全量 lint 的两侧复算读数入口（ISSUE #5550）：命令从 package.json 的 lint 现读、本检出真跑一次、基线侧整条交 base-check --json 判归属。跑法：pnpm check:lint:recompute（--no-baseline 只量本检出，--json 出结构化结论）。"
+    },
+    "lint-suppression-readout.mjs": {
+      "why": "**读数器不是闸**（lint 豁免分批清零·第 1 步）：它不判某条 lint 规则过不过，只把 `src` 内 `(oxlint|eslint)-disable` 指令总数/涉及文件数与 oxlint 判决配置里规则级 `off` 挂账（条目数/不同规则数）按规则分解后输出，给分批清零提供当前基线与下降读数。它恒退 0（除非没跑起来）；真正的「已清 = 报错 0 且豁免 0」判定在 check-oxlint-zero-rules.mjs（第 134 行）与 check-eslint-exemptions.cjs。做成硬闸会在存量未清完前把所有提交锁死，不符合「分批清零」口径。",
+      "who": "分批清 lint 禁用指令/规则级 off 挂账：node scripts/gates/lint-suppression-readout.mjs（--json 结构化）。每批清零 PR 前后各跑一次，把总数下降记入单内/审计文档；不进 pre-commit / check:all。"
     }
   },
   "entrypoints": {
@@ -1008,6 +1012,10 @@
     "dns-check.mjs": {
       "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
+    },
+    "doc-volume.mjs": {
+      "what": "文档体量口径与增量判定件（行数 / 字节 / 单行宽度阈值、metricsFromText / judgeVolume / collect），供 scripts/docs/doc-lines.mjs 与测试导入",
+      "why": "模块件：由 doc-lines.mjs 静态 import，判决与退出码归入口那一条；本身没有独立命令行入口或判决。"
     },
     "doc-facts.cjs": {
       "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
@@ -2508,6 +2516,10 @@
     "scripts-inventory-diff.mjs": {
       "what": "scripts 入口盘点模块：统计本次 diff 相对基线的 scripts 新增/修改/删除份数、行数增删与 gates 新增",
       "why": "模块件：被 scripts-inventory.mjs 静态 import 并重导出，自身没有命令行入口、不判退出码。"
+    },
+    "scripts-inventory-gates.mjs": {
+      "what": "scripts 入口盘点的 gates 体量只读读数（scripts/gates/ 文件数 / 字节 / JS 行数 / 最大文件），--gates 与 --gates --json 用",
+      "why": "模块件：被 scripts-inventory.mjs 静态 import 并重导出，自身没有命令行入口、不判退出码；判据/读数归入口那一条。"
     },
     "scripts-inventory-checks.mjs": {
       "what": "scripts 入口盘点模块：硬判据（无引用候选为零、独立工具登记完整）与规模趋势摘要",

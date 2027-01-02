@@ -69,7 +69,7 @@ describe("ship-diff-facts：豁免增量与规模", () => {
   });
 });
 
-describe("check-exemption-growth：净增 > 0 且无单号 ⇒ 红；有单号或净增 ≤ 0 ⇒ 放行", () => {
+describe("check-exemption-growth：净增 > 0 需单号+到期/清零批次；净增 ≤ 0 放行", () => {
   it("净增 2 且消息里没有单号 ⇒ ok=false 并点名涨的族", () => {
     const v = judgeExemptionGrowth({ diffText: DIFF, message: "chore: 加两条禁用" });
     expect(v.ok).toBe(false);
@@ -77,9 +77,18 @@ describe("check-exemption-growth：净增 > 0 且无单号 ⇒ 红；有单号�
     expect(v.grown.map((r) => r.name)).toEqual(["oxlint-disable 指令", "@ts-nocheck"]);
   });
 
-  it("净增 2 但消息里写了单号 ⇒ 放行", () => {
+  it("净增 2 且消息里写了单号但缺到期 ⇒ 红", () => {
     expect(
       judgeExemptionGrowth({ diffText: DIFF, message: "chore: 加两条禁用\n\n对应单：#7132" }).ok, // issue-refs:allow 反例（单号夹具）
+    ).toBe(false);
+  });
+
+  it("净增 2 且消息里写了单号和到期 ⇒ 放行", () => {
+    expect(
+      judgeExemptionGrowth({
+        diffText: DIFF,
+        message: "chore: 加两条禁用\n\n对应单：#7132\n到期：2027-03-31", // issue-refs:allow 反例（单号夹具）
+      }).ok,
     ).toBe(true);
   });
 

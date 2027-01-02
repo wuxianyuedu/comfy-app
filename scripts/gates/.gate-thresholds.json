@@ -107,6 +107,15 @@
       "why": "catch-ignore 标记理由的最短字符数（第 19 章 §19.2 第 6 条）：理由 < 此值视为没有写清；调小 = 更松。"
     },
     {
+      "file": "scripts/gates/check-failure-path-exit.cjs",
+      "const": "MIN_REASON_CHARS",
+      "value": 12,
+      "unit": "字",
+      "kind": "threshold",
+      "strictness": "smaller-is-looser",
+      "why": "失败路径出口门禁里 catch-ignore 标记理由的最短字符数（第 19 章 §19.3 第 6 条 / AGENTS 硬规则 4）：理由 < 此值视为没有写清；调小 = 更松。"
+    },
+    {
       "file": "scripts/gates/check-rust-function-length.cjs",
       "const": "HINT_LINES",
       "value": 120,
@@ -730,6 +739,16 @@
       "kind": "report",
       "strictness": "n/a",
       "why": "D0 总时长预算的观察窗口：取最近多少次带 D0 组读数的记录参与中位 / 最高判定（只决定统计窗口，不单独构成阈值）。"
+    },
+    {
+      "file": "scripts/gates/check-tracked-hygiene.cjs",
+      "const": "LARGE_BINARY_BYTES",
+      "value": 5242880,
+      "unit": "字节",
+      "kind": "threshold",
+      "strictness": "larger-is-looser",
+      "group": "tracked-hygiene",
+      "why": "提交物卫生硬闸：非资产路径超过 5MB 的二进制阻断入库。"
     }
   ],
   "$notCovered": {

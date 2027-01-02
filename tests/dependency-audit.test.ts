@@ -374,16 +374,15 @@ describe("接线（两处同步 + 刻意不进 pre-commit）", () => {
   const ps1 = readFileSync(path.resolve(__dirname, "../scripts/gates/quality-gate.ps1"), "utf8");
   const hook = readFileSync(path.resolve(__dirname, "../.githooks/pre-commit"), "utf8");
 
-  it("Node 侧 GATES 与 PowerShell 侧 $Blocks 都登记了同名的这一条", () => {
+  it("Node 侧 GATES 与 Windows 薄入口的 ValidateSet 都登记了同名的这一条", () => {
     expect(gate).toMatch(/dependencyAudit:\s*\{/);
-    expect(ps1).toMatch(/Name = "dependencyAudit"/);
     // -Mode 单选值里也要有它，否则 Windows 侧点名单跑这一条会撞 ValidateSet。
     expect(ps1).toMatch(/ValidateSet\([^)]*"dependencyAudit"/);
   });
 
-  it("脚本名两侧一致且真实存在（§9.5 跨平台动作对照表的口径）", () => {
+  it("脚本名唯一实现在 mjs；Windows 薄入口只转发同一份 mjs", () => {
     expect(gate).toContain("check-dependency-audit.mjs");
-    expect(ps1).toContain("check-dependency-audit.mjs");
+    expect(ps1).toContain("quality-gate.mjs");
     readFileSync(SCRIPT, "utf8");
   });
 

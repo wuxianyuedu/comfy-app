@@ -243,8 +243,8 @@ export function runDocReadingTable(files, root = ROOT, budgetMs = STEP_BUDGET_DE
 /**
  * 跑 doc-lines 档（`doc-lines.mjs --check`）：规范正文的体量软预算执行者。
  *
- * 改动面没碰 `docs/standards/**` 时按面跳过；`--check` 退 1 = 存量过线文档增长 /
- * 新增或未过线文档超过 1000 行，退 2 = 读不到改动面或基线（没跑成），两态都不冒充绿。
+ * 改动面没碰预算适用面（`docs/standards/**` + `docs/product/**`）时按面跳过；
+ * `--check` 退 1 = 行数 / 字节 / 单行宽度越线（存量挂账只降不升），退 2 = 读不到改动面或基线。
  *
  * @param {string[]} files
  * @param {string} [root] 仓库根
@@ -255,7 +255,7 @@ export function runDocLines(files, root = ROOT, budgetMs = STEP_BUDGET_DEFAULT_M
   if (!docLinesFaceHits(files)) {
     return {
       code: 0,
-      detail: "改动面没碰规范正文（docs/standards/**）—— 按面未触及跳过",
+      detail: "改动面没碰预算适用面（docs/standards/** + docs/product/**）—— 按面未触及跳过",
       tail: "",
     };
   }

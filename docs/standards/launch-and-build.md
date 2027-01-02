@@ -808,11 +808,11 @@ dev 档的首屏编译此前每次都要重来，是因为 `next.config.js` 把 
 
 ## 4. 日志布局（排障从上往下看）
 
-分篇详见 [日志布局与排障手册](launch-logs-and-troubleshooting.md)。
+分篇详见 [日志布局](launch-log-layout.md)（导航：[launch-logs-and-troubleshooting.md](launch-logs-and-troubleshooting.md)）。
 
 ## 5. 排障手册（症状 → 已知根因）
 
-分篇详见 [日志布局与排障手册](launch-logs-and-troubleshooting.md)。
+分篇详见 [启动、构建与壳](launch-troubleshooting-startup.md) / [服务、ComfyUI 与任务](launch-troubleshooting-runtime.md) / [界面、桌包与门禁](launch-troubleshooting-ui-and-gates.md)（导航：[launch-logs-and-troubleshooting.md](launch-logs-and-troubleshooting.md)）。
 
 ## 6. 工具链钉死项（改之前必须理解原因）
 

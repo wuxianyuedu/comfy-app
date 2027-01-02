@@ -281,6 +281,9 @@ run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   # 命中时只报 `文件:行 + 形状名`，**绝不回显内容**（把密钥抄进输出就是第二次泄漏，
   # 与 §7 那条「ERROR 镜像不许整包 `JSON.stringify`」同一条理由）。口径见规范 §7.3 末节。
   run "被跟踪文字里的凭据形状" node scripts/gates/check-tracked-secrets.cjs --staged
+  # 被跟踪路径的提交物卫生（#8295）：未展开的 %VAR% / ${...} / $NAME 路径、非资产目录的
+  # 系统缓存 / 数据库二进制、非资产路径超过 5MB 的二进制即红。硬闸，无基线。
+  run "被跟踪路径的提交物卫生" node scripts/gates/check-tracked-hygiene.cjs
   # 写端点同源闸覆盖（#4723，#3904 子项）：凡带 POST/PUT/DELETE/PATCH 的 REST 路由
   # 必须过 `~/server/lib/same-origin` 的统一同源出口 —— 跨站「简单请求」不经
   # preflight，而鉴权在单用户模式下不构成边界。硬闸：缺一处即阻断，无基线、无豁免。
@@ -585,6 +588,7 @@ run_group D "静态判据（结构/复用/棘轮/文档）" sh -c '
   # 平台重档跑同一份钩子注册表（--staged 由 fullTreeArgv 剥掉）。──
   run "判据自身的数值 ⇄ 账同批" node scripts/gates/check-gate-thresholds.cjs
   run "@ts-nocheck 台账（新增即豁免的唯一通道，§13.5.14）" node scripts/gates/check-ts-nocheck-ledger.cjs --staged
+  run "豁免挂账到期（过期/缺到期即红，§19.2 第 3 条）" node scripts/gates/check-exemption-expiry.mjs
   run "间距挡位与强调预算（§3.14 / §3.15）" node scripts/gates/check-visual-rhythm.cjs
   run "oxfmt 格式（动了 src/.storybook 才扫全库，红了只格式化点名的文件）" node scripts/gates/check-format.cjs --staged
   run "已清零 oxlint 规则集（暂存面快检）" node scripts/gates/check-oxlint-zero-rules.mjs --staged

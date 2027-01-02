@@ -799,9 +799,9 @@ const FORM_PREPASS: ReadonlyArray<readonly [string, string]> = [
     "node scripts/gates/check-coverage-subdomain-thresholds.cjs",
   ],
   /* 「把凭据写进被跟踪的文字」这一格此前没有执行者（ISSUE #2157）：硬规则 17 那两层防线
-   * 都在产物层与日志层，而 `docs/**` / `.cnb.yml` / 夹具里落一个真 token 本地与平台都不红。
-   * 存量实测 0 命中 ⇒ 直接做成硬闸，没有基线、没有 `--allow`；命中只点名位置与形状，不回显内容。 */
+   * 都在产物层与日志层。存量实测 0 命中 ⇒ 硬闸，只点名位置与形状、不回显内容。 */
   ["被跟踪文字里的凭据形状", "node scripts/gates/check-tracked-secrets.cjs --staged"],
+  ["被跟踪路径的提交物卫生", "node scripts/gates/check-tracked-hygiene.cjs"],
   /* 写端点同源闸 / 服务端出网收口（#4723 / #4724，#3904 子项）：均为硬闸、全量扫、
    * 毫秒级；进 D0 让每一次提交都过这两道安全闸。 */
   ["写端点同源闸覆盖", "node scripts/gates/check-write-origin-gate.cjs"],

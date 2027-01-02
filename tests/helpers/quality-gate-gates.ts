@@ -1,7 +1,8 @@
 /**
- * `quality-gate` 两份实现（`scripts/gates/quality-gate.mjs` / `.ps1`）门禁表的唯一解析器（§12.18）：
- * 不能 import（`.mjs` 末尾 `process.exit(main())`，等于真跑一遍门禁），只能读源码形状；消费方
- * `tests/ps1-consistency.test.ts` 比对两侧集合；判据按入口脚本认档而非名字（改名即可绕过）。
+ * `quality-gate` 门禁表的唯一解析器（§12.18）：唯一实现在 `scripts/gates/quality-gate.mjs` 的 `GATES`，
+ * Windows 入口 `quality-gate.ps1` 是薄转发（只保留 `ValidateSet` 单选值）。不能 import（`.mjs` 末尾
+ * `process.exit(main())`，等于真跑一遍门禁），只能读源码形状；消费方 `tests/ps1-consistency.test.ts`
+ * 用它核对「mjs GATES 键集合 ⇄ ps1 ValidateSet 单选值集合」；判据按入口脚本认档而非名字（改名即可绕过）。
  */
 
 import { stripComments } from "./strip-comments";
@@ -12,7 +13,7 @@ export type GateEntry = {
   args: Array<string>;
   /** 门禁名（两侧应当一致）。 */
   name: string;
-  /** 只在该侧**显式点名**时才跑（`.mjs` 的 `run: false` / `.ps1` 的 `Run = $false`）。 */
+  /** 只在**显式点名**时才跑（`.mjs` 的 `run: false`；`.ps1` 薄入口已无独立门禁表）。 */
   onDemand: boolean;
 };
 
@@ -26,33 +27,19 @@ function stripForParsing(src: string): string {
 }
 
 /**
- * 从 `.ps1` 源码取门禁块：按块（`@{ … }`）切分，不按行或前瞻 —— 注释独占行、块可跨行，
- * 前瞻正则会在换行/注释/块尾静默取错（实测第一版把 `typecheck` 当成按需档）；名字取不到的不返回。
- * @param src `scripts/gates/quality-gate.ps1` 全文  @returns 每块一条（形状不认识的跳过）
+ * 从 `.ps1` 薄入口的 `ValidateSet(...)` 取它接受的门禁名（不含 `all`）—— Windows 侧只保留
+ * 「参数单选值」这一格，门禁表本身只在 `.mjs` 的 `GATES`（唯一实现）。两侧集合必须一致：
+ * 少一个名字会让 `-Mode` 在参数绑定就被拒，多一个名字会把不存在的档名带进 mjs。
+ * @param src `scripts/gates/quality-gate.ps1` 全文  @returns 模式名列表（不含 `all`）
  */
-export function parsePs1Gates(src: string): Array<GateEntry> {
-  // **只在 `$Blocks` 数组里找**（与 `.mjs` 侧只在 `GATES` 里找同一条纪律）。
-  // 不划范围会咬到两处：文件头的「怎么加一条门禁」示例块（`@{ Name="id"; … }`）与
-  // 下面 `Get-*Drift` 那几个返回 `@{ state = …; report = … }` 的哈希表 ——
-  // 前者会在默认档里凭空多出一条 `id`（实测就是这条把两个平台的默认档集合判成了不等）。
-  const start = src.indexOf("$Blocks = @(");
-  const end = start === -1 ? -1 : src.indexOf("\n)", start);
-  if (start === -1 || end < 0) {
+export function parsePs1Modes(src: string): Array<string> {
+  const m = /\[ValidateSet\((?<set>[^)]*)\)\]/.exec(src);
+  if (!m?.groups) {
     return [];
   }
-  const region = src.slice(start, end);
-  const blocks = [...region.matchAll(/@\{(?<block>[\s\S]*?)\}/g)].map((m) =>
-    stripForParsing(m.groups?.["block"] ?? ""),
-  );
-  return blocks
-    .map((block) => ({
-      name: /Name\s*=\s*"(?<gateName>[A-Za-z0-9_]+)"/.exec(block)?.groups?.["gateName"] ?? "",
-      args: [...block.matchAll(/"(?<scriptPath>[^"]*\.(?:mjs|cjs|js))"/g)].map(
-        (m) => m.groups?.["scriptPath"] ?? "",
-      ),
-      onDemand: /Run\s*=\s*\$false\b/.test(block),
-    }))
-    .filter((e) => e.name.length > 0);
+  return [...(m.groups["set"] ?? "").matchAll(/"(?<name>[A-Za-z0-9_]+)"/g)]
+    .map((x) => x.groups?.["name"] ?? "")
+    .filter((x) => x.length > 0 && x !== "all");
 }
 
 /**

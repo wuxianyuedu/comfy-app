@@ -26,7 +26,7 @@
     }
   },
   "after": {
-    "totalLines": 6562,
+    "totalLines": 6560,
     "duplicateHelpers": {
       "argv": 0,
       "repoRootLiteral": 0,
