@@ -20,6 +20,12 @@ const TESTS_DIR = path.resolve(__dirname, "../..", "tests");
 const LEDGER = path.join(__dirname, ".gate-self-test-ledger.json");
 const STATUSES = new Set(["tested", "indirect", "untested"]);
 
+/**
+ * @param {string} dir
+ * @param {(file: string) => boolean} filter
+ * @param {Array<string>} [out]
+ * @returns {Array<string>}
+ */
 function listFiles(dir, filter, out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
@@ -32,12 +38,14 @@ function listFiles(dir, filter, out = []) {
   return out;
 }
 
+/** @returns {Array<string>} */
 function gateFiles() {
   return listFiles(GATES_DIR, (file) => /\.(?:js|cjs|mjs)$/.test(file)).map((file) =>
     path.relative(GATES_DIR, file).split(path.sep).join("/"),
   );
 }
 
+/** @returns {string} */
 function testsText() {
   return listFiles(TESTS_DIR, () => true)
     .map((file) => {
@@ -50,12 +58,18 @@ function testsText() {
     .join("\n");
 }
 
+/**
+ * @param {string} file
+ * @param {string} text
+ * @returns {boolean}
+ */
 function isReferenced(file, text) {
   return text.includes(path.basename(file)) || text.includes(file);
 }
 
 /**
  * 纯判据：files 为 scripts/gates 相对路径；testsText 为 tests/** 文本拼接；ledger 为台账对象。
+ * @param {{files: Array<string>, testsText: string, ledger: {entries?: Record<string, {status?: unknown, reason?: unknown}>} | null}} input
  * @returns {Array<string>}
  */
 function findSelfTestViolations({ files, testsText: text, ledger }) {
@@ -90,6 +104,10 @@ function findSelfTestViolations({ files, testsText: text, ledger }) {
   return violations;
 }
 
+/**
+ * @param {Array<string>} [argv]
+ * @returns {number}
+ */
 function main(argv = process.argv.slice(2)) {
   const reportOnly = argv.includes("--report");
   let ledger;
