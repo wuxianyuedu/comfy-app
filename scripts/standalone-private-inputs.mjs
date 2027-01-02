@@ -394,7 +394,7 @@ export const RUNTIME_SCRIPTS = [
   "renderer/blender/addons/VRM_Addon_for_Blender-4_10_5.zip",
 ];
 RUNTIME_SCRIPTS.push("launcher-core/storage-preflight.mjs", "launcher-core/storage-root.mjs");
-RUNTIME_SCRIPTS.push("db/backup-cas.mjs", "db/backup-manifest.mjs", "db/backup-snapshot.mjs");
+RUNTIME_SCRIPTS.push("db/backup-cas.mjs", "db/backup-manifest.mjs", "db/backup-snapshot.mjs", "db/backup-lock.mjs");
 RUNTIME_SCRIPTS.push("db/db-restore-swap.mjs", "db/backup-listing.mjs", "db/restore-marker.mjs");
 RUNTIME_SCRIPTS.push("db/app-data-merge-settings.mjs");
 /**

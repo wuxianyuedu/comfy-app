@@ -33,6 +33,7 @@ const ALLOWED_SCRIPTS = new Set([
   "db/backup-cas.mjs",
   "db/backup-artifacts.mjs",
   "db/backup-cleanup.mjs",
+  "db/backup-lock.mjs",
   "db/backup-manifest.mjs",
   "db/backup-snapshot.mjs",
   "db/db-restore-swap.mjs", // 恢复换主库那一步（db-backup-core.mjs 静态 import）
