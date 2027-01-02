@@ -307,12 +307,18 @@ export function runLint(targets, budgetMs = STEP_BUDGET_DEFAULT_MS) {
 /**
  * 跑 typecheck 档（`pnpm run typecheck`，增量缓存命中时数秒级）。
  *
+ * 与 `runAffected` 同口径注入 `SKIP_ENV_VALIDATION=1`：typecheck 不读 `.env` 的取值，
+ * 只被 `src/env.js` 的「缺 .env」前置挡住；没有 `.env` 的干净检出 / 沙箱应得到类型结论，
+ * 而不是把环境前置报成「你的类型有错」。
+ *
  * @param {number} [budgetMs] 这一档的墙钟预算
+ * @param {string} [root] 仓库根（用例在一次性夹具里跑它）
  * @returns {{code: number, detail: string, tail: string}}
  */
-export function runTypecheck(budgetMs = STEP_BUDGET_DEFAULT_MS) {
+export function runTypecheck(budgetMs = STEP_BUDGET_DEFAULT_MS, root = ROOT) {
   const r = runPnpmSync(["run", "typecheck"], {
-    cwd: ROOT,
+    cwd: root,
+    env: { ...process.env, SKIP_ENV_VALIDATION: "1" },
     timeoutMs: budgetMs,
     stdio: "pipe",
   });

@@ -17,7 +17,8 @@
  * 早先那一档被静默记成 `code: 0`，脏文件本地绿、到平台才红。
  */
 import { spawnSync } from "node:child_process";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
@@ -39,6 +40,7 @@ import {
   runDocReadingTable,
   runDocReferences,
   runFormat,
+  runTypecheck,
   resolveStepBudgetMs,
   sourceTargetsOf,
   STEP_BUDGET_DEFAULT_MS,
@@ -380,6 +382,47 @@ describe("format 档的显式名单面（不再静默跳过）", () => {
     expect(r.status).toBe(0);
     expect(r.stdout).toContain("--files");
     expect(r.stdout).toContain("不再跳过");
+  });
+});
+
+/**
+ * typecheck 档的环境前置：干净检出 / 沙箱没有 `.env` 时，`src/env.js` 会在
+ * `MissingEnvFileError` 上直接抛；typecheck 本身不看 `.env` 的取值，应注入
+ * `SKIP_ENV_VALIDATION=1` 让这一档得到真正的类型结论，而不是把环境前置报成红。
+ */
+describe("typecheck 档：无 .env 的检出不因环境前置判红", () => {
+  it("夹具无 .env 且未设 SKIP_ENV_VALIDATION 会失败；runTypecheck 注入后通过", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "verify-typecheck-env-"));
+    const NL = String.fromCharCode(10);
+    try {
+      const pkg = { private: true, scripts: { typecheck: "node check-env.mjs" } };
+      const pkgText = JSON.stringify(pkg, null, 2) + NL;
+      writeFileSync(path.join(dir, "package.json"), pkgText, "utf8");
+      const lines = [
+        'if (process.env.SKIP_ENV_VALIDATION !== "1") {',
+        '  const err = new Error("缺少 .env 环境配置文件，应用无法启动。");',
+        '  err.name = "MissingEnvFileError";',
+        "  throw err;",
+        "}",
+        'console.log("typecheck ok");',
+      ];
+      const checkEnvText = lines.join(NL) + NL;
+      writeFileSync(path.join(dir, "check-env.mjs"), checkEnvText, "utf8");
+      expect(existsSync(path.join(dir, ".env"))).toBe(false);
+      /* 负控：同一份夹具在未设 SKIP_ENV_VALIDATION 时确实会抛（复现该缺陷的现场）。 */
+      const direct = spawnSync(process.execPath, ["check-env.mjs"], {
+        cwd: dir,
+        encoding: "utf8",
+        env: { ...process.env, SKIP_ENV_VALIDATION: "" },
+      });
+      expect(direct.status).not.toBe(0);
+      expect(direct.stderr).toContain("MissingEnvFileError");
+
+      const r = runTypecheck(60_000, dir);
+      expect(r.code, r.tail).toBe(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
