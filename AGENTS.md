@@ -170,7 +170,7 @@
 ## lint 判据：oxlint 唯一判决
 
 `pnpm run lint`（= `lint:oxlint`，`oxlint --type-aware --deny-warnings`）是唯一判决口，
-判决配置是 `oxlint.parity.config.mjs`（IDE 面 `oxlint.config.ts` 与它同源）：**874 条规则**的全量面，
+判决配置是 `oxlint.parity.config.mjs`（IDE 面 `oxlint.config.ts` 与它同源）：**约 875 条规则**（判决配置实测引用 876 个规则键，其中 1 个仅以 `off` 出现）的全量面，
 零警告语义由 `--deny-warnings` 承担，死 `oxlint-disable` 指令由配置里的
 `options.reportUnusedDisableDirectives` 报出（与 `--deny-warnings` 同场退 1）。eslint 已不是
 lint 执行器（包保留，只作 jsPlugin 的运行时宿主）；平台格名 `ESLint 零警告` 是稳定标识，不改。
