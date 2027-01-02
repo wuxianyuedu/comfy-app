@@ -7,7 +7,7 @@
 
 ## 1. 数据库在哪里
 
-应用运行时的 SQLite 驱动是 **`@libsql/client`**（本地 `file:` 模式），数据库文件路径由
+应用运行时的 SQLite 驱动是 **Node 自带的 `node:sqlite`**（通过 `src/lib/sqlite/sqlite-driver.ts` 适配），数据库文件路径由
 `.env` 中的 `DATABASE_URL` 决定，默认值：
 
 ```
@@ -17,7 +17,8 @@ DATABASE_URL="file:./db.sqlite"
 > ⚠️ **网上许多 SQLite 备份写法用的是 `better-sqlite3`，本应用的生产运行时没有这个包** ——
 > 它是 `devDependencies`（只给测试基建用），装好依赖的开发机碰巧能跑，
 > **桌包用户与 standalone 运行期照抄就是 `MODULE_NOT_FOUND`**。本指南里所有手工命令只用
-> 运行时真在场的东西：应用自带的脚本（Node 自带的 `node:sqlite`）或 `@libsql/client`。
+> 运行时真在场的东西：应用自带的脚本与 Node 自带的 `node:sqlite`。
+> `@libsql/client` 只在 devDependencies / drizzle-kit 工具链里出现，不是应用运行时驱动。
 > 驱动这一族的完整读数见规范 `docs/standards/launch-and-build.md` §6.1。
 
 解析规则：相对路径以**进程 CWD**（即项目根目录）为锚点。因此实际文件位置：
@@ -32,7 +33,7 @@ SQLite 在 WAL 模式下会产生两个辅助文件：
 - `db.sqlite-wal`（Write-Ahead Log）—— 未合并进主库的增量事务
 - `db.sqlite-shm`（Shared Memory）—— WAL 索引，进程间协调用
 
-**备份时只需主库 `db.sqlite`**；WAL/SHM 是运行时产物，可安全丢弃（见下方 §2）。
+**手工拷贝时优先带 `db.sqlite` + `db.sqlite-wal` + `db.sqlite-shm` 三件套**。只带主库也能在某些情况下打开，但 WAL 里可能有**已提交、尚未 checkpoint 回主库**的事务；单独丢弃 WAL/SHM 有丢最近已提交数据的风险（崩溃/强杀后尤其常见）。应用内 `pnpm db:backup` / 设置页备份走 `VACUUM INTO`，产出的是一致的单文件快照，不需要额外带 WAL/SHM。
 
 ---
 
@@ -92,9 +93,7 @@ fsync + 校验（大小 / 哈希 / `integrity_check`），再把旧的 `db.sqlit
 
 ### 2.2 为什么不是「在线 `backup()`」，也不是直接 `copy`
 
-- **在线 `backup()`**：那是 `better-sqlite3` 的 API，而本应用运行时用的是
-  `@libsql/client`，它**没有** `backup()`（`Client` 只有 `execute` / `transaction` /
-  `sync` / `close`）。所以这条路在本仓不是「不推荐」，是**不存在**。
+- **在线 `backup()` API**：`better-sqlite3` 有这个 API，但本应用运行时不用 `better-sqlite3`，也不用 `@libsql/client`；运行时走 Node 自带 `node:sqlite`（`DatabaseSync`）适配层。这里不依赖额外备份 API，直接用 SQLite 原生 `VACUUM INTO` 拿一致快照。
 - **直接 `copy db.sqlite`**：只有在应用**正常关闭**（SQLite 关库时 checkpoint，把 WAL
   合回主库）之后才是完整快照。应用还开着、或被强杀 / 崩溃时，WAL 里那些**已提交但尚未
   checkpoint** 的数据不在主库文件里，`copy` 出来的那一份就缺这一段——而它正是你刚做完的活。
@@ -167,9 +166,7 @@ fsync + 校验（大小 / 哈希 / `integrity_check`），再把旧的 `db.sqlit
   **结论**：主库备份/迁移只需要 `db.sqlite` 一个文件；但**解密钥匙
   `data/llm-secret.key` 必须与它成对迁移**，否则远端 API Key 全部解不开（见上面第 5 步）。
 
-- **版本兼容**：如果对方的 schema 比你本地代码新（多了列/表），启动时
-  `heal-db` 会自动补列；如果对方 schema 比你旧，drizzle-kit push 会
-  建新表/索引，不会删已有数据。
+- **版本兼容**：启动链会按当前代码的 schema 状态自动检查/同步；如果对方库比当前代码旧，启动同步会补齐缺失结构；若结构差异超出自动同步范围，应按启动报错处理，不要手工猜改。
 - **远端模型密钥**：`data/llm-secret.key` 与 `db.sqlite` 里的密文是成对的一套；迁移时必须一起带，否则远端调用一律 401（见第 5 步）。
 - **认证与会话**：`account`/`session` 表里的 better-auth 凭据与机器的
   `AUTH_SECRET` 绑定。如果 `.env` 里的 `AUTH_SECRET` 和对方不同，
@@ -177,17 +174,17 @@ fsync + 校验（大小 / 哈希 / `integrity_check`），再把旧的 `db.sqlit
 - **模型路径**：`model` / `remoteModel` 表中可能存有对方机器的绝对路径。
   导入后在「模型管理」页面检查并修正路径。
 
-### 3.3 产物目录必须一起搬（只搬 DB 会出现「图片不可用」）
+### 3.3 产物目录与存储根（只搬 DB 会出现「图片不可用」）
 
-上一步只讲 DB，是因为 WAL 不能跨机器带；但**产物不属于 DB**：`TaskImage.localPath`
-存的是根相对地址 `/api/generated/<mediaType>/<模型名>/<modeCode>/<taskId>/<文件>`，
-`/api/generated` 按**当前检出**的 cwd 去 `<cwd>/generated/` 找文件。于是把 A 检出的
-`db.sqlite` 拿来在 B 检出用，历史页的任务行都在、日志也写着下载成功，缩略图却
-渲染「图片不可用」——文件还静静躺在 A 检出的 `generated/` 里。
+上一步只讲 DB；但**产物不属于 DB**。`TaskImage.localPath` 存的是根相对地址（如 `/api/generated/...`），
+实际文件按当前生效的存储根解析：默认是 `<cwd>/generated/`，也可能被 `COMFYAPP_GENERATED_ROOT`
+或 `data/storage.json` 指到外部目录（见 `scripts/launcher-core/storage-root.mjs`）。
+任务产物当前布局为 `<mediaType>/<模型Name>/<modeCode>/<taskId>/<文件>`（由 `src/lib/media/output-layout.ts` / `output-paths.ts` 决定）。
 
-- 走设置页「立即备份 / 恢复备份」那条路**不用手工搬**：备份已把 `generated/` 下非 CAS
-  的产物一并入册（见 §2.1「这一份备份覆盖到哪儿」），把 `data/backups/` 整个目录拷到新
-  机器同一位置、在新机器登记恢复并重启即可；恢复之后若库里仍有引用的产物在盘上缺失，
+- 走设置页「立即备份 / 恢复备份」那条路：备份会覆盖数据库、`data/` 顶层文件、CAS 对象库，以及
+  `generated/` 下被清单引用的产物对象（manifest 记录相对路径 + 哈希 + 大小）。把 `data/backups/`
+  整个目录拷到新机器同一位置，在新机器登记恢复并重启即可；若产物存储根在外部盘，还要确认新机器
+  的存储根配置与实际目录一致。恢复之后若库里仍有引用的产物在盘上缺失，
   启动日志与设置页都会报出缺失数量；
 - 手工迁移 DB 时**连同对方的 `generated/` 目录一起复制**到本项目根（保持三级分类
   目录结构），或至少把你关心的任务目录按地址末段搬过来；
@@ -235,10 +232,11 @@ node -e "const {DatabaseSync}=require('node:sqlite'); const db=new DatabaseSync(
 ### 4.3 WAL 损坏修复（主库健康）
 
 1. 关闭应用（Tauri 窗口 + dev 终端）。
-2. 删除 `db.sqlite-wal` 和 `db.sqlite-shm`。
-3. 重启应用。
+2. 先把 `db.sqlite` / `db.sqlite-wal` / `db.sqlite-shm` 三件套另存一份退路。
+3. 删除 `db.sqlite-wal` 和 `db.sqlite-shm`。
+4. 重启应用。
 
-主库数据完整，仅丢失 WAL 中尚未合并的极少量未提交事务（实际影响极小）。
+注意：WAL 里可能包含**已提交但尚未 checkpoint 回主库**的事务（崩溃/强杀后尤其常见）。删除 WAL 会丢失这些未 checkpoint 的变更，不是“只丢未提交事务”。只有在主库本身通过完整性检查、且能接受丢失最近未 checkpoint 变更时才这样做。
 
 ### 4.4 主库损坏修复
 

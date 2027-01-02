@@ -375,7 +375,16 @@ function importObjectsFromDir(root, fromDir, imported, skipped) {
     }
     const dest = path.join(backupObjectsDir(root), object.prefix, object.sha256);
     if (fs.existsSync(dest)) {
-      skipped.push(`${relative}（备份库已有同名）`);
+      try {
+        const existing = sha256FileSync(dest);
+        if (existing !== object.sha256) {
+          skipped.push(`${relative}（已存在但哈希冲突：实际 ${existing}）`);
+        } else {
+          skipped.push(`${relative}（备份库已有同名且哈希一致）`);
+        }
+      } catch (error) {
+        skipped.push(`${relative}（已存在但无法校验：${messageOf(error)}）`);
+      }
       continue;
     }
     try {
@@ -407,7 +416,16 @@ function importManifestsFromDir(root, fromDir, imported, skipped) {
       continue;
     }
     try {
-      JSON.parse(fs.readFileSync(manifestFile, "utf8"));
+      const raw = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
+      const dbName =
+        raw && typeof raw === "object" && raw.database && typeof raw.database.file === "string"
+          ? raw.database.file
+          : "";
+      const shape = validateManifestShape(raw, dbName);
+      if (!shape.ok) {
+        skipped.push(`${relative}（清单不合法：${shape.reason}）`);
+        continue;
+      }
     } catch (error) {
       skipped.push(`${relative}（不是合法 JSON：${messageOf(error)}）`);
       continue;

@@ -22,7 +22,8 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
-import { importBackupCasFromDir } from "./backup-manifest.mjs";
+import { importBackupCasFromDir, validateManifestShape } from "./backup-manifest.mjs";
+import { parseBackupFileName } from "./db-backup-core-parts.mjs";
 import { MACHINE_LOCAL_SETTING_KEYS, mergeLocalSettingKeys } from "./app-data-merge-settings.mjs";
 
 export { MACHINE_LOCAL_SETTING_KEYS };
@@ -421,32 +422,88 @@ export function importBackupFromDir(root, fromDir, options) {
   const backups = backupsDir(root);
   const imported = [];
   const skipped = [];
-  fs.mkdirSync(backups, { recursive: true });
-  for (const entry of entries) {
-    const target = path.join(backups, entry.name);
-    if (fs.existsSync(target)) {
-      skipped.push(`${entry.name}（data/backups 里已有同名）`);
-      continue;
+  const rollback = () => {
+    for (const name of imported) {
+      try {
+        fs.rmSync(path.join(backups, name), { recursive: true, force: true });
+      } catch {
+        /* 回滚失败不覆盖原错误 */
+      }
     }
-    if (entry.isFile() && entry.name.endsWith(".sqlite")) {
-      const file = path.join(source, entry.name);
-      const verdict = verify(file);
-      if (!verdict.ok) {
-        skipped.push(`${entry.name}（${verdict.reason}）`);
+  };
+  try {
+    fs.mkdirSync(backups, { recursive: true });
+    for (const entry of entries) {
+      const target = path.join(backups, entry.name);
+      if (fs.existsSync(target)) {
+        skipped.push(`${entry.name}（data/backups 里已有同名）`);
         continue;
       }
-      fs.copyFileSync(file, target);
-      imported.push(entry.name);
-      continue;
+      if (entry.isFile() && entry.name.endsWith(".sqlite")) {
+        if (!parseBackupFileName(entry.name)) {
+          skipped.push(`${entry.name}（不是认得出的备份名，需要 db-backup-*.sqlite）`);
+          continue;
+        }
+        const file = path.join(source, entry.name);
+        const verdict = verify(file);
+        if (!verdict.ok) {
+          skipped.push(`${entry.name}（${verdict.reason}）`);
+          continue;
+        }
+        const tmp = `${target}.importing-${process.pid}-${Date.now()}`;
+        try {
+          fs.copyFileSync(file, tmp);
+          const copiedVerdict = verify(tmp);
+          if (!copiedVerdict.ok) {
+            throw new Error(`落盘后校验失败：${copiedVerdict.reason}`);
+          }
+          fs.renameSync(tmp, target);
+        } catch (error) {
+          try {
+            fs.rmSync(tmp, { force: true });
+          } catch {
+            /* ignore */
+          }
+          rollback();
+          return {
+            ok: false,
+            reason: `导入 ${entry.name} 失败：${messageOf(error)}`,
+            imported: [],
+            skipped,
+          };
+        }
+        imported.push(entry.name);
+        continue;
+      }
+      if (entry.isDirectory() && APP_DATA_DIR_RE.test(entry.name)) {
+        const tmpDir = `${target}.importing-${process.pid}-${Date.now()}`;
+        try {
+          fs.cpSync(path.join(source, entry.name), tmpDir, { recursive: true });
+          fs.renameSync(tmpDir, target);
+        } catch (error) {
+          try {
+            fs.rmSync(tmpDir, { recursive: true, force: true });
+          } catch {
+            /* ignore */
+          }
+          rollback();
+          return {
+            ok: false,
+            reason: `导入 ${entry.name} 失败：${messageOf(error)}`,
+            imported: [],
+            skipped,
+          };
+        }
+        imported.push(entry.name);
+      }
     }
-    if (entry.isDirectory() && APP_DATA_DIR_RE.test(entry.name)) {
-      fs.cpSync(path.join(source, entry.name), target, { recursive: true });
-      imported.push(entry.name);
-    }
+    const cas = importBackupCasFromDir(root, source);
+    imported.push(...cas.imported);
+    skipped.push(...cas.skipped);
+  } catch (error) {
+    rollback();
+    return { ok: false, reason: `导入失败：${messageOf(error)}`, imported: [], skipped };
   }
-  const cas = importBackupCasFromDir(root, source);
-  imported.push(...cas.imported);
-  skipped.push(...cas.skipped);
   if (imported.length === 0 && skipped.length === 0) {
     return {
       ok: false,
