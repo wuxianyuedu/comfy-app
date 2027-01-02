@@ -272,9 +272,9 @@ export const RUNTIME_SCRIPTS = [
   // 起来（骨架阶段只走 boot + 心跳 + SIGTERM 三条，Phase 3 才接管任务）。与
   // launcher 的关系同 `dev-launcher.mjs`——走同一份 spawnInGroup / killProcessTree
   // 语义，因此必须在 standalone 产物里；桌面包用户想试 host 模式（改 `.env` 的
-  // COMFY_EXECUTOR）时，脚本得随包带出去。清单必须与 check-standalone-contents
-  // 里的 ALLOWED_SCRIPTS 同源（tests/dist-artifact-hygiene.test.ts 核对）。
+  // COMFY_EXECUTOR）时，脚本得随包带出去。清单与 check-standalone-contents 的 ALLOWED_SCRIPTS 同源。
   "executor-host.mjs",
+  "launcher-core/executor-heartbeat.mjs", // 宿主 + 心跳原子写入
   "launcher-core/executor-host-supervisor.mjs", // 宿主监督者（退出即重启 + 重启读数）
   // 宿主的预编译运行时图与它的构建清单（3-E1，ISSUE #1169）：这两件**不是仓库源码**，
   // 而是构建期由 scripts/build/build-executor-host.mjs 写进产物的（桌包里没有 tsx，也不该
