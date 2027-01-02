@@ -668,14 +668,17 @@ test.describe("应用页签与全屏视图 @critical", () => {
        * 2000 行挂进 DOM。 */
       await page.getByRole("button", { name: "更早的一页" }).click();
       await expect(page.getByText(/第 2 \/ \d+ 页/)).toBeVisible();
+      await expect.poll(async () => page.locator("[data-log-index]").count()).toBeGreaterThan(0);
       const pagedRendered = await page.locator("[data-log-index]").count();
-      expect(pagedRendered).toBeGreaterThan(0);
       expect(pagedRendered).toBeLessThan(200);
-      const pagedSpacerHeight = await page
-        .locator("[data-log-index]")
-        .first()
-        .evaluate((el) => el.parentElement!.parentElement!.style.height);
-      expect(pagedSpacerHeight).toBe(`${LARGE_ROWS * LOG_ROW_SINGLE}px`);
+      await expect
+        .poll(async () =>
+          page
+            .locator("[data-log-index]")
+            .first()
+            .evaluate((el) => el.parentElement!.parentElement!.style.height),
+        )
+        .toBe(`${LARGE_ROWS * LOG_ROW_SINGLE}px`);
     });
 
     test("@critical 框选日志文本后，新日志到达不会把内容滚动走", async ({ page }) => {
