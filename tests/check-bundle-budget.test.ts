@@ -447,38 +447,6 @@ describe("check-bundle-budget.cjs（恢复硬档：两条总量判据恢复判�
     expect(repo.read("scripts/gates/.bundle-budget-baseline.json")).toBe(before);
   });
 
-  test("跨平台微漂移：gzip 总量超基线但在容差内时只提示不阻断", ({ repo }) => {
-    seedChunks(repo);
-    expect(repo.run(["--update"]).code).toBe(0);
-    const baselinePath = "scripts/gates/.bundle-budget-baseline.json";
-    const base = JSON.parse(repo.read(baselinePath)) as { metric: { gzip: number } };
-    // 模拟 CI Linux 构建比基线生成环境多出 98 B gzip（CI Linux 与本地 Windows 基线生成环境不一致的现场）
-    base.metric.gzip = base.metric.gzip - 98;
-    repo.write(baselinePath, JSON.stringify(base, null, 2) + "\n");
-
-    const r = repo.run();
-    expectGateRan(r);
-    expect(r.code, r.output).toBe(0);
-    expect(r.output).toContain("跨平台测量容差");
-    expect(r.output).not.toContain("违规（阻断）");
-  });
-
-  test("跨平台容差有上限：超出容差的 gzip 增长仍阻断", ({ repo }) => {
-    seedChunks(repo);
-    expect(repo.run(["--update"]).code).toBe(0);
-    const baselinePath = "scripts/gates/.bundle-budget-baseline.json";
-    const base = JSON.parse(repo.read(baselinePath)) as { metric: { gzip: number } };
-    // 超出 256 B 容差
-    base.metric.gzip = base.metric.gzip - 300;
-    repo.write(baselinePath, JSON.stringify(base, null, 2) + "\n");
-
-    const r = repo.run();
-    expectGateRan(r);
-    expect(r.code, r.output).toBe(1);
-    expect(r.output).toContain("gzip 总量上升");
-    expect(r.output).toContain("超出跨平台测量容差");
-  });
-
   test("--update 的拒涨棘轮一条没动（恢复不放开基线那一本账）", ({ repo }) => {
     seedChunks(repo);
     expect(repo.run(["--update"]).code).toBe(0);
