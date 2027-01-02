@@ -199,3 +199,40 @@ export const CLAIM_MISS_STREAK_TO_ABORT = 4;
 
 /** 触发表样本里最多念几条（只进日志，不进判据）。 */
 export const SAMPLE_TITLES_LIMIT = 5;
+
+/**
+ * 兜底（checks API）失败三态（auth / http / egress）的处置。
+ *
+ * 兜底只是**降级读数**，两条纪律：
+ * 1. 主路径被拒（`mainAuthStatus > 0`）时兜底才是唯一读数 ⇒ 照旧交账（两条都拒 / HTTP /
+ *    egress 各按原形退 2）。
+ * 2. 主路径读得通时，兜底的非 401/403 HTTP 错（典型 422 —— 本格 HEAD 那笔在镜像仓里不
+ *    存在）与 403 同形：只记一句降级读数，不许顶掉主路径的形状。照旧交账等于让降级路径
+ *    一票否决主路径，几秒就把「还没起跑」读成「没跑起来」。
+ *
+ * @param {(line: string) => void} log 日志出口
+ * @param {FailRead} fb 兜底路径的失败读数
+ * @param {number} mainAuthStatus 主路径被拒的 HTTP 状态（0 = 主路径读得通）
+ * @returns {{code: number} | {note: string}} `code` ⇒ 这一形要交账；`note` ⇒ 降级读数那句话
+ */
+export function resolveChecksFailure(log, fb, mainAuthStatus) {
+  if (fb.state === "egress") {
+    return { code: reportEgressDown(log, "兜底（checks API）", fb.error) };
+  }
+  if (fb.state === "http") {
+    if (mainAuthStatus > 0) {
+      return { code: reportHttpReject(log, "兜底（checks API）", fb.status, fb.body) };
+    }
+    log(`[verdict] 兜底（checks API）HTTP ${String(fb.status)} —— 主路径读得通，**仅降级读数**`);
+    return { note: `（兜底（checks API）不可用：HTTP ${String(fb.status)}，仅降级读数）` };
+  }
+  log(
+    `[verdict] 兜底（checks API）被拒 HTTP ${String(fb.status)} —— 无 checks: read，**仅降级读数**（不参与结论、不需补权限）`,
+  );
+  if (mainAuthStatus > 0) {
+    return { code: reportBothDenied(log, mainAuthStatus, fb.status) };
+  }
+  return {
+    note: `（兜底（checks API）不可用：HTTP ${String(fb.status)}，无 checks: read，仅降级读数）`,
+  };
+}
