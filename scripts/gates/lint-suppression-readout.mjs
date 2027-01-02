@@ -57,15 +57,22 @@ function countSrcRuleMentions(srcFiles) {
   return { counts, sorted };
 }
 
-/** @param {unknown} cfg */
+/**
+ * @param {unknown} cfg
+ * @returns {{ distinctRules: number, offEntries: number, overrides: number, sorted: Array<[string, number]> }}
+ */
 function countConfigOffs(cfg) {
-  const overrides = Array.isArray(cfg?.overrides) ? cfg.overrides : [];
+  const cfgObj = cfg && typeof cfg === "object" ? /** @type {Record<string, unknown>} */ (cfg) : {};
+  const rawOverrides = cfgObj["overrides"];
+  const overrides = Array.isArray(rawOverrides) ? rawOverrides : [];
   let offEntries = 0;
   /** @type {Map<string, number>} */
   const byRule = new Map();
   for (const o of overrides) {
     const rules =
-      o && typeof o === "object" && o.rules && typeof o.rules === "object" ? o.rules : {};
+      o && typeof o === "object" && "rules" in o && o.rules && typeof o.rules === "object"
+        ? /** @type {Record<string, unknown>} */ (o.rules)
+        : {};
     for (const [k, v] of Object.entries(rules)) {
       const vv = Array.isArray(v) ? v[0] : v;
       if (vv === "off" || vv === 0) {

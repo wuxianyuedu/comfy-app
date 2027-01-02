@@ -200,6 +200,16 @@
         "script": "recompute-lint.mjs"
       },
       "executor": "按需召唤 `pnpm check:lint:recompute`（`node scripts/gates/recompute-lint.mjs`；`--no-baseline` 只量本检出）"
+    },
+    {
+      "id": "lint-suppression-readout",
+      "name": "lint 禁用指令 / 规则级 off 挂账读数（分批清零基线）",
+      "notInHook": "全仓扫描 + 配置读取，产出是读数不是判决；存量未清完前做成硬闸会锁死所有提交",
+      "fact": {
+        "kind": "on-demand-ledger",
+        "script": "lint-suppression-readout.mjs"
+      },
+      "executor": "按需召唤 `node scripts/gates/lint-suppression-readout.mjs`（--json 结构化）。现场：分批清 lint 禁用指令/规则级 off 挂账前后各跑一次，把总数下降记入单内/审计文档；不进 pre-commit / check:all。"
     }
   ]
 }
