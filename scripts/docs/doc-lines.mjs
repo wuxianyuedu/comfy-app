@@ -2,31 +2,32 @@
 /**
  * doc-lines.mjs — 规范文档体量的读数 + 软预算判定（`pnpm doc:lines [--json] [--top N]`）
  *
- * 治的是哪一格：`docs/standards/README.md` 给规范正文与产品规格定了**软预算**（单篇 800–1000 行，
- * 超限按主题拆），而这条预算此前没有任何读数 —— 一篇文档从 800 行长到 1800 行，
- * 只有人偶然翻到才发现。本入口把「每篇多少行、离预算多远」变成一条随时能敲的命令，
- * 复盘 / 评审 / 写单时贴得出来。
+ * 治的是哪一格：`docs/standards/README.md` 给规范正文与产品规格定了**体量预算**，而这条
+ * 预算此前只有行数读数 —— 一篇 394 KB / 651 行、单行 600+ 字的文档完全绕开行数尺子。
+ * 本入口把「每篇多少行 / 多少字节 / 最长一行多少字符」变成一条随时能敲的命令。
+ *
+ * 口径（单一出处：`scripts/docs/doc-volume.mjs`，别另抄）：
+ *   · **行数**：800 行提醒 / 1000 行上限（`SOFT_BUDGET`，`wc -l` 同源）；
+ *   · **字节**：单篇 ≤ 200 KB（204800 字节，`VOLUME_BUDGET.bytes`）；
+ *   · **行宽**：单行 ≤ 300 字符（`VOLUME_BUDGET.maxLine`）；
+ *   · **存量挂账**：改动前实测已超限的维度按基线值挂账、只降不升（`judgeVolume`）；
+ *     未超限的维度仍以阈值为上限；删除不算违规。挂账即基线，没有可手改的 JSON 账本。
+ * 判定与登记见 `docs/standards/19-代码质量最严规范.md` §19.3。
  *
  * 默认档仍不是门禁：软预算按定义是**评审提示**，不是硬闸。默认读数恒退 0（读到了就算成），
  * 只有「读不到输入面」才退 2（认不出文档目录 / 指定文档不在盘上）。
- *
- * 判定档（`--check`）是这条软预算的**执行者**（8047）：只看这次改动面里的规范正文，
- * 判「已有过提醒线（>800 行）的文档不得继续增长；新增文档或未过线的文档不得超过 1000 行」。
- * 三态：0 = 改动面干净或没碰规范正文；1 = 有文档越线；2 = 读不到改动面 / 基线（没判 ≠ 绿）。
+ * 判定档（`--check`）是这条预算的**执行者**（8047）：只看这次改动面里的规范正文 + 产品规格，
+ * 判「已过提醒线（>800 行）的不许增长；新增 / 未过线文档 ≤1000 行；字节 / 行宽超限的存量
+ * 不得增长」。三态：0 = 改动面干净或没碰预算适用面；1 = 越线；2 = 读不到改动面 / 基线。
  * `--staged` 取暂存面（提交钩子用）；不带时按相对基线的改动面 + 工作区判（verify:changed 用）。
  *
- * 口径（两条都在这一处定义，别另抄）：
- *   · **软预算线** 800 行 → 提醒「该考虑了」；1000 行 → 超上限（`SOFT_BUDGET`）；
- *   · **行数** = 文件按 `\n` 切出的行数（与 `wc -l` 同源，末尾换行不计）。
- *
  * 遍历面 = `SCOPED_DOCS`（与 `doc:check` / `doc:render` / `doc:toc` 同一份清单，
- * 从 `scripts/docs/doc-facts.cjs` 取）—— **不另立名单**：新增一章时漏改一处，
- * 这里就会对着一份没人维护的副本报数。
+ * 从 `scripts/docs/doc-facts.cjs` 取）—— **不另立名单**。
  *
  * 用法：
  *   pnpm doc:lines             # 预算适用面（规范正文 + 产品规格），超线的排前面
  *   pnpm doc:lines --top 10    # 只看最长的 N 篇
- *   pnpm doc:lines --json      # 机器读（含 rows 与 overBudget）
+ *   pnpm doc:lines --json      # 机器读（含 rows 与 overBudget / overVolume）
  *   pnpm doc:lines --all       # 连指南等其余 SCOPED_DOCS 一起读（指南不受预算约束，只出读数）
  *   pnpm doc:lines 07 12       # 只看点名的几篇（认前缀 / basename，与 doc:toc 同口径）
  *   pnpm doc:lines --check     # 判定档：预算适用面改动不得越线（退 0/1/2）
@@ -35,21 +36,28 @@
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { createRequire } from "node:module";
 
 import { isMainModule, scriptArgs } from "../lib/cli.mjs";
 import { runCommand } from "../lib/proc.mjs";
+import {
+  BUDGET_SCOPE_DIRS,
+  ROOT,
+  SCOPED_DOCS,
+  SOFT_BUDGET,
+  VOLUME_BUDGET,
+  collect,
+  inBudgetScope,
+  judgeBudget,
+  judgeVolume,
+  metricsFromText,
+  resolveDoc,
+} from "./doc-volume.mjs";
 
-const require = createRequire(import.meta.url);
-const { ROOT: FACT_ROOT, SCOPED_DOCS } = require("./doc-facts.cjs");
-
-/** 夹具注入（用例）：只换「读哪棵树」，认文档仍用同一份 `SCOPED_DOCS`。 */
-const ROOT = process.env["DOC_LINES_ROOT"] || FACT_ROOT;
+export * from "./doc-volume.mjs";
 
 /**
  * 读一次 git（同步、不回显、超时按失败收）。
- * @param {string[]} args
- * @param {string} root
+ * @param {string[]} args @param {string} root
  * @returns {{ok: boolean, out: string}}
  */
 function gitText(args, root) {
@@ -61,90 +69,6 @@ function gitText(args, root) {
     stdio: ["ignore", "pipe", "ignore"],
   });
   return r.error || r.status !== 0 ? { ok: false, out: "" } : { ok: true, out: r.stdout };
-}
-
-/** 软预算线（行）—— 与 `docs/standards/README.md`「超大章拆分分篇」那条口径同一处。 */
-export const SOFT_BUDGET = { remind: 800, limit: 1000 };
-
-/** 预算适用目录：规范正文 + 产品规格（都一条条列条款，单篇过长会压垮改动与评审）；
- *  `docs/guides/**` 台账不在此档。 */
-export const BUDGET_SCOPE_DIRS = Object.freeze(["docs/standards", "docs/product"]);
-
-/**
- * @param {string} rel 仓库相对路径
- * @returns {boolean} true ⇒ 这条预算适用于它
- */
-export function inBudgetScope(rel) {
-  return BUDGET_SCOPE_DIRS.some((dir) => rel.startsWith(`${dir}/`));
-}
-
-/**
- * 一条读数：文档路径 + 行数 + 相对软预算的判定。
- * @param {string} rel 仓库相对路径
- * @param {number} lines 行数
- * @returns {{rel: string, lines: number, state: "ok"|"remind"|"over"}}
- */
-export function classify(rel, lines) {
-  const state = lines > SOFT_BUDGET.limit ? "over" : lines > SOFT_BUDGET.remind ? "remind" : "ok";
-  return { rel, lines, state };
-}
-
-/**
- * 一段文本的行数：`\n` 切分后去掉末尾那个空串（`wc -l` 同口径）。
- * @param {string} text
- * @returns {number}
- */
-export function linesFromText(text) {
-  const parts = text.split("\n");
-  if (parts.length > 0 && parts.at(-1) === "") {
-    parts.pop();
-  }
-  return parts.length;
-}
-
-/**
- * 读一份文档的行数：`\n` 切分后去掉末尾那个空串（`wc -l` 同口径）。
- * @param {string} rel
- * @returns {number | null} 读不到 ⇒ null（不折成 0）
- */
-export function linesOf(rel, root = ROOT) {
-  const full = path.join(root, rel);
-  let text;
-  try {
-    text = fs.readFileSync(full, "utf8");
-  } catch {
-    return null;
-  }
-  return linesFromText(text);
-}
-
-/**
- * 判一篇规范文档在改动前后是否越过软预算。
- *
- * 规则（8047）：
- *   · 新增文档（before = null）：不得超过 `limit`（1000 行）；
- *   · 存量文档：基线已过提醒线（`before > remind`）⇒ 不得增长（上限 = before）；
- *     未过线的存量文档 ⇒ 仍以 `limit` 为上限。
- * 删除（after = null）永远不算违规。
- *
- * @param {string} rel
- * @param {number | null} before 基线行数（新增 = null）
- * @param {number | null} after 当前行数（删除 = null）
- * @returns {{rel: string, before: number | null, after: number | null, ok: true, reason: ""} | {rel: string, before: number | null, after: number | null, ok: false, reason: string}}
- */
-export function judgeBudget(rel, before, after) {
-  const ceiling =
-    before === null ? SOFT_BUDGET.limit : before > SOFT_BUDGET.remind ? before : SOFT_BUDGET.limit;
-  if (after === null || after <= ceiling) {
-    return { rel, before, after, ok: true, reason: "" };
-  }
-  let reason = `${before} → ${after} 行，超过上限 ${SOFT_BUDGET.limit} 行`;
-  if (before === null) {
-    reason = `新增文档 ${after} 行 > 上限 ${SOFT_BUDGET.limit} 行`;
-  } else if (before > SOFT_BUDGET.remind) {
-    reason = `${before} 行已过提醒线 ${SOFT_BUDGET.remind}，不得增长（现 ${after} 行）`;
-  }
-  return { rel, before, after, ok: false, reason };
 }
 
 /**
@@ -179,28 +103,44 @@ function stagedChangedDocs(root) {
 }
 
 /**
- * 读一条 git 基线里的文档行数；基线里没有这份文档 ⇒ null（新增）。
- * @param {string} ref
- * @param {string} rel
- * @param {string} root
- * @returns {{ok: true, lines: number | null} | {ok: false, reason: string}}
+ * 读一条 git 基线里的文档体量；基线里没有这份文档 ⇒ null（新增）。
+ * @param {string} ref @param {string} rel @param {string} root
+ * @returns {{ok: true, metrics: {lines: number, bytes: number, maxLine: number} | null} | {ok: false, reason: string}}
  */
-function baselineLines(ref, rel, root) {
+function baselineMetrics(ref, rel, root) {
   const exists = gitText(["cat-file", "-e", `${ref}:${rel}`], root);
   if (!exists.ok) {
-    return { ok: true, lines: null };
+    return { ok: true, metrics: null };
   }
   const shown = gitText(["show", `${ref}:${rel}`], root);
   return shown.ok
-    ? { ok: true, lines: linesFromText(shown.out) }
+    ? { ok: true, metrics: metricsFromText(shown.out) }
     : { ok: false, reason: `读不到基线版本 ${ref}:${rel}` };
 }
 
 /**
- * 判「这次改动面」里的规范正文是否越过软预算。
+ * 把一篇文档的行数 / 字节 / 行宽违规收进同一个列表（两类判定各自独立）。
+ * @param {Array<{rel: string, ok: boolean, reason: string}>} out
+ * @param {string} rel
+ * @param {{lines: number, bytes: number, maxLine: number} | null} before
+ * @param {{lines: number, bytes: number, maxLine: number} | null} after
+ */
+function pushViolations(out, rel, before, after) {
+  const lines = judgeBudget(rel, before?.lines ?? null, after?.lines ?? null);
+  if (!lines.ok) {
+    out.push(lines);
+  }
+  const volume = judgeVolume(rel, before, after);
+  if (!volume.ok) {
+    out.push(volume);
+  }
+}
+
+/**
+ * 判「这次改动面」里的规范正文是否越过软预算（行数 + 字节 + 行宽）。
  *
  * @param {{root?: string, staged?: boolean, baseRef?: string | null}} [options]
- * @returns {{ok: true, via: string, files: string[], violations: Array<ReturnType<typeof judgeBudget>>} | {ok: false, reason: string}}
+ * @returns {{ok: true, via: string, files: string[], violations: Array<{rel: string, ok: boolean, reason: string}>} | {ok: false, reason: string}}
  */
 export function checkBudget(options = {}) {
   const root = options.root ?? ROOT;
@@ -210,13 +150,13 @@ export function checkBudget(options = {}) {
     if (!changed.ok) {
       return changed;
     }
-    /** @type {Array<ReturnType<typeof judgeBudget>>} */
+    /** @type {Array<{rel: string, ok: boolean, reason: string}>} */
     const violations = [];
     for (const rel of changed.files) {
       const head = gitText(["cat-file", "-e", `HEAD:${rel}`], root);
       const before = head.ok
-        ? baselineLines("HEAD", rel, root)
-        : /** @type {{ok: true, lines: number | null}} */ ({ ok: true, lines: null });
+        ? baselineMetrics("HEAD", rel, root)
+        : /** @type {{ok: true, metrics: null}} */ ({ ok: true, metrics: null });
       if (!before.ok) {
         return before;
       }
@@ -224,10 +164,7 @@ export function checkBudget(options = {}) {
       if (!current.ok) {
         return { ok: false, reason: `读不到暂存内容 :${rel}` };
       }
-      const judged = judgeBudget(rel, before.lines, linesFromText(current.out));
-      if (!judged.ok) {
-        violations.push(judged);
-      }
+      pushViolations(violations, rel, before.metrics, metricsFromText(current.out));
     }
     return { ok: true, via: "暂存面（--staged）", files: changed.files, violations };
   }
@@ -296,77 +233,22 @@ export function checkBudget(options = {}) {
       ),
     ),
   ];
-  /** @type {Array<ReturnType<typeof judgeBudget>>} */
+  /** @type {Array<{rel: string, ok: boolean, reason: string}>} */
   const violations = [];
   for (const rel of files) {
-    const before = baselineLines(ref, rel, root);
+    const before = baselineMetrics(ref, rel, root);
     if (!before.ok) {
       return before;
     }
     let after = null;
     try {
-      after = linesFromText(fs.readFileSync(path.join(root, rel), "utf8"));
+      after = metricsFromText(fs.readFileSync(path.join(root, rel), "utf8"));
     } catch {
       /* 改动面里被删除的文档：after = null，不算违规 */
     }
-    const judged = judgeBudget(rel, before.lines, after);
-    if (!judged.ok) {
-      violations.push(judged);
-    }
+    pushViolations(violations, rel, before.metrics, after);
   }
   return { ok: true, via: `${via} + 工作区`, files, violations };
-}
-
-/**
- * 全量读数（按行数降序）。
- * @param {Array<string>} docs 默认 = 预算适用面（规范正文，见 `inBudgetScope`）
- * @param {string} root 读哪棵树（用例注入一次性目录）
- * @returns {{rows: Array<{rel: string, lines: number, state: string}>, missing: Array<string>}}
- */
-export function collect(docs = SCOPED_DOCS.filter(inBudgetScope), root = ROOT) {
-  /** @type {Array<{rel: string, lines: number, state: string}>} */
-  const rows = [];
-  /** @type {Array<string>} */
-  const missing = [];
-  for (const rel of docs) {
-    const n = linesOf(rel, root);
-    if (n === null) {
-      missing.push(rel);
-      continue;
-    }
-    rows.push(classify(rel, n));
-  }
-  rows.sort((a, b) => b.lines - a.lines || a.rel.localeCompare(b.rel));
-  return { rows, missing };
-}
-
-/**
- * 把名字解析成 `SCOPED_DOCS` 里的一条（前缀 / basename，与 `doc:toc` 同口径）。
- * @param {string} name
- * @returns {{ok: true, rel: string} | {ok: false, reason: string, candidates?: Array<string>}}
- */
-export function resolveDoc(name) {
-  const raw = String(name).trim().replace(/\.md$/i, "");
-  if (raw === "") {
-    return { ok: false, reason: "缺少文档名" };
-  }
-  const docs = SCOPED_DOCS.map((src) => ({ src, key: path.basename(src, ".md") }));
-  const exact = docs.find((d) => d.src.replace(/\.md$/i, "") === raw || d.key === raw);
-  if (exact) {
-    return { ok: true, rel: exact.src };
-  }
-  const prefixed = docs.filter((d) => d.key.startsWith(raw));
-  if (prefixed.length === 1 && prefixed[0]) {
-    return { ok: true, rel: prefixed[0].src };
-  }
-  if (prefixed.length > 1) {
-    return {
-      ok: false,
-      reason: `「${name}」命中 ${prefixed.length} 份文档，不替你挑一份`,
-      candidates: prefixed.map((d) => d.key),
-    };
-  }
-  return { ok: false, reason: `「${name}」不在 SCOPED_DOCS 里（本入口只认登记过的文档）` };
 }
 
 /**
@@ -433,6 +315,7 @@ function main(argv) {
         JSON.stringify(
           {
             budget: SOFT_BUDGET,
+            volumeBudget: VOLUME_BUDGET,
             via: result.via,
             checked: result.files,
             violations: result.violations,
@@ -450,7 +333,7 @@ function main(argv) {
     if (result.violations.length === 0) {
       console.log(
         `[doc:lines] --check 通过：预算适用面改动 ${result.files.length} 篇（${result.via}），` +
-          `未越过软预算 ${SOFT_BUDGET.remind}–${SOFT_BUDGET.limit} 行`,
+          `未越过软预算 ${SOFT_BUDGET.remind}–${SOFT_BUDGET.limit} 行 / ${VOLUME_BUDGET.bytes} 字节 / 单行 ${VOLUME_BUDGET.maxLine} 字符`,
       );
       return 0;
     }
@@ -462,12 +345,12 @@ function main(argv) {
       console.log(`  ✗ ${v.rel}：${v.reason}`);
     }
     console.log(
-      `[doc:lines] 出口：按主题拆分或回退到基线（软预算口径见 docs/standards/README.md「超大章拆分分篇」）`,
+      "[doc:lines] 出口：按主题拆分 / 拆段 / 回退到基线（口径见 docs/standards/README.md「超大章拆分分篇」与 19 章 §19.3）",
     );
     return 1;
   }
   const scope = argv.includes("--all") ? SCOPED_DOCS : SCOPED_DOCS.filter(inBudgetScope);
-  /** @type {Array<{rel: string, lines: number, state: string}>} */
+  /** @type {Array<{rel: string, lines: number, state: string, bytes: number, maxLine: number, volumeState: string}>} */
   let rows;
   if (names.length > 0) {
     const picked = [];
@@ -496,22 +379,46 @@ function main(argv) {
   }
   const over = rows.filter((r) => r.state === "over");
   const remind = rows.filter((r) => r.state === "remind");
+  const overVolume = rows.filter((r) => r.volumeState === "over");
   if (argv.includes("--json")) {
-    console.log(JSON.stringify({ budget: SOFT_BUDGET, rows, overBudget: over, remind }, null, 2));
+    console.log(
+      JSON.stringify(
+        {
+          budget: SOFT_BUDGET,
+          volumeBudget: VOLUME_BUDGET,
+          rows,
+          overBudget: over,
+          remind,
+          overVolume,
+        },
+        null,
+        2,
+      ),
+    );
     return 0;
   }
   const allNote = argv.includes("--all") ? "（--all：含指南等其余文档）" : "";
   console.log(
-    `[doc:lines] 文档体量（规范正文 + 产品规格，软预算 ${SOFT_BUDGET.remind}–${SOFT_BUDGET.limit} 行，口径见 docs/standards/README.md「超大章拆分分篇」）· 读数 ${rows.length} 篇${allNote}`,
+    `[doc:lines] 文档体量（规范正文 + 产品规格；行数 ${SOFT_BUDGET.remind}–${SOFT_BUDGET.limit} / ` +
+      `字节 ≤${VOLUME_BUDGET.bytes} / 单行 ≤${VOLUME_BUDGET.maxLine} 字符，口径见 docs/standards/README.md「超大章拆分分篇」）· 读数 ${rows.length} 篇${allNote}`,
   );
   for (const r of rows) {
     const mark = r.state === "over" ? "✗ 超预算" : r.state === "remind" ? "· 提醒线" : "  ok";
     const name = path.basename(r.rel, ".md");
-    console.log(`${String(r.lines).padStart(6)}  ${mark}  ${name}`);
+    const volume =
+      r.bytes > VOLUME_BUDGET.bytes || r.maxLine > VOLUME_BUDGET.maxLine ? "体量超" : "       ";
+    console.log(
+      `${String(r.lines).padStart(6)}行 ${String(r.bytes).padStart(8)}B ${String(r.maxLine).padStart(5)}字/行  ${mark} ${volume} ${name}`,
+    );
   }
   console.log(
     `[doc:lines] 超预算 ${over.length} 篇、过提醒线 ${remind.length} 篇` +
       "（只读读数，恒退 0；超限的按主题拆并保留主章导航）",
+  );
+  console.log(
+    `[doc:lines] 体量：超单篇上限 ${rows.filter((r) => r.bytes > VOLUME_BUDGET.bytes).length} 篇、` +
+      `超单行上限 ${rows.filter((r) => r.maxLine > VOLUME_BUDGET.maxLine).length} 篇（存量按文件挂账、` +
+      `--check 判改动不得增长；阈值 ${VOLUME_BUDGET.bytes} 字节 / ${VOLUME_BUDGET.maxLine} 字符）`,
   );
   return 0;
 }

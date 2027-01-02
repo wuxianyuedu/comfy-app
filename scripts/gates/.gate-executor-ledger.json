@@ -953,6 +953,10 @@
       "what": "开发辅助与诊断工具，由人手动跑（各自在 package.json 或 tools/ 下有自己的入口）",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
     },
+    "doc-volume.mjs": {
+      "what": "文档体量口径与增量判定件（行数 / 字节 / 单行宽度阈值、metricsFromText / judgeVolume / collect），供 scripts/docs/doc-lines.mjs 与测试导入",
+      "why": "模块件：由 doc-lines.mjs 静态 import，判决与退出码归入口那一条；本身没有独立命令行入口或判决。"
+    },
     "doc-facts.cjs": {
       "what": "文档链零件（渲染 / 合并 / 校验），入口是 pnpm doc:* 与 docs 相关门禁",
       "why": "模块件：被判据 / 入口 import 或按名字调起，本身不是判据 —— 它没有自己的判决（不判别的东西的成败），所以不占判据表那一格。"
@@ -2448,6 +2452,10 @@
     "scripts-inventory-diff.mjs": {
       "what": "scripts 入口盘点模块：统计本次 diff 相对基线的 scripts 新增/修改/删除份数、行数增删与 gates 新增",
       "why": "模块件：被 scripts-inventory.mjs 静态 import 并重导出，自身没有命令行入口、不判退出码。"
+    },
+    "scripts-inventory-gates.mjs": {
+      "what": "scripts 入口盘点的 gates 体量只读读数（scripts/gates/ 文件数 / 字节 / JS 行数 / 最大文件），--gates 与 --gates --json 用",
+      "why": "模块件：被 scripts-inventory.mjs 静态 import 并重导出，自身没有命令行入口、不判退出码；判据/读数归入口那一条。"
     },
     "scripts-inventory-checks.mjs": {
       "what": "scripts 入口盘点模块：硬判据（无引用候选为零、独立工具登记完整）与规模趋势摘要",

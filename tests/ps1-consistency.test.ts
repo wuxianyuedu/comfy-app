@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { isRecord } from "~/lib/is-record";
 
-import { parseMjsGates, parsePs1Gates } from "./helpers/quality-gate-gates";
+import { parseMjsGates, parsePs1Modes } from "./helpers/quality-gate-gates";
 
 const GUARD = path.join(process.cwd(), "scripts", "gates/check-ps1-consistency.mjs");
 const SPEC = path.join("docs", "standards", "windows-and-cross-platform.md");
@@ -208,14 +208,21 @@ describe("KNOWN_FAILED_FILES 的单点定义（规范 §9.5）", () => {
     expect(shared).toMatch(/export\s+const\s+KNOWN_FAILED_FILES\s*=/);
   });
 
-  it("两侧的门禁脚本只是**读取**它，不各自再定义一份", () => {
-    for (const rel of ["scripts/gates/quality-gate.ps1", "scripts/affected-tests/run-tests.ps1"]) {
-      const text = fs.readFileSync(path.join(process.cwd(), rel), "utf8");
-      // 读取形态：从共享模块解析（不写死清单字面量）
-      expect(text).toContain("quality-gate-shared.mjs");
-      // 不许出现「赋一个字面量清单」
-      expect(text).not.toMatch(/\$KNOWN_FAILED_FILES\s*=\s*@\(\s*["']/);
-    }
+  it("读取它的脚本只读不写；薄入口 quality-gate.ps1 已不持有任何清单", () => {
+    const runner = fs.readFileSync(
+      path.join(process.cwd(), "scripts", "affected-tests", "run-tests.ps1"),
+      "utf8",
+    );
+    // 读取形态：从共享模块解析（不写死清单字面量）
+    expect(runner).toContain("quality-gate-shared.mjs");
+    // 不许出现「赋一个字面量清单」
+    expect(runner).not.toMatch(/\$KNOWN_FAILED_FILES\s*=\s*@\(\s*["']/);
+    // 薄入口（唯一实现在 quality-gate.mjs）：只转发，不持有第二份基线清单
+    const gate = fs.readFileSync(
+      path.join(process.cwd(), "scripts", "gates", "quality-gate.ps1"),
+      "utf8",
+    );
+    expect(gate).not.toMatch(/KNOWN_FAILED_FILES/);
   });
 
   it("在 .ps1 里再定义一份字面量清单 → 失败（漏改一处就红/绿不可归因）", () => {
@@ -261,7 +268,7 @@ describe("跨平台动作的实现契约", () => {
     }
   });
 
-  it("质量门禁的三项与 .ps1 侧同命令（两侧不许各写一套门禁清单）", () => {
+  it("唯一实现在 mjs；.ps1 只做入口转发（不再保留第二份门禁清单）", () => {
     const ps1 = fs.readFileSync(
       path.join(process.cwd(), "scripts", "gates", "quality-gate.ps1"),
       "utf8",
@@ -271,14 +278,18 @@ describe("跨平台动作的实现契约", () => {
       "utf8",
     );
     const squash = (t: string) => t.replaceAll(/\s+/g, " ");
-    // 注意：lint 的扫描范围与 `--max-warnings 0` 等参数已按防漂移原则收进
-    // package.json 的 `lint` 脚本，两侧门禁脚本只是 `pnpm run lint` 的委托方，
-    // 其源码里不再内联这些参数——故这里只核对「两侧都委托同一 lint 命令」，
-    // `--max-warnings` 的真实生效改到下面对 package.json 的断言里校验。
-    /* 软断言：五个关键词 × 两侧是十格独立结论 —— 缺一个时想看的是「缺了哪些」，
-       而不是「第一个是哪个」（§11.18）。 */
+    // 薄入口：只转发到 quality-gate.mjs 的 --mode，并透传退出码。
+    for (const needle of ["quality-gate.mjs", "--mode", "$Mode", "exit $LASTEXITCODE"]) {
+      expect.soft(squash(ps1), `quality-gate.ps1 缺转发要素 ${needle}`).toContain(needle);
+    }
+    // 不得再长出第二份实现（门禁表 / 依赖预检 / 运行器）。
+    for (const forbidden of ["$Blocks", "Get-DepDrift", "Invoke-Check", "function "]) {
+      expect
+        .soft(ps1, `quality-gate.ps1 又出现了第二份实现：${forbidden}`)
+        .not.toContain(forbidden);
+    }
+    // 唯一实现（mjs）仍在场：门禁关键词只在它那里查。
     for (const needle of ["typecheck", "eslint", "run", "lint", "vitest"]) {
-      expect.soft(squash(ps1), `quality-gate.ps1 缺 ${needle}`).toContain(needle);
       expect.soft(squash(mjs), `quality-gate.mjs 缺 ${needle}`).toContain(needle);
     }
     // lint 的零警告语义由 oxlint `--deny-warnings` 承担，唯一真源在 package.json，
@@ -302,18 +313,17 @@ describe("跨平台动作的实现契约", () => {
       scripts["lint:oxlint"] ?? "",
       "package.json 的 lint:oxlint 缺 --deny-warnings（零警告门槛丢失）",
     ).toContain("--deny-warnings");
-    // 两侧的三项门禁名必须一致（增减门禁时只改一侧 = 两个平台给出不同结论）
+    // 三项门禁名在唯一实现里必须在场
     for (const key of ["typecheck", "lint", "test"]) {
       expect.soft(mjs).toContain(`${key}:`);
-      expect.soft(ps1).toContain(`Name = "${key}"`);
     }
   });
 
-  it("两侧的门禁名集合一致（含只在显式点名时跑的那一档）", () => {
-    // 上一条只核了「三项在不在」。门禁**新增**时只改一侧，后果正是这条防线要拦的形态：
-    // Linux 上 `pnpm check:all` 悄悄多跑了一档、Windows 上双击入口按同样的名字报
-    // 「参数不在可选集合内」，而两侧谁都没有任何东西会红。
-    // 这里按两侧各自的结构取出**全量**名字再比 —— 不写死清单，增减门禁自然被跟上。
+  it("Windows 薄入口 ValidateSet 与 mjs GATES 的门禁名集合一致", () => {
+    // 门禁**新增**时只改一侧，后果正是这条防线要拦的形态：Linux 上 `pnpm check:all`
+    // 悄悄多跑了一档、Windows 上双击入口按同样的名字撞 ValidateSet 被拒 —— 而两侧
+    // 谁都没有任何东西会红。门禁表只在 mjs 的 GATES（唯一实现）；.ps1 只保留
+    // `-Mode` 的单选值，这里把它解析出来与 GATES 的键集合对账。
     const ps1 = fs.readFileSync(
       path.join(process.cwd(), "scripts", "gates", "quality-gate.ps1"),
       "utf8",
@@ -322,28 +332,18 @@ describe("跨平台动作的实现契约", () => {
       path.join(process.cwd(), "scripts", "gates", "quality-gate.mjs"),
       "utf8",
     );
-    // 解析器是共享件（`tests/helpers/quality-gate-gates`）：同一条 `$Blocks` / `GATES`
-    // 形状在本文件与 `tests/daily-tracks.test.ts` 等处都要读，各写一份会在
-    // 「换行 / 注释 / 块尾形态」上漂成两个口径（§12.18）。
-    const ps1Entries = parsePs1Gates(ps1);
+    const ps1Modes = parsePs1Modes(ps1);
     const mjsEntries = parseMjsGates(mjs);
-    const ps1Names = ps1Entries.map((e) => e.name);
     const mjsNames = mjsEntries.map((e) => e.name);
 
-    expect(ps1Names.length).toBeGreaterThan(0);
+    expect(ps1Modes.length).toBeGreaterThan(0);
     expect(mjsNames.length).toBeGreaterThan(0);
-    expect([...ps1Names].sort()).toEqual([...mjsNames].sort());
+    expect([...new Set(ps1Modes)].sort()).toEqual([...mjsNames].sort());
 
     // 集合相等还不够：**两边一起被删**时它恒绿，而这正是「门禁没接上」最省事的形态。
-    // 所以另钉一条在场地 —— 按**非 `all` 档**（`Run = $false` / `run: false`）取名字，
-    // 它必须非空且两侧一致：这半边是「按需档」唯一的登记处，清零就等于这一层没了。
-    // 块切分与「哪一档带 Run = $false」的取法都在共享件里（`.ps1` 的块可跨行、行内还带
-    // 注释，用前瞻式正则会静默取错 —— 实测第一版就把 `typecheck` 当成了按需档）。
-    const ps1Manual = ps1Entries.filter((e) => e.onDemand).map((e) => e.name);
+    // 所以另钉一条在场地 —— 按需档（`run: false`）必须非空：清零就等于这一层没了。
     const mjsManual = mjsEntries.filter((e) => e.onDemand).map((e) => e.name);
-
     expect(mjsManual).not.toEqual([]);
-    expect([...ps1Manual].sort()).toEqual([...mjsManual].sort());
   });
 });
 

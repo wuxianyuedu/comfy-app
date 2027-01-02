@@ -24,6 +24,7 @@
  *   pnpm scripts:inventory --json          # 结构化读数
  *   pnpm scripts:inventory --report <路径>  # 落全量逐文件清单（可复查）
  *   pnpm scripts:inventory --check         # 无引用候选为零 + 独立工具登记完整 + 本次 diff 贡献（趋势读数）
+ *   pnpm scripts:inventory --gates         # 只读：scripts/gates/ 文件数 / 字节 / JS 行数（19 章 §19.3 的复算入口）
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -42,6 +43,7 @@ import {
 } from "./scripts-inventory-checks.mjs";
 import { scriptArgs } from "../lib/cli.mjs";
 import { gitText } from "../lib/git.mjs";
+import { reportGatesVolume } from "./scripts-inventory-gates.mjs";
 
 export {
   collectDiffContribution,
@@ -62,13 +64,9 @@ const TOKEN = /[A-Za-z0-9_.@/\\-]+\.(?:json|mjs|cjs|mtsx|mts|tsx|ts|js|ps1|sh|py
 /** @typedef {{ref: string, sha: string}} DiffBase */
 /** @typedef {{filesAdded: number, filesModified: number, filesDeleted: number, linesAdded: number, linesDeleted: number, netLines: number, gatesAdded: number, addedPaths: Array<string>}} DiffContribution */
 
-/** 解析参数；拼错即退 2，不静默回落到全表。
- * @param {string[]} argv
- * @returns {{json: boolean, check: boolean, report: string | null, bad: Array<string>}}
- */
+/** 解析参数；拼错即退 2，不静默回落到全表。 @param {string[]} argv @returns {{json: boolean, check: boolean, report: string | null, gates: boolean, bad: Array<string>}} */
 export function parseArgs(argv) {
-  /** @type {{json: boolean, check: boolean, report: string | null, bad: Array<string>}} */
-  const out = { json: false, check: false, report: null, bad: [] };
+  /** @type {{json: boolean, check: boolean, report: string | null, gates: boolean, bad: Array<string>}} */ const out = { json: false, check: false, report: null, gates: false, bad: [] };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i] ?? "";
     if (a === "--json") {
@@ -83,7 +81,7 @@ export function parseArgs(argv) {
         out.report = p;
         i += 1;
       }
-    } else {
+    } else if (a === "--gates") { out.gates = true; } else {
       out.bad.push(`未知参数 ${a}`);
     }
   }
@@ -424,12 +422,14 @@ export function buildInventory(root, baseline) {
   };
 }
 
-/** @param {string[]} argv @returns {number} */
 export function main(argv = scriptArgs()) {
   const args = parseArgs(argv);
   if (args.bad.length > 0) {
     console.error(`${TAG} ${args.bad.join("；")}`);
     return 2;
+  }
+  if (args.gates) {
+    return reportGatesVolume(ROOT, args.json);
   }
   /** @type {Inventory} */
   let inv;

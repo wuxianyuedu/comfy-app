@@ -65,7 +65,7 @@ JSON、每一个 WS 帧如果逐条进面板，就会把真正有用的行挤出
 - **单行上限 8000 字符**（超出标注 `…(truncated)`）：一个巨大 payload 不能把文件
   写成 MB 级；路径取自 `log-paths.ts`（禁止手拼 `log/`）；
 - **不参与面板轮询**：不进 `GET /api/logs/current` 的来源列表，检查现场直接看文件
-  （定位路径见 [launch-and-build §4.2](launch-logs-and-troubleshooting.md#42-comfyui-原始回执通道trace与未找到生成结果的定位路径)）；
+  （定位路径见 [launch-and-build §4.2](launch-log-layout.md#42-comfyui-原始回执通道trace与未找到生成结果的定位路径)）；
 - **失败收口的结论必须带成因**：`finalizeFailure` 的原因从「未找到生成结果」细化为
   「未找到生成结果：promptId=… ，但 ComfyUI /history 中无该条目的有效结果」/
   「ComfyUI 全程未回传 prompt_id（…）」，并在日志里直接指出 trace 文件位置。
@@ -332,7 +332,7 @@ ollama）都是**追加不轮转**的，历史运行的行会一直累积。此�
 刚刚发生的。
 
 会话边界（判据、起点下发与行级截断的完整分工见
-[launch-and-build §4.1](launch-logs-and-troubleshooting.md#41-四份常驻服务日志一次启动一份文件)）：
+[launch-and-build §4.1](launch-log-layout.md#41-四份常驻服务日志一次启动一份文件)）：
 `dev-launcher.log` 的 mtime = 本次启动时刻；`GET /api/logs/current` 的追加写
 分支在响应里带 `sessionStart`，面板按行时刻丢弃早于它的条目
 （`src/lib/log/log-session-scope.ts` + `log-store.ts` 的 `dropStaleEntries`）。

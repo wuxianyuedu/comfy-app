@@ -12,11 +12,12 @@
  * 注释里提到的、被本地 import 的、以及散文里当占位符举例的（`x.cjs` / `xxx.cjs`）
  * 一网打进，于是 `affected-tests.mjs`（清单库）、`install-git-hooks.mjs`（postinstall）、
  * `quality-gate.mjs`（编排器）、`quality-gate-shared.mjs`（共享常量）全被当成判据。
- * 下面三个位置才是「判据被当判据用」的事实：
+ * 下面两处才是「判据被当判据用」的事实：
  *   · `.githooks/pre-commit` 的 `run "<标签>" node scripts/<x>` 步骤行；
- *   · `scripts/gates/quality-gate.mjs` 的 `args: ["../scripts/<x>"]` gate 表项；
- *   · `scripts/gates/quality-gate.ps1` 的 `$Blocks` 表项（`Args` 栏）。
- * 比对 basename 而不是整条命令：三种写法（`scripts/x`、`../scripts/x`、
+ *   · `scripts/gates/quality-gate.mjs` 的 `args: ["../scripts/<x>"]` gate 表项。
+ * Windows 入口 `quality-gate.ps1` 是薄转发（只调 `quality-gate.mjs`，不再有第二份
+ * 门禁表），所以这里没有它的第三个读取位置。
+ * 比对 basename 而不是整条命令：几种写法（`scripts/x`、`../scripts/x`、
  * `scripts\x`）落点相同，而整条命令一比就会随引号 / 反斜杠 / 参数顺序漂移。
  *
  * ⚠️ 刻意**不读 `.cnb.yml`**：平台那一跑取自源分支、与本地钩子不是同一份清单
@@ -55,19 +56,16 @@ function gateChainScripts() {
     }
   }
 
-  // ② `quality-gate.mjs` 的 gate 表项。
+  // ② `quality-gate.mjs` 的 gate 表项（`args` 里的脚本字面量：`./x.mjs` / `../devtools/x.mjs`）。
   const qm = path.join(ROOT, "scripts/gates/quality-gate.mjs");
   if (fs.existsSync(qm)) {
     for (const m of fs.readFileSync(qm, "utf8").matchAll(/args:\s*\[(?<args>[^\]]*)\]/g)) {
-      collect(m.groups?.["args"] ?? "");
-    }
-  }
-
-  // ③ `quality-gate.ps1` 的 `$Blocks` 表项（`Cmd = "node"; Args = @("scripts\x.cjs")`）。
-  const qp = path.join(ROOT, "scripts/gates/quality-gate.ps1");
-  if (fs.existsSync(qp)) {
-    for (const m of fs.readFileSync(qp, "utf8").matchAll(/Args\s*=\s*@\((?<args>[^)]*)\)/g)) {
-      collect(m.groups?.["args"] ?? "");
+      for (const sm of (m.groups?.["args"] ?? "").matchAll(/"(?<script>[^"]*\.(?:cjs|mjs))"/g)) {
+        const base = (sm.groups?.["script"] ?? "").split(/[\\/]/).pop();
+        if (base) {
+          out.add(base);
+        }
+      }
     }
   }
 
