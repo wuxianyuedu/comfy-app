@@ -151,8 +151,7 @@ describe("ModelTestTree", () => {
 
     /* 点图像编辑组里的 dual，回填叶子自己的模式，不受当前页 T2I 影响。 */
     const i2iLeaf = document.querySelectorAll('[data-model-value="dual"]')[1];
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
-    if (i2iLeaf === null || i2iLeaf === undefined) {
+    if (i2iLeaf === undefined) {
       throw new Error("来源布局里找不到图像编辑模式下的 dual 叶子");
     }
     await userEvent.setup().click(i2iLeaf);

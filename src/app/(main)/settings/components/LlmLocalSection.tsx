@@ -324,8 +324,7 @@ const LlmTemperatureSection = ({ c }: { c: LlmLocalController }) => {
           <div className="flex flex-col gap-3">
             {TEMPERATURE_TASKS.map(([key, meta]) => {
               const override = c.drafts.llm.temperatureByTask?.[key];
-              // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
-              const isOverridden = override !== undefined && override !== null;
+              const isOverridden = override !== undefined;
               const shown =
                 taskTempEdits[key] ?? String(isOverridden ? override : meta.defaultTemperature);
               return (

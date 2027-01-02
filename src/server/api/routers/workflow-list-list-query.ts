@@ -141,8 +141,7 @@ export function enrichWorkflowRows({
     let diskMissing = false;
     if (row.sourcePath !== null) {
       const diskMs = diskMtimeByPath.get(pathKey(row.sourcePath));
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
-      if (diskMs === null || diskMs === undefined) {
+      if (diskMs === undefined) {
         diskMissing = true;
       } else {
         diskMtimeSec = Math.floor(diskMs / 1000);
