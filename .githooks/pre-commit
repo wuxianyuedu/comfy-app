@@ -1044,6 +1044,10 @@ run_group D "静态判据（结构/复用/棘轮/文档）" sh -c '
   # 也能跑，没有任何反馈，漂移面积自己变大。`shadcn add` 生成的组件默认写 `@/`
   # （§16.3 已点名），src/components/ui/ 因此是重灾区。
   run "已清零 oxlint 规则集（41 条全仓 0 命中）" node scripts/gates/check-oxlint-zero-rules.mjs
+  # scripts 入口调用图盘点：无真实调用者且未登记为独立工具的脚本必须为零。
+  # 按需召唤台账（gate executor ledger / on-demand duties）里登记过的脚本算真实入口；
+  # 规模数只作趋势读数，不按规模判红。全仓扫描约十余秒，放重档，不进 D0。
+  run "scripts 入口盘点（无引用/仅自身用例为零）" node scripts/devtools/scripts-inventory.mjs --check
 '
 
 # ── 汇总：等所有组结束，任一非零即阻断，并回吐失败组的日志（保留可读性）──────

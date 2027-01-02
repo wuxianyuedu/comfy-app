@@ -55,4 +55,9 @@ export const HEAVY_GATES = [
     argv: ["node", "scripts/gates/check-scripts-typecheck.cjs"],
     why: "判未被 import 的 `**/*.mjs` 脚本（主 tsconfig 收不到那一格；规范 §13.5.14）。它判的是**全仓不变量**（脚本档全量面 + 一份只降不升的基线；面的份数由判据自己从 `git ls-files` 现算（账本里没有那一格），这里不抄一个会过期的数），与「这次改了什么」无关 ⇒ 不收窄；代价是它自己起一次 tsc（本机实测 12.5–17.9s）。",
   },
+  {
+    name: "scripts 入口盘点（无引用/仅自身用例为零）",
+    argv: ["node", "scripts/devtools/scripts-inventory.mjs", "--check"],
+    why: "判 scripts/ 的入口调用图：无真实调用者且未登记为独立工具的脚本必须为零；按需召唤台账里登记的脚本算真实入口。盘点是全仓不变量，规模数只作趋势读数，不按规模判红。",
+  },
 ];

@@ -92,13 +92,13 @@ reg delete "HKCU\Software\Classes\Microsoft.PowerShellScript.1\Shell\open\comman
 
 ### 8.6 tools/ 目录分类（新增入口放哪）
 
-| 目录                     | 放什么                                                         | 现有入口                                                                                                                                                                                             |
-| ------------------------ | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tools/start/`           | **启动/初始化类**：起 dev server、起桌面壳、环境自检、质量门禁 | `start-web.ps1`、`start-tauri.ps1`（双击即启，直启 `app.exe`）、`start-tauri-dev.ps1`、`start-desktop.ps1`、`run-local.ps1`、`verify-quality.ps1`、`sync-lint.ps1`、`register-comfyapp-protocol.ps1` |
-| `tools/build/`           | **构建打包类**：编译壳、组装 standalone 资源、重建 static      | `build-all.ps1`、`build-standalone.ps1`、`build-tauri-release.ps1`、`rebuild-static.ps1`                                                                                                             |
-| `tools/shadcn-registry/` | 团队 shadcn Registry                                           | `start-shadcn-registry.ps1`                                                                                                                                                                          |
-| `tools/database-studio/` | 数据库工具（Drizzle Studio）                                   | `start-database-studio.ps1`                                                                                                                                                                          |
-| `tools/scripts/`         | 上述入口对应的**逻辑脚本**（与入口同名不同层）                 | `build-*.ps1`、`start-shadcn-registry.ps1`、`Log-Common.ps1`                                                                                                                                         |
+| 目录                     | 放什么                                                         | 现有入口                                                                                                                                                                                                |
+| ------------------------ | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tools/start/`           | **启动/初始化类**：起 dev server、起桌面壳、环境自检、质量门禁 | `start-web.ps1`、`start-tauri.ps1`（双击即启，直启 `app.exe`）、`start-tauri-dev.ps1`、`start-desktop.ps1`、`run-local.ps1`、`verify-quality.ps1`、`sync-lint.ps1`、`register-comfyapp-protocol.ps1`    |
+| `tools/build/`           | **构建打包类**：编译壳、组装 standalone 资源、重建 static      | `build-all.ps1`、`build-standalone.ps1`、`build-tauri-release.ps1`、`clean-target.ps1`、`package-portable.ps1`、`rebuild-static.ps1`                                                                    |
+| `tools/shadcn-registry/` | 团队 shadcn Registry                                           | `start-shadcn-registry.ps1`                                                                                                                                                                             |
+| `tools/database-studio/` | 数据库工具（Drizzle Studio）                                   | `start-database-studio.ps1`                                                                                                                                                                             |
+| `tools/scripts/`         | 上述入口对应的**逻辑脚本**（与入口同名不同层）                 | `build-*.ps1`、`clean-target.ps1`、`package-portable.ps1`、`rebuild-static.ps1`、`start-shadcn-registry.ps1`、公共库 `Log-Common.ps1` / `Build-Guard.ps1`、独立维护脚本 `object-info-baseline-sync.mjs` |
 
 入口与逻辑同名时靠**目录**区分（`tools/build/build-all.ps1` 是入口、
 `tools/scripts/build-all.ps1` 是逻辑）；同目录内无法同名时用后缀区分，如

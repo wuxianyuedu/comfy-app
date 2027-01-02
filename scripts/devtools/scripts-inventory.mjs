@@ -15,7 +15,9 @@
  *
  * 真实入口面（不抄第二份清单，全部现算）：
  *   package.json 的 scripts、.githooks/*、.cnb.yml、.github/workflows/*、tools/** 与根级配置文件；
- *   tools/tools.registry.json 只按 dispatch 里的执行目标取引用，不把说明文字算调用。
+ *   tools/tools.registry.json 只按 dispatch 里的执行目标取引用，不把说明文字算调用；
+ *   gate executor ledger 的 onDemand 条目与 on-demand duties 的 on-demand-ledger 条目，
+ *   只认这两份台账里的登记键，不把整份台账的说明文字算调用。
  *
  * 用法：
  *   pnpm scripts:inventory                 # 摘要 + 无引用候选
@@ -41,6 +43,16 @@ import {
 import { scriptArgs } from "../lib/cli.mjs";
 import { gitText } from "../lib/git.mjs";
 import { reportGatesVolume } from "./scripts-inventory-gates.mjs";
+import {
+  GATE_LEDGER_REL,
+  isCommentLine,
+  ON_DEMAND_DUTIES_REL,
+  onDemandTargets,
+  registryTargets,
+  resolveTokens,
+  roleOf,
+  stageOf,
+} from "./scripts-inventory-sources.mjs";
 
 export {
   collectDiffContribution,
@@ -50,8 +62,6 @@ export {
 export { checkInventory, registryProblems, trendSummary } from "./scripts-inventory-checks.mjs";
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const BASELINE_REL = "scripts/devtools/.scripts-inventory-baseline.json";
-/** 路径与文件名 token：扩展名长的排前面，避免 .json 被 .js 截短。 */
-const TOKEN = /[A-Za-z0-9_.@/\\-]+\.(?:json|mjs|cjs|mtsx|mts|tsx|ts|js|ps1|sh|py|md|zip|vrm)/g;
 
 /** @typedef {{role: string, source: string, line: number}} CallerHit */
 /** @typedef {{scripts: Array<string>, callers: Map<string, Array<CallerHit>>, entrySeeds: Set<string>, baseIndex: Map<string, Array<string>>}} Graph */
@@ -118,132 +128,6 @@ export function readBaseline(root) {
   return /** @type {Baseline} */ (raw);
 }
 
-/** 按路径判文件在盘点里的角色：doc / test / meta / entry / code。
- * @param {string} rel
- * @param {boolean} isRegistry
- * @returns {string}
- */
-function roleOf(rel, isRegistry) {
-  if (isRegistry) {
-    return "entry";
-  }
-  if (
-    rel === "scripts/gates/.gate-executor-ledger.json" ||
-    rel === "scripts/gates/.on-demand-duties.json"
-  ) {
-    return "meta";
-  }
-  if (rel.startsWith("docs/") || rel.startsWith("changelog.d/") || rel.endsWith(".md")) {
-    return "doc";
-  }
-  if (rel.startsWith("tests/") || rel.startsWith("e2e/") || rel.includes(".test.")) {
-    return "test";
-  }
-  if (
-    rel === "package.json" ||
-    rel === ".cnb.yml" ||
-    rel === ".cnb.yaml" ||
-    rel.startsWith(".githooks/") ||
-    rel.startsWith(".github/workflows/") ||
-    rel.startsWith("tools/") ||
-    !rel.includes("/")
-  ) {
-    return "entry";
-  }
-  return "code";
-}
-
-/** 阶段归属：从 scripts/ 子目录推导，供清单的人读列使用。
- * @param {string} rel
- * @returns {string}
- */
-function stageOf(rel) {
-  const sub = rel.split("/")[1] ?? "";
-  /** @type {Record<string, string>} */
-  const map = {
-    ci: "CI 链",
-    gates: "本地 / 平台门禁",
-    ship: "交付链",
-    "affected-tests": "受影响用例链",
-    devtools: "开发工具",
-    launcher: "启动链路",
-    "launcher-core": "启动链路",
-    lib: "脚本公共运行时",
-    db: "数据库运维",
-    docs: "文档工具",
-    build: "构建与打包",
-    freshness: "新鲜度账",
-    renderer: "渲染与冒烟",
-    agent: "外部代理钩子",
-    doctor: "环境体检",
-  };
-  return map[sub] ?? (rel.includes("/") ? "其他子域" : "顶层入口");
-}
-
-/** 注释行不产生调用边；只跳过整行注释，不误伤字符串里的路径。
- * @param {string} line
- * @returns {boolean}
- */
-function isCommentLine(line) {
-  const s = line.trim();
-  return s.startsWith("#") || s.startsWith("//") || s.startsWith("*") || s.startsWith("/*");
-}
-
-/** 从一行里抽出所有指向 scripts/ 文件的 token（全路径或 basename）。
- * @param {string} line
- * @param {Set<string>} fullSet
- * @param {Map<string, Array<string>>} baseIndex
- * @returns {Array<string>}
- */
-function resolveTokens(line, fullSet, baseIndex) {
-  /** @type {Set<string>} */
-  const found = new Set();
-  for (const m of line.matchAll(TOKEN)) {
-    const tok = m[0].replaceAll("\\", "/");
-    if (fullSet.has(tok)) {
-      found.add(tok);
-    }
-    const base = tok.slice(tok.lastIndexOf("/") + 1);
-    for (const s of baseIndex.get(base) ?? []) {
-      found.add(s);
-    }
-  }
-  return [...found];
-}
-
-/** tools.registry.json 只认 dispatch 目标，说明文字里的路径不算调用。
- * @param {string} text
- * @param {Set<string>} fullSet
- * @param {Map<string, Array<string>>} baseIndex
- * @returns {Array<string>}
- */
-function registryTargets(text, fullSet, baseIndex) {
-  /** @type {Set<string>} */
-  const out = new Set();
-  let data;
-  try {
-    data = JSON.parse(text);
-  } catch {
-    return [...out];
-  }
-  const tools = Array.isArray(data?.tools) ? data.tools : [];
-  for (const t of tools) {
-    const dispatch = t?.dispatch;
-    if (typeof dispatch !== "object" || dispatch === null) {
-      continue;
-    }
-    for (const value of Object.values(dispatch)) {
-      if (typeof value !== "string") {
-        continue;
-      }
-      for (const s of resolveTokens(value, fullSet, baseIndex)) {
-        out.add(s);
-      }
-    }
-  }
-  return [...out];
-}
-
 /**
  * 构建调用图：callers[目标] = 调用来源列表；entrySeeds = 真实入口直接点名的脚本。
  * 保守口径：任何非文档 / 非用例 / 非台账的被跟踪文件都算潜在调用者，
@@ -280,21 +164,29 @@ export function buildGraph(root, tracked) {
     }
     const isRegistry = p === "tools/tools.registry.json";
     const role = roleOf(p, isRegistry);
-    if (role === "doc" || role === "meta") {
+    if (role === "doc") {
       continue;
     }
-    /** @param {string} target @param {string} source @param {number} line */
-    const add = (target, source, line) => {
-      const key = `${role}:${source}:${line}`;
+    /** @param {string} target @param {string} source @param {number} line @param {string} [callerRole] */
+    const add = (target, source, line, callerRole = role) => {
+      const key = `${callerRole}:${source}:${line}`;
       const list = callers.get(target) ?? [];
       if (!list.some((x) => `${x.role}:${x.source}:${x.line}` === key)) {
-        list.push({ role, source, line });
+        list.push({ role: callerRole, source, line });
         callers.set(target, list);
       }
-      if (role === "entry") {
+      if (callerRole === "entry") {
         entrySeeds.add(target);
       }
     };
+    if (role === "meta") {
+      if (p === GATE_LEDGER_REL || p === ON_DEMAND_DUTIES_REL) {
+        for (const t of onDemandTargets(p, text, fullSet, baseIndex)) {
+          add(t, p, 0, "entry");
+        }
+      }
+      continue;
+    }
     if (isRegistry) {
       for (const t of registryTargets(text, fullSet, baseIndex)) {
         add(t, p, 0);

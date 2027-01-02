@@ -9,13 +9,14 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { scriptArgs } from "../lib/cli.mjs";
+import { isMainModule, scriptArgs } from "../lib/cli.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const REGISTRY_REL = "tools/tools.registry.json";
 const ENTRY_LOGICS_DIR = "tools/scripts/";
 const LOGIC_SUFFIX = ".logic.ps1";
 const BOM = "\uFEFF";
+const SCRIPTS_README_REL = "tools/scripts/README.md";
 
 /**
  * @typedef {{
@@ -236,48 +237,139 @@ function checkWrappers(registry) {
   return problems;
 }
 
-const args = new Set(scriptArgs());
-if (!args.has("--write") && !args.has("--check")) {
-  console.error("用法：node scripts/devtools/tools-registry.mjs --write|--check");
-  process.exit(2);
+/**
+ * 校验 `tools/scripts/README.md` 的入口/逻辑对照表与磁盘、注册表一致：
+ * 表里的路径必须存在且与 registry dispatch 一致；注册表里落到 tools/scripts 的入口必须在表里；
+ * tools/scripts/ 下每个文件都必须在 README 里被点名。
+ * @param {string} root
+ * @param {Registry} registry
+ * @returns {Array<string>}
+ */
+export function validateScriptsReadme(root, registry) {
+  /** @type {Array<string>} */
+  const problems = [];
+  let text;
+  try {
+    text = fs.readFileSync(path.join(root, SCRIPTS_README_REL), "utf8");
+  } catch {
+    return [`缺少 ${SCRIPTS_README_REL}`];
+  }
+  /** @type {Array<{entry: string, logic: string}>} */
+  const rows = [];
+  for (const line of text.split(/\r?\n/)) {
+    const match = /^\|\s*`(?<entry>[^`]+)`\s*\|\s*`(?<logic>[^`]+)`\s*\|/u.exec(line);
+    const entry = match?.groups?.["entry"];
+    const logic = match?.groups?.["logic"];
+    if (entry && logic) {
+      rows.push({ entry, logic });
+    }
+  }
+  const rowByEntry = new Map(rows.map((row) => [row.entry, row.logic]));
+  const tools = Array.isArray(registry.tools) ? registry.tools : [];
+  for (const row of rows) {
+    const entryRel = `tools/${row.entry}`;
+    const logicRel = `${ENTRY_LOGICS_DIR}${row.logic}`;
+    if (!fs.existsSync(path.join(root, entryRel))) {
+      problems.push(`README 入口/逻辑对照表列了不存在的入口：${entryRel}`);
+    }
+    if (!fs.existsSync(path.join(root, logicRel))) {
+      problems.push(`README 入口/逻辑对照表列了不存在的逻辑：${logicRel}`);
+    }
+    const tool = tools.find((item) => item.kind === "ps1" && item.entry === entryRel);
+    if (!tool) {
+      problems.push(`README 入口/逻辑对照表列了未在注册表登记的入口：${entryRel}`);
+      continue;
+    }
+    const dispatchScript = tool.dispatch?.script ?? "";
+    if (dispatchScript !== logicRel) {
+      problems.push(
+        `README 入口/逻辑对照表与注册表 dispatch 不一致：${entryRel} -> ${row.logic}（注册表为 ${dispatchScript}）`,
+      );
+    }
+  }
+  for (const tool of tools) {
+    if (tool.kind !== "ps1" || !tool.entry) {
+      continue;
+    }
+    const dispatchScript = tool.dispatch?.script ?? "";
+    if (!dispatchScript.startsWith(ENTRY_LOGICS_DIR)) {
+      continue;
+    }
+    const expectedLogic = dispatchScript.slice(ENTRY_LOGICS_DIR.length);
+    const listed = rowByEntry.get(tool.entry.replace(/^tools\//, ""));
+    if (listed !== expectedLogic) {
+      problems.push(
+        `${SCRIPTS_README_REL} 缺少或写错入口/逻辑对照：${tool.entry} -> ${expectedLogic}`,
+      );
+    }
+  }
+  const scriptsDir = path.join(root, ENTRY_LOGICS_DIR);
+  if (fs.existsSync(scriptsDir)) {
+    for (const name of fs.readdirSync(scriptsDir)) {
+      if (name === "README.md") {
+        continue;
+      }
+      const full = path.join(scriptsDir, name);
+      if (!fs.statSync(full).isFile()) {
+        continue;
+      }
+      if (!text.includes(`\`${name}\``)) {
+        problems.push(`${ENTRY_LOGICS_DIR}${name} 未在 ${SCRIPTS_README_REL} 中登记`);
+      }
+    }
+  }
+  return problems;
 }
-const rawRegistry = readJson(REGISTRY_REL);
-const scripts = readPackageScripts();
-const problems = validateRegistry(rawRegistry, scripts);
-const registry =
-  typeof rawRegistry === "object" && rawRegistry !== null
-    ? /** @type {Registry} */ (rawRegistry)
-    : {};
-const tools = registry.tools ?? [];
-if (args.has("--write")) {
+
+function main() {
+  const args = new Set(scriptArgs());
+  if (!args.has("--write") && !args.has("--check")) {
+    console.error("用法：node scripts/devtools/tools-registry.mjs --write|--check");
+    process.exit(2);
+  }
+  const rawRegistry = readJson(REGISTRY_REL);
+  const scripts = readPackageScripts();
+  const problems = validateRegistry(rawRegistry, scripts);
+  const registry =
+    typeof rawRegistry === "object" && rawRegistry !== null
+      ? /** @type {Registry} */ (rawRegistry)
+      : {};
+  const tools = registry.tools ?? [];
+  if (args.has("--write")) {
+    if (problems.length > 0) {
+      console.error("[tools-registry] 注册表校验失败：");
+      for (const problem of problems) {
+        console.error(`  - ${problem}`);
+      }
+      process.exit(1);
+    }
+    let written = 0;
+    for (const tool of tools) {
+      if (tool.kind !== "ps1" || !tool.entry) {
+        continue;
+      }
+      fs.mkdirSync(path.dirname(path.join(ROOT, tool.entry)), { recursive: true });
+      fs.writeFileSync(path.join(ROOT, tool.entry), BOM + renderWrapper(tool), "utf8");
+      written += 1;
+    }
+    console.log(`[tools-registry] 已生成 ${written} 个薄入口`);
+    process.exit(0);
+  }
+  problems.push(...checkWrappers({ groups: registry.groups ?? [], tools }));
+  problems.push(...validateScriptsReadme(ROOT, { groups: registry.groups ?? [], tools }));
   if (problems.length > 0) {
-    console.error("[tools-registry] 注册表校验失败：");
+    console.error("[tools-registry] 校验失败：");
     for (const problem of problems) {
       console.error(`  - ${problem}`);
     }
     process.exit(1);
   }
-  let written = 0;
-  for (const tool of tools) {
-    if (tool.kind !== "ps1" || !tool.entry) {
-      continue;
-    }
-    fs.mkdirSync(path.dirname(path.join(ROOT, tool.entry)), { recursive: true });
-    fs.writeFileSync(path.join(ROOT, tool.entry), BOM + renderWrapper(tool), "utf8");
-    written += 1;
-  }
-  console.log(`[tools-registry] 已生成 ${written} 个薄入口`);
-  process.exit(0);
+  console.log(
+    `[tools-registry] OK：${tools.length} 条工具、` +
+      `${tools.filter((tool) => tool.kind === "ps1").length} 个薄入口一致`,
+  );
 }
-problems.push(...checkWrappers({ groups: registry.groups ?? [], tools }));
-if (problems.length > 0) {
-  console.error("[tools-registry] 校验失败：");
-  for (const problem of problems) {
-    console.error(`  - ${problem}`);
-  }
-  process.exit(1);
+
+if (isMainModule()) {
+  main();
 }
-console.log(
-  `[tools-registry] OK：${tools.length} 条工具、` +
-    `${tools.filter((tool) => tool.kind === "ps1").length} 个薄入口一致`,
-);

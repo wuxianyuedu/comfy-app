@@ -77,8 +77,8 @@
   `.coverage-thresholds-signed.json`（覆盖率门槛下降的签字账）。
 - **`affected-tests/`**：`.test-file-timing.json`（用例耗时账）；`.affected-fanout-hotspots.json`（受影响面「扇出热点」登记表，双向对账由 `tests/affected-fanout-budget.test.ts` 判）；`retired-baselines.json`（已退役基线名录，非点开头）。
 - **`freshness/`**：`.artifact-freshness.json` · `.e2e-freshness.json` · `.full-suite-freshness.json`。
-- **`devtools/`**：`.scripts-inventory-baseline.json`（规模只降不增基线）· `.vrt-stories.json`。
-- `pnpm scripts:inventory --check` 会给出相对 `origin/master`（可用 `COMFY_INVENTORY_BASE` 指定比较 ref）的本次 diff 贡献（新增 / 修改 / 删除份数与行数、gates 新增份数）；超基线时同时打印当前实测值，有意新增 scripts 时按实测同批锁定 `.scripts-inventory-baseline.json` 的 `max`。
+- **`devtools/`**：`.scripts-inventory-baseline.json`（规模趋势快照与独立工具登记；规模只作趋势读数，不按上限判红）· `.vrt-stories.json`。
+- `pnpm scripts:inventory --check` 会给出相对 `origin/master`（可用 `COMFY_INVENTORY_BASE` 指定比较 ref）的本次 diff 贡献（新增 / 修改 / 删除份数与行数、gates 新增份数）。规模数（文件 / 行 / gates / package scripts）只打趋势读数、不判红；独立工具需在 `independent` 里登记 `kind` 与 `why`，有意新增 scripts 时按实测同批刷新基线里的 `trend` 快照。
 - 另有一份**不在 `scripts/` 下**的消费方基线：仓库根 `e2e/.runtime-budget-baseline.json`
   （页面级运行时性能预算，消费方是 `e2e/runtime-budget.spec.ts`）。
 

@@ -2,6 +2,7 @@
  * 统一入口注册表与调度器契约：元数据只在 registry 维护，薄入口由生成器产出。
  */
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -12,6 +13,7 @@ import {
   normalizeArgs,
   readRegistry,
 } from "../scripts/devtools/tool-dispatch.mjs";
+import { validateScriptsReadme } from "../scripts/devtools/tools-registry.mjs";
 
 const ROOT = process.cwd();
 const ENTRY_LOGICS_DIR = "tools/scripts/";
@@ -102,5 +104,77 @@ describe("tool-dispatch：参数归一与命令拼装", () => {
       path.join(ROOT, "scripts/doctor/doctor.mjs"),
       "--fix",
     ]);
+  });
+});
+
+describe("tools/scripts/README.md：入口/逻辑对照表与磁盘、注册表一致", () => {
+  it("真仓库通过（表内路径存在、与 dispatch 一致、tools/scripts 文件全部登记）", () => {
+    expect(validateScriptsReadme(ROOT, readRegistry(ROOT))).toEqual([]);
+  });
+
+  it("表里留着不存在的入口或逻辑 → 失败", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tools-readme-"));
+    try {
+      fs.mkdirSync(path.join(dir, "tools/build"), { recursive: true });
+      fs.mkdirSync(path.join(dir, "tools/scripts"), { recursive: true });
+      fs.writeFileSync(path.join(dir, "tools/build/a.ps1"), "");
+      fs.writeFileSync(path.join(dir, "tools/scripts/a.ps1"), "");
+      fs.writeFileSync(
+        path.join(dir, "tools/scripts/README.md"),
+        "| 入口 | 逻辑 |\n| --- | --- |\n| `build/a.ps1` | `a.ps1` |\n| `build/dead.ps1` | `dead.ps1` |\n",
+      );
+      const registry = {
+        groups: [],
+        tools: [
+          {
+            id: "ps1:tools/build/a.ps1",
+            groupId: "g",
+            label: "a",
+            description: "desc",
+            kind: "ps1" as const,
+            entry: "tools/build/a.ps1",
+            doubleClick: true,
+            dispatch: { kind: "powershell" as const, script: "tools/scripts/a.ps1" },
+          },
+        ],
+      };
+      const problems = validateScriptsReadme(dir, registry);
+      expect(problems.some((item) => item.includes("tools/build/dead.ps1"))).toBe(true);
+      expect(problems.some((item) => item.includes("tools/scripts/dead.ps1"))).toBe(true);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("注册表里的逻辑入口漏表、或 tools/scripts 文件未被点名 → 失败", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tools-readme-"));
+    try {
+      fs.mkdirSync(path.join(dir, "tools/build"), { recursive: true });
+      fs.mkdirSync(path.join(dir, "tools/scripts"), { recursive: true });
+      fs.writeFileSync(path.join(dir, "tools/build/a.ps1"), "");
+      fs.writeFileSync(path.join(dir, "tools/scripts/a.ps1"), "");
+      fs.writeFileSync(path.join(dir, "tools/scripts/extra.ps1"), "");
+      fs.writeFileSync(path.join(dir, "tools/scripts/README.md"), "# empty\n");
+      const registry = {
+        groups: [],
+        tools: [
+          {
+            id: "ps1:tools/build/a.ps1",
+            groupId: "g",
+            label: "a",
+            description: "desc",
+            kind: "ps1" as const,
+            entry: "tools/build/a.ps1",
+            doubleClick: true,
+            dispatch: { kind: "powershell" as const, script: "tools/scripts/a.ps1" },
+          },
+        ],
+      };
+      const problems = validateScriptsReadme(dir, registry);
+      expect(problems.some((item) => item.includes("tools/build/a.ps1 -> a.ps1"))).toBe(true);
+      expect(problems.some((item) => item.includes("tools/scripts/extra.ps1"))).toBe(true);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

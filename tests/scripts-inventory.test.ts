@@ -144,6 +144,45 @@ describe("scripts 入口盘点 —— 调用图口径", () => {
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });
+  it("按需台账只把登记键算入口，不把台账里的说明文字算调用", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "scripts-inv-on-demand-"));
+    try {
+      fs.mkdirSync(path.join(dir, "scripts/gates"), { recursive: true });
+      for (const name of ["from-ledger.mjs", "from-duties.mjs", "mentioned-only.mjs"]) {
+        fs.writeFileSync(path.join(dir, "scripts/gates", name), "export const x = 1;\n");
+      }
+      fs.writeFileSync(
+        path.join(dir, "scripts/gates/.gate-executor-ledger.json"),
+        JSON.stringify({
+          onDemand: {
+            "from-ledger.mjs": { why: "说明里提到 mentioned-only.mjs" },
+          },
+        }),
+      );
+      fs.writeFileSync(
+        path.join(dir, "scripts/gates/.on-demand-duties.json"),
+        JSON.stringify({
+          duties: [
+            { id: "a", fact: { kind: "on-demand-ledger", script: "from-duties.mjs" } },
+            { id: "b", fact: { kind: "other", script: "mentioned-only.mjs" } },
+          ],
+        }),
+      );
+      const graph = buildGraph(dir, [
+        "scripts/gates/.gate-executor-ledger.json",
+        "scripts/gates/.on-demand-duties.json",
+        "scripts/gates/from-ledger.mjs",
+        "scripts/gates/from-duties.mjs",
+        "scripts/gates/mentioned-only.mjs",
+      ]);
+
+      expect(graph.entrySeeds.has("scripts/gates/from-ledger.mjs")).toBe(true);
+      expect(graph.entrySeeds.has("scripts/gates/from-duties.mjs")).toBe(true);
+      expect(graph.entrySeeds.has("scripts/gates/mentioned-only.mjs")).toBe(false);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("scripts 入口盘点 —— 本次 diff 贡献", () => {
