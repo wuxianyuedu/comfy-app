@@ -14,11 +14,13 @@
  */
 import path from "node:path";
 import process from "node:process";
+import { performance } from "node:perf_hooks";
 
 import { isMainModule, parseCliArgs, scriptArgs } from "../lib/cli.mjs";
 import { gateResult, writeStdout } from "../lib/gate.mjs";
 import { repoRoot } from "../lib/git.mjs";
 import { runCommand } from "../lib/proc.mjs";
+import { appendEvent, readEvents } from "./ai-ledger.mjs";
 
 const ROOT = repoRoot(import.meta.dirname);
 const ENTRY = path.join(ROOT, "scripts/devtools/verify-changed.mjs");
@@ -162,6 +164,61 @@ export function normalizeVerifyResult(input) {
 }
 
 /**
+ * 把一次本地验证的结果追加到任务账本；未设置 COMFY_AI_TASK_ID 时什么都不做。
+ *
+ * @param {{code: number, files: number, problems: string[],
+ *   gates: Array<{id: string, status: string}>}} result
+ * @param {number} startedAt
+ */
+function recordVerifyLedger(result, startedAt) {
+  const taskId = process.env["COMFY_AI_TASK_ID"]?.trim() ?? "";
+  if (taskId === "") {
+    return;
+  }
+  try {
+    const prior = readEvents(ROOT, taskId);
+    const last = prior.at(-1);
+    if (
+      last &&
+      (last["type"] === "failure" || (last["type"] === "verification" && last["result"] === "fail"))
+    ) {
+      appendEvent(ROOT, taskId, {
+        type: "retry",
+        stage: "verify",
+        result: "info",
+        summary: "重新运行 pnpm ai:verify",
+      });
+    }
+    const outcome = result.code === 0 ? "pass" : result.code === 1 ? "fail" : "not_run";
+    appendEvent(ROOT, taskId, {
+      type: "verification",
+      stage: "verify",
+      result: outcome,
+      summary: `pnpm ai:verify 退 ${result.code}`,
+      data: {
+        code: result.code,
+        files: result.files,
+        durationMs: Math.round(performance.now() - startedAt),
+        gates: result.gates.map((gate) => ({ id: gate.id, status: gate.status })),
+      },
+    });
+    if (outcome === "fail") {
+      appendEvent(ROOT, taskId, {
+        type: "failure",
+        stage: "verify",
+        result: "fail",
+        summary: result.problems[0] ?? "本地验证失败",
+        data: { code: result.code },
+      });
+    }
+  } catch (error) {
+    process.stderr.write(
+      `${TAG} 账本写入失败（不影响验证结论）：${error instanceof Error ? error.message : String(error)}\n`,
+    );
+  }
+}
+
+/**
  * @param {string[]} argv
  * @returns {number}
  */
@@ -203,13 +260,16 @@ export function main(argv = scriptArgs()) {
   if (args.workers !== null) {
     forward.push("--workers", String(args.workers));
   }
+  const startedAt = performance.now();
   if (!args.json) {
     const child = runCommand(process.execPath, [ENTRY, ...forward], {
       cwd: ROOT,
       stdio: "inherit",
       echo: false,
     });
-    return child.status ?? 2;
+    const code = child.status ?? 2;
+    recordVerifyLedger({ code, files: 0, problems: [], gates: [] }, startedAt);
+    return code;
   }
   const child = runCommand(process.execPath, [ENTRY, ...forward, "--json"], {
     cwd: ROOT,
@@ -222,6 +282,7 @@ export function main(argv = scriptArgs()) {
     stdout: child.stdout,
     stderr: child.stderr,
   });
+  recordVerifyLedger(result, startedAt);
   writeStdout(`${JSON.stringify(result, null, 2)}\n`);
   return result.code;
 }

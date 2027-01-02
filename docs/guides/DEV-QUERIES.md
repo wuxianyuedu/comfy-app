@@ -174,9 +174,13 @@ pnpm inspect:runtime [--json]     # 解析端口（含 +1/+2）→ 监听 PID �
 pnpm dev:status [--json]          # 跨检出开发实例总览：端口 / PID / 启动时长 / 常驻内存 / 连接数 / 是否孤儿；只读
 pnpm dev:clean [--apply]          # 收掉孤儿开发实例（默认只列计划；--all / --root 显式点名才动活会话）
 pnpm ai:brief --json              # AI 开工上下文包：门禁 / 用例 / 规范 / E2E 四问 + 下一步（只读，不跑门禁）
+pnpm ai:verify --json             # verify:changed 的归一信封（gates[] + nextAction），判据与退码不变
+pnpm ai:task start "<目标>" --path <计划路径…> --json  # 任务合同 / 风险分级 / 默认隔离 worktree 与开工事件
+pnpm ai:task status <taskId> --json  # 查看合同、摘要与事件条数
+pnpm ai:report --since 7d --json  # 聚合过程账本：门禁失败 Top / 重试 / CI 往返 / 人工介入 / 首红原因
+pnpm report:session --run <taskId>  # 按任务过程账本生成汇报骨架（保留 --range 兼容）
 pnpm gates:which --json           # 同一套事实的分项原语（机器可读单 JSON 文档）
 pnpm verify:changed --json        # 本地可信增量校验：改动面上的 format / docs / doc-lines / doc-table / lint / typecheck / 受影响用例各档一串（docs 档在文档面或权威源面命中时跑、doc-lines 档在规范正文命中时跑；每档都调既有执行者）
-pnpm ai:verify --json             # verify:changed 的归一信封（gates[] + nextAction），判据与退码不变
 pnpm test:affected                # 本地跑「受影响用例」那一格；改动面走 stdin，空面退 2 不跑成全量；--base <ref> 指定基线
 pnpm test:affected --report       # 本地跑 + 扇出全景（按文件归因 / 热点 Top / mode=all 触发账）；--dry-run 只报告不跑用例，--json 输出一行 JSON
 pnpm db:inspect                   # db.sqlite 绝对路径 / integrity_check / 表数与行数 / schema 指纹；只接受只读 SELECT
@@ -239,3 +243,18 @@ NODE_OPTIONS="--trace-warnings" COMFY_TURBOPACK_DEV_CACHE=0 pnpm dev
 **结论**：dev-only 的并发高峰，不是内存泄漏，也**不要**用 `setMaxListeners()` / 调大上限去压（ISSUE #6430 的红线，
 压掉了下一次真泄漏也会一起压掉）。升级 next 之前按已知 dev 噪音读 —— 本机复现时 stdout 是管道（`tee` /
 Playwright 的 webServer 都会这样），所以对象名是 `[Socket]`；纯终端下的对象名不同，机制不变。
+
+## 11. AI 任务合同与过程账本（第二阶段）
+
+```bash
+pnpm ai:task start "<目标>" --issue 123 --path src/lib/foo.ts --json
+# 风险按声明路径推断（R0 文档/测试、R1 普通源码、R2 公共 API/数据层/构建发布/外部集成、R3 密钥/权限/发布），
+# 显式 --risk 只能抬高不能压低；默认建 .worktrees/<taskId> 与 feat/<taskId>（--no-worktree 可跳过）。
+# 合同落 .workbuddy/tasks/<taskId>/contract.json；事件落 .workbuddy/runs/<taskId>/events.jsonl。
+# 设置 COMFY_AI_TASK_ID=<taskId> 后，pnpm ai:brief / pnpm ai:verify 自动追加 context_loaded / verification / failure / retry 事件。
+pnpm ai:report --since 7d --json       # 按阶段/门禁/重试/人工介入聚合，作为流程优化输入
+pnpm report:session --run <taskId>     # 直接按任务账本生成汇报，不再只能按 git range 事后补骨架
+```
+
+隐私与体积边界：只落本地、`.workbuddy/` 已被 gitignore；不存原始对话或密钥，键名命中凭据形态的值替换为 `[REDACTED]`；
+单事件超过 8KB 丢弃 `data` 只留摘要，单文件超过 5MB 轮转为 `events.1.jsonl`（保留一份）。

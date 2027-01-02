@@ -15,6 +15,7 @@ import process from "node:process";
 
 import { isMainModule, scriptArgs } from "../lib/cli.mjs";
 import { gateResult, writeStdout } from "../lib/gate.mjs";
+import { repoRoot } from "../lib/git.mjs";
 import { mapE2eSelection } from "../gates/e2e-which.mjs";
 import {
   collectDocs,
@@ -23,8 +24,10 @@ import {
   parseArgs,
   resolveFace,
 } from "../gates/gates-which.mjs";
+import { appendEvent } from "./ai-ledger.mjs";
 
 const TAG = "[ai:brief]";
+const ROOT = repoRoot(import.meta.dirname);
 
 /**
  * 把四类事实拼成 AI 上下文包（纯函数，便于用例钉住形状）。
@@ -161,6 +164,26 @@ export function main(argv = scriptArgs()) {
     docs: collectDocs(files),
     e2e: mapE2eSelection(files),
   });
+  const taskId = process.env["COMFY_AI_TASK_ID"]?.trim() ?? "";
+  if (taskId !== "") {
+    try {
+      appendEvent(ROOT, taskId, {
+        type: "context_loaded",
+        stage: "brief",
+        result: brief.code === 0 ? "ok" : "fail",
+        summary: `上下文包：${files.length} 个路径，必读规范 ${brief.docs.matched.length} 条`,
+        data: {
+          files: files.slice(0, 20),
+          docs: brief.docs.matched.map((entry) => entry.spec).slice(0, 20),
+          tests: brief.tests.tests.slice(0, 20),
+        },
+      });
+    } catch (error) {
+      process.stderr.write(
+        `${TAG} 账本写入失败（不影响上下文包）：${error instanceof Error ? error.message : String(error)}\n`,
+      );
+    }
+  }
   if (args.json) {
     writeStdout(`${JSON.stringify(brief, null, 2)}\n`);
   } else {
@@ -170,5 +193,5 @@ export function main(argv = scriptArgs()) {
 }
 
 if (isMainModule(import.meta.url)) {
-  process.exit(main(scriptArgs()));
+  process.exitCode = main(scriptArgs());
 }

@@ -209,6 +209,22 @@
       "what": "AI 本地验证入口（pnpm ai:verify）：转调 verify:changed 并把各档读数归一成统一信封",
       "why": "薄编排入口：判据与退码都来自 verify:changed，本脚本只做输出归一与透传；不是独立判据脚本。"
     },
+    "ai-ledger.mjs": {
+      "what": "AI 任务过程账本模块（事件追加、脱敏、摘要与读取）",
+      "why": "模块件：被 ai-task / ai-report / ai-brief / ai-verify / session-report 静态 import，只落本地 .workbuddy 账本，不判门禁成败。"
+    },
+    "ai-risk.mjs": {
+      "what": "AI 任务风险分级规则与审批矩阵（R0..R3）",
+      "why": "纯函数模块件：被 ai-task.mjs 与契约用例静态 import，只做路径风险推断，不读写文件、不判门禁成败。"
+    },
+    "ai-task.mjs": {
+      "what": "AI 任务合同与默认隔离入口（pnpm ai:task）：生成合同、推断风险、建 worktree 与开工事件",
+      "why": "任务编排入口：只编排 git worktree、合同与账本，不定义门禁判据，不接 pre-commit 或平台门禁链。"
+    },
+    "ai-report.mjs": {
+      "what": "AI 任务过程账本聚合读账口（pnpm ai:report）",
+      "why": "只读报告入口：汇总本地账本指标，不判红、不写平台，不是门禁链上的判据脚本。"
+    },
     "dev-query.mjs": {
       "what": "跨平台开发问答入口（pnpm dev:query）：type-errors / find / scripts / clean-next-types",
       "why": "只读查询与缓存清理入口：把 POSIX shell 示例收成跨平台 Node 实现，不定义门禁判据、不接 pre-commit 或平台门禁链。"

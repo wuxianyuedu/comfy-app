@@ -185,10 +185,12 @@ describe("AGENTS.md 与 package.json —— 核心闭环入口一致", () => {
   const agents = readFileSync(join(process.cwd(), "AGENTS.md"), "utf8");
   const parsedPkg: unknown = JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8"));
   const pkg: Record<string, unknown> = isRecord(parsedPkg) ? parsedPkg : {};
-  const scripts: Record<string, unknown> = isRecord(pkg.scripts) ? pkg.scripts : {};
+  const scripts: Record<string, unknown> = isRecord(pkg["scripts"]) ? pkg["scripts"] : {};
   const required = [
     "ai:brief",
     "ai:verify",
+    "ai:task",
+    "ai:report",
     "gates:which",
     "verify:changed",
     "test:affected",
