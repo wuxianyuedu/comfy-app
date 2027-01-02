@@ -37,12 +37,21 @@ describe("scripts 入口盘点 —— 参数与事实读取", () => {
       json: true,
       check: true,
       report: null,
+      gates: false,
       bad: [],
     });
     expect(parseArgs(["--report", ".tmp/inv.json"])).toEqual({
       json: false,
       check: false,
       report: ".tmp/inv.json",
+      gates: false,
+      bad: [],
+    });
+    expect(parseArgs(["--gates", "--json"])).toEqual({
+      json: true,
+      check: false,
+      report: null,
+      gates: true,
       bad: [],
     });
     expect(parseArgs(["--report"]).bad.length).toBeGreaterThan(0);

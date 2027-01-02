@@ -1,17 +1,20 @@
 /**
- * `quality-gate.ps1` 的依赖预检（ISSUE #1338）：判决必须走 Node 侧语义比较器，不许自己比文件哈希 ——
- * 复制到 `node_modules\.pnpm\lock.yaml` 那份与仓库根 `pnpm-lock.yaml` 本就不同形（12910 vs 13068 行），哈希
- * 恒判「不一致」⇒ 门禁都停在预检；「判不了」≠「不一致」（退出码 1）。本文件也成了执行者：管 `Invoke-Check`（#1345）与 `.ps1` sweep。
+ * `quality-gate.ps1` 已收敛为 Windows 薄入口：只把 `-Mode` 翻成 `--mode` 调
+ * `scripts/gates/quality-gate.mjs` 并透传退出码（唯一实现在 mjs：门禁表、依赖预检、判决全在那里）。
+ *
+ * 本文件守三件事：
+ *   ① 薄入口不得再长出第二份实现（静态：不得含 `$Blocks` / `Get-DepDrift` / `Invoke-Check` / `Get-FileHash`）；
+ *   ② 真跑 `-Mode dependencyAudit` 能看到子进程自己的 `[dep-audit]` 标记（证明转发真起了进程，
+ *      与「没跑起来被读成通过」相反）；依赖预检的语义断言在 `tests/lockfile-diff.test.ts`；
+ *   ③ `scripts/` 与 `tools/` 下每份 `.ps1` 都是 0 个 ParserError（补上「没人解析」那一格）。
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 const ROOT = process.cwd();
 const GATE_PS1 = path.join(ROOT, "scripts", "gates", "quality-gate.ps1");
-const LOCK_CLI = path.join(ROOT, "scripts", "lockfile", "diff-cli.mjs");
 const gateSrc = fs.readFileSync(GATE_PS1, "utf8");
 
 /** 可用时真跑的 PowerShell 宿主（优先 pwsh 7，它按 UTF-8 输出）。 */
@@ -30,249 +33,35 @@ const psExe = (() => {
 })();
 const hasPs = psExe !== "";
 
-const tmpDirs: Array<string> = [];
+describe("Windows 薄入口：只转发，不保留第二份实现（静态）", () => {
+  it("转发要素在场：调 quality-gate.mjs 的 --mode 并透传退出码", () => {
+    for (const needle of ["quality-gate.mjs", "--mode", "$Mode", "exit $LASTEXITCODE"]) {
+      expect(gateSrc, `quality-gate.ps1 缺 ${needle}`).toContain(needle);
+    }
+  });
 
-/**
- * 从**当前真锁文件**里取一个 `overrides` 条目并改掉版本 —— 「造一条实质漂移」的变异点。不把整行写进
- * 用例：`String.replace` 找不到时静默 no-op，「造漂移」变成「什么都没改」，红以「`[DEP-DRIFT]` 没出现」
- * 出现、指不到根因（实测：依赖升级把 `brace-expansion@1` 从 1.1.20 变 1.1.21（#1638）时就这样红过）。
- */
-function driftOneOverride(real: string, key: string): string {
-  const escaped = key.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
-  const hit = new RegExp(`^  ${escaped}: (\\S+)$`, "m").exec(real);
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 外部数据/能力探测边界，运行期仍可能为空，保留防御性可选链
-  if (hit?.[1] === undefined || hit?.[1] === "") {
-    throw new Error(
-      `pnpm-lock.yaml 的 overrides 里找不到 "${key}" —— 变异点必须由内容现取，` +
-        "写死版本号会在依赖升级后静默 no-op（把这条用例改成用别的键，或从现存的键里挑）",
-    );
-  }
-  const bumped = hit[1] === "0.0.0" ? "0.0.1" : "0.0.0";
-  return real.replace(new RegExp(`^  ${escaped}: \\S+$`, "m"), `  ${key}: ${bumped}`);
-}
-afterAll(() => {
-  for (const dir of tmpDirs.splice(0)) {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
-});
+  it("实现层关键字不得回流（门禁表 / 依赖预检 / 运行器 / 哈希比对）", () => {
+    for (const forbidden of [
+      "$Blocks",
+      "Get-DepDrift",
+      "Invoke-Check",
+      "Get-KnownFailedFilesFromShared",
+      "Get-FileHash",
+      "function ",
+    ]) {
+      expect(gateSrc, `quality-gate.ps1 又出现了第二份实现：${forbidden}`).not.toContain(forbidden);
+    }
+  });
 
-/**
- * 造一份**假检出**：只放预检要看的那几样。不在真仓库里改 `pnpm-lock.yaml` 验反向：本仓允许并行会话
- * 共用同一台机器，一瞬间的锁文件改动会喂给别人的门禁（同族纪律见 §13.6.2「别线的红不许为它放宽」）。
- */
-function makeFakeRepo(
-  opts: {
-    dropFiles?: Array<string>;
-    lockfileText?: string;
-    /** 改写假检出里那份 `quality-gate.ps1`（验运行器自身的形状时用）。 */
-    patchGateText?: (src: string) => string;
-  } = {},
-): { installedLock: string; root: string } {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "dep-precheck-"));
-  tmpDirs.push(root);
-  fs.mkdirSync(path.join(root, "scripts", "lockfile"), { recursive: true });
-  fs.mkdirSync(path.join(root, "scripts", "gates"), { recursive: true });
-  fs.mkdirSync(path.join(root, "scripts", "lib"), { recursive: true });
-  fs.mkdirSync(path.join(root, "node_modules", ".pnpm"), { recursive: true });
-  fs.copyFileSync(GATE_PS1, path.join(root, "scripts", "gates", "quality-gate.ps1"));
-  if (opts.patchGateText) {
-    const p = path.join(root, "scripts", "gates", "quality-gate.ps1");
-    fs.writeFileSync(p, opts.patchGateText(fs.readFileSync(p, "utf8")), "utf8");
-  }
-  fs.copyFileSync(
-    path.join(ROOT, "scripts", "gates", "quality-gate-shared.mjs"),
-    path.join(root, "scripts", "gates", "quality-gate-shared.mjs"),
-  );
-  for (const name of ["diff-cli.mjs", "lock-diff.mjs", "render-lock-diff.mjs"]) {
-    fs.copyFileSync(
-      path.join(ROOT, "scripts", "lockfile", name),
-      path.join(root, "scripts", "lockfile", name),
-    );
-  }
-  /* `diff-cli.mjs` 还 import 了 `scripts/lib/cli.mjs`（argv 读取的唯一出处）—— 假检出是
-   * 手抄的文件清单，闭包一长就会漏：漏了那份，子进程一加载就 ERR_MODULE_NOT_FOUND，
-   * 而「找不到模块」与「判出差异」在退出码上是同一形（都非 0）⇒ 判据被读成「依赖陈旧」。 */
-  for (const name of ["cli.mjs"]) {
-    fs.copyFileSync(
-      path.join(ROOT, "scripts", "lib", name),
-      path.join(root, "scripts", "lib", name),
-    );
-  }
-  const installedLock = path.join(root, "node_modules", ".pnpm", "lock.yaml");
-  fs.copyFileSync(path.join(ROOT, "node_modules", ".pnpm", "lock.yaml"), installedLock);
-  fs.writeFileSync(
-    path.join(root, "pnpm-lock.yaml"),
-    opts.lockfileText ?? fs.readFileSync(path.join(ROOT, "pnpm-lock.yaml"), "utf8"),
-    "utf8",
-  );
-  for (const rel of opts.dropFiles ?? []) {
-    fs.rmSync(path.join(root, rel), { force: true });
-  }
-  return { root, installedLock };
-}
-
-/** 跑假检出的预检：拿退出码 + 合并后的输出。 */
-function runGate(root: string): { out: string; status: number } {
-  const r = spawnSync(
-    psExe,
-    [
-      "-NoProfile",
-      "-ExecutionPolicy",
-      "Bypass",
-      "-File",
-      path.join(root, "scripts", "gates", "quality-gate.ps1"),
-      "-Mode",
-      "dependencyAudit",
-    ],
-    { cwd: root, encoding: "utf8", timeout: 180_000 },
-  );
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  return { status: r.status ?? -1, out: `${r.stdout ?? ""}${r.stderr ?? ""}` };
-}
-
-describe("预检的两种失败形态（静态）", () => {
-  /**
-   * 「不许再自己比哈希」这条**已有归属**：`tests/lockfile-diff.test.ts` 的「漂移分支接线」
-   * 那组，与 `prepare-local-run.ps1` 的同一判据放在一起。这里不再写第二份
-   * （§13.5「先查有没有更强的一条」），只钉本刀新增的那格：两种失败形态必须分开说。
-   */
-  it("「不一致」与「判不了」各有自己的 ASCII 标签（乱码环境里也能断言）", () => {
-    expect(gateSrc).toContain("[DEP-DRIFT]");
-    expect(gateSrc).toContain("[DEP-JUDGE]");
+  it("「没跑起来」有自己的 [skip] 标签，不退化成通过（同三态标签口径）", () => {
+    expect(gateSrc).toContain("[skip] 一键门禁（没跑起来");
+    // 调用前清空 $LASTEXITCODE，再判 $null —— 否则 `&` 起不来时会读到上一步留下的值
+    expect(gateSrc).toContain("$global:LASTEXITCODE = $null");
+    expect(gateSrc).toContain("if ($null -eq $LASTEXITCODE)");
   });
 });
 
-describe("diff-cli 的退出码契约（纯 Node，跨平台）", () => {
-  it("0 = 一致；1 = 判出实质差异（只改 overrides 一行也算）", () => {
-    const { root } = makeFakeRepo();
-    const same = spawnSync(
-      process.execPath,
-      [
-        LOCK_CLI,
-        "--installed",
-        path.join(ROOT, "node_modules", ".pnpm", "lock.yaml"),
-        "--root",
-        root,
-      ],
-      { encoding: "utf8" },
-    );
-    expect(same.status).toBe(0);
-
-    const real = fs.readFileSync(path.join(ROOT, "pnpm-lock.yaml"), "utf8");
-    // 只动 overrides 里的一行版本号 —— importer 表、packages/snapshots 全部原样。
-    // 这条正是 #1338 要求补的反向验证：语义比较器读的是哪一份 document、
-    // 会不会把「改了 overrides 却没重装」漏掉。
-    const mutated = driftOneOverride(real, "undici@7");
-    expect(mutated).not.toBe(real);
-    fs.writeFileSync(path.join(root, "pnpm-lock.yaml"), mutated, "utf8");
-    const diff = spawnSync(
-      process.execPath,
-      [
-        LOCK_CLI,
-        "--installed",
-        path.join(ROOT, "node_modules", ".pnpm", "lock.yaml"),
-        "--root",
-        root,
-      ],
-      { encoding: "utf8" },
-    );
-    expect(diff.status).toBe(1);
-    expect(diff.stdout).toContain("undici@7");
-  });
-
-  it("变异点由内容现取：键不在锁文件里时抛，而不是静默 no-op", () => {
-    /* 这一条钉的是上面那两处 `driftOneOverride` 的**失效形态**本身。
-     * 写死整行的夹具在依赖升级后会「找不到 → 原样返回」，用例于是造不出漂移，
-     * 而红话报的是「预检没打 [DEP-DRIFT]」—— 把人的排查方向整个带偏（实测撞过一次：
-     * #1638 把 brace-expansion@1 从 1.1.20 升到 1.1.21，同一批这条用例就红了）。 */
-    const real = fs.readFileSync(path.join(ROOT, "pnpm-lock.yaml"), "utf8");
-    expect(() => driftOneOverride(real, "no-such-package@9")).toThrow(/静默 no-op/);
-    // 反向：现存的真键必须能改出差异（不抛，且文本确实变了）。
-    const drifted = driftOneOverride(real, "undici@7");
-    expect(drifted).not.toBe(real);
-    expect(drifted).toContain("undici@7: 0.0.0");
-    expect(real).not.toContain("undici@7: 0.0.0");
-  });
-
-  it("判据内部意外 → 2（不许顶着一律退 1 被读成「依赖陈旧」）", () => {
-    const r = spawnSync(
-      process.execPath,
-      [LOCK_CLI, "--installed", path.join(ROOT, "node_modules", ".pnpm"), "--root", ROOT],
-      { encoding: "utf8" },
-    );
-    expect(r.status).toBe(2);
-    expect(`${r.stdout}${r.stderr}`).toContain("[lock-diff]");
-  });
-});
-
-describe.skipIf(!hasPs)("依赖预检真跑（Windows / 有 PowerShell 时）", () => {
-  it("当前真状态：不许停在预检（label 出现只等于进了 $Blocks 循环）", () => {
-    const { root } = makeFakeRepo();
-    const r = runGate(root);
-    expect(r.out).not.toContain("[DEP-DRIFT]");
-    expect(r.out).not.toContain("[DEP-JUDGE]");
-    // ⚠️ 这条**不是**「门禁本体跑过了」的证据：`==>` 那行 label 是脚本在调用子进程
-    // **之前**用 Write-Host 打的（`Invoke-Check` 开头），子进程起没起都会出现。
-    // #1345 的假绿正是把这条当成了那种证据。真证据在下面那条 `[dep-audit]` 用例里。
-    expect(r.out).toContain("Dependency audit ratchet");
-  });
-
-  it("实质差异：判红，且明细点名到具体哪一行变了", () => {
-    const real = fs.readFileSync(path.join(ROOT, "pnpm-lock.yaml"), "utf8");
-    const { root } = makeFakeRepo({
-      lockfileText: driftOneOverride(real, "brace-expansion@1"),
-    });
-    const r = runGate(root);
-    expect(r.status).not.toBe(0);
-    expect(r.out).toContain("[DEP-DRIFT]");
-    expect(r.out).toContain("brace-expansion@1");
-  });
-
-  it("判据本身没了：要说「判不了」，不许让人去重装", () => {
-    const { root } = makeFakeRepo({
-      dropFiles: ["scripts/lockfile/lock-diff.mjs"],
-    });
-    const r = runGate(root);
-    expect(r.out).toContain("[DEP-JUDGE]");
-    expect(r.out).not.toContain("[DEP-DRIFT]");
-  });
-
-  it("传递依赖 scripts/lib/cli.mjs 缺失：同样判 judge-broken 而不是依赖漂移", () => {
-    const { root } = makeFakeRepo({
-      dropFiles: ["scripts/lib/cli.mjs"],
-    });
-    const r = runGate(root);
-    expect(r.out).toContain("[DEP-JUDGE]");
-    expect(r.out).not.toContain("[DEP-DRIFT]");
-  });
-});
-
-/**
- * 运行器（`Invoke-Check`）的判据（ISSUE #1345）：上面管预检，这一组管门禁本体。旧代码对 `pnpm|npm|node`
- * 一律拼 `.cmd`（本机 `node.cmd` 不存在），`&` 起不来时只发非终止错误、**不写 `$LASTEXITCODE`**，于是读到
- * 预检留下的 0 ⇒ 零输出却打「通过」。同链第三层：stdout 与 `return $code` 拼成数组（实测 `Object[] ["child-marker-line", 0]`）。
- */
-const NOEXEC_MUTATION = {
-  /* 路径用 `/`（#3095）：ps1 的 `Args` 全部改成跨平台分隔符，这条变异锚点跟着同形。 */
-  from: String.raw`Cmd = "node"; Args = @("scripts/gates/check-dependency-audit.mjs")`,
-  to: 'Cmd = "node-absent-on-this-machine"; Args = @("--version")',
-};
-
-describe("运行器：命令解析与「没跑起来」（静态）", () => {
-  it("「没执行」有自己的标签（`[skip]`，与「通过」不在同一档），且不再有「对 node 也拼 .cmd」那一步", () => {
-    /* ISSUE #2506：这一档从前用 `[FAIL]` 前缀 —— 「没跑起来」与「跑了且失败」
-     * 用了同一个词。仓库的三态口径是 `0 绿 / 1 红 / 2 没跑起来`（`premerge-check.mjs`），
-     * 说「没跑起来」的那一档在屏幕上必须是 `[skip]`，与 `[ok]` / `[红]` 都分开。 */
-    expect(gateSrc).toContain("[skip] $($Block.Label)（没跑起来：命令没找到");
-    expect(gateSrc).not.toMatch(/\$Block\.Cmd -match "\^\(pnpm\|npm\|node\)\$"/);
-  });
-
-  it("变异点还在（不在这儿就整组反向用例会静默空跑）", () => {
-    expect(gateSrc).toContain(NOEXEC_MUTATION.from);
-  });
-});
-
-describe.skipIf(!hasPs)("运行器真跑：判决必须来自子进程真的执行（ISSUE #1345）", () => {
+describe.skipIf(!hasPs)("薄入口真跑（有 PowerShell 宿主时）", () => {
   it("真状态 -Mode dependencyAudit：要看见子进程自己的 [dep-audit] 标记", () => {
     // 跑**真仓库**而不是假检出：这条要钉的就是「这台机器上的真门禁真的执行了」。
     // `[dep-audit]` 前缀在脚本的三条出口（有新增/无新增/拿不到 registry）里都会打，
@@ -289,40 +78,7 @@ describe.skipIf(!hasPs)("运行器真跑：判决必须来自子进程真的执�
     // 不锁 status：真有基线外新增时它该退 1（那是 #1331 的判据），本条只问「跑没跑」。
   }, 240_000);
 
-  it("命令拼不出来：判「没跑起来」（不是红、不是通过），退非 0", () => {
-    const { root } = makeFakeRepo({
-      patchGateText: (src) => src.replace(NOEXEC_MUTATION.from, NOEXEC_MUTATION.to),
-    });
-    const r = runGate(root);
-    /* 「没跑起来」必须打在自己的那一档上：从前它与「跑了且失败」共用 `[FAIL]`，
-     * 读的人会去查一条根本没有执行过的判据的报错（ISSUE #2506）。 */
-    expect(r.out).toContain("（没跑起来：命令没找到");
-    expect(r.out).not.toContain("[ok]");
-    expect(r.status).not.toBe(0);
-  });
-
-  it("进程起来了且退非 0：判红必须来自它的退出码", () => {
-    // 与上面那条成对：一条管「没跑起来」，一条管「跑了且失败」；旧形状下**前者**被陈旧
-    // $LASTEXITCODE 读成 `[OK]`。
-    // 边界要说清：这条**不**覆盖「子进程 stdout 被并进返回值」那一半（去掉 `| Out-Host`
-    // 它照样绿，实测过）—— node 的 `Cannot find module` 走 stderr、没进函数输出流，
-    // 返回值就只剩退出码一个元素。 stdout 被吞那半由上面 `[dep-audit]` 那条钉。
-    const { root } = makeFakeRepo({
-      patchGateText: (src) =>
-        src.replace(
-          NOEXEC_MUTATION.from,
-          String.raw`Cmd = "node"; Args = @("scripts/no-such-gate.mjs")`,
-        ),
-    });
-    const r = runGate(root);
-    expect(r.out).toContain("（退出码 1）");
-    expect(r.out).not.toContain("[ok]");
-    expect(r.status).toBe(1);
-  });
-});
-
-describe.skipIf(!hasPs)("所有 .ps1 必须可解析（补上「没人解析 PowerShell」那一格）", () => {
-  it("scripts/ 与 tools/ 下的每份 .ps1 都是 0 个 ParserError", () => {
+  it("所有 .ps1 必须可解析（scripts/ 与 tools/ 全量 sweep）", () => {
     const files: Array<string> = [];
     for (const base of ["scripts", "tools"]) {
       const walk = (dir: string): void => {
@@ -339,8 +95,8 @@ describe.skipIf(!hasPs)("所有 .ps1 必须可解析（补上「没人解析 Pow
     }
     expect(files.length).toBeGreaterThan(0);
     // 一次进程内跑完所有解析：逐份 spawn 在这个仓的机器上比解析本身贵两个数量级。
-    // 路径**不转义反斜杠**：PS 的单引号串里 `\` 就是字面量，而翻倍后开头那两个 `\`
-    // 会被 .NET 当成 UNC 前缀看（同一条「PS 里 \ 不是转义符」的坑见 quality-gate.ps1）。
+    // 路径**不转义反斜杠**：单引号串里 `\` 就是字面量，而翻倍后开头那两个 `\`
+    // 会被 .NET 当成 UNC 前缀看（同一条坑见 quality-gate.ps1 的历史注释）。
     const script = files
       .map(
         (f) =>
@@ -352,6 +108,6 @@ describe.skipIf(!hasPs)("所有 .ps1 必须可解析（补上「没人解析 Pow
     const out = execFileSync(psExe, ["-NoProfile", "-Command", script], {
       encoding: "utf8",
     });
-    expect(out).not.toContain("BROKEN");
+    expect(out.trim(), `有 .ps1 解析失败：\n${out}`).toBe("");
   });
 });

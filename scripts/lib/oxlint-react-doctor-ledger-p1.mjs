@@ -5,11 +5,12 @@
  * `max-lines` 400 行（本仓硬口径，台账类也不给自己开豁免）。口径、路径的 glob 转义、
  * 清账记法与逐条读数都在那份模块的文件头与台账 §4.3 / §4.4 里，本文件只是数据。
  *
- * @type {Array<{files: Array<string>, rules: import("oxlint").DummyRuleMap}>}
+ * @type {Array<{files: Array<string>, rules: import("oxlint").DummyRuleMap, expiresOn: string}>}
  */
 export const reactDoctorLedgerOverridesPart = [
   {
     /* `js-combine-iterations`：77 份（2026-12-10 探针）。逐字路径，新增文件不继承。 */
+    expiresOn: "2027-03-31",
     files: [
       "src/app/[(]main[)]/settings/components/AppearanceSection.tsx",
       "src/app/api/feedback/publish/route.ts",
@@ -89,6 +90,7 @@ export const reactDoctorLedgerOverridesPart = [
   },
   {
     /* `no-giant-component`：52 份（2026-12-10 探针）。逐字路径，新增文件不继承。 */
+    expiresOn: "2027-03-31",
     files: [
       "src/app/[(]main[)]/settings/components/LlmLocalSection.tsx",
       "src/app/[(]main[)]/settings/components/ProviderDetail.tsx",
@@ -147,6 +149,7 @@ export const reactDoctorLedgerOverridesPart = [
   },
   {
     /* `js-set-map-lookups`：39 份（2026-12-10 探针）。逐字路径，新增文件不继承。 */
+    expiresOn: "2027-03-31",
     files: [
       "src/app/[(]main[)]/settings/components/LlmLocalSection.tsx",
       "src/components/console/ConsoleOutput.tsx",
@@ -192,6 +195,7 @@ export const reactDoctorLedgerOverridesPart = [
   },
   {
     /* `no-cramped-container-padding`：30 份（2026-12-10 探针）。逐字路径，新增文件不继承。 */
+    expiresOn: "2027-03-31",
     files: [
       "src/app/[(]main[)]/settings/components/SettingsPrimitives.tsx",
       "src/app/[(]main[)]/settings/components/UsageTestDialog.tsx",
@@ -227,6 +231,7 @@ export const reactDoctorLedgerOverridesPart = [
   },
   {
     /* `shadcn-icon-button-requires-label`：17 份（2026-12-10 探针）。逐字路径，新增文件不继承。 */
+    expiresOn: "2027-03-31",
     files: [
       "src/components/studio/film/FilmStudioShotListPanel.tsx",
       "src/components/studio/VideoQueueModal.tsx",
@@ -250,6 +255,7 @@ export const reactDoctorLedgerOverridesPart = [
   },
   {
     /* `server-sequential-independent-await`：16 份（2026-12-10 探针）。逐字路径，新增文件不继承。 */
+    expiresOn: "2027-03-31",
     files: [
       "src/components/studio/history/hooks/use-history-list.ts",
       "src/lib/comfyui/executor-cli.ts",
@@ -271,6 +277,7 @@ export const reactDoctorLedgerOverridesPart = [
   },
   {
     /* `prefer-module-scope-pure-function`：11 份（2026-12-10 探针）。逐字路径，新增文件不继承。 */
+    expiresOn: "2027-03-31",
     files: [
       "src/app/api/logs/history/route.ts",
       "src/components/studio/workflow/WorkflowCanvasDecorations.tsx",
@@ -288,6 +295,7 @@ export const reactDoctorLedgerOverridesPart = [
   },
   {
     /* `js-index-maps`：9 份（2026-12-10 探针）。逐字路径，新增文件不继承。 */
+    expiresOn: "2027-03-31",
     files: [
       "src/components/studio/history/hooks/use-history-selection.ts",
       "src/lib/comfyui/workflow-detail-io.ts",
@@ -303,6 +311,7 @@ export const reactDoctorLedgerOverridesPart = [
   },
   {
     /* `js-flatmap-filter`：8 份（2026-12-10 探针）。逐字路径，新增文件不继承。 */
+    expiresOn: "2027-03-31",
     files: [
       "src/components/studio/logs/AnsiLogText.tsx",
       "src/components/studio/workflow-library/CustomNodesSettings/hooks/use-parse-actions.ts",
@@ -317,6 +326,7 @@ export const reactDoctorLedgerOverridesPart = [
   },
   {
     /* `rerender-lazy-ref-init`：7 份（2026-12-10 探针）。逐字路径，新增文件不继承。 */
+    expiresOn: "2027-03-31",
     files: [
       "src/components/message-center/hooks/use-app-service-message-log.ts",
       "src/components/studio/workflow-library/hooks/use-generation-runner.ts",
@@ -330,6 +340,7 @@ export const reactDoctorLedgerOverridesPart = [
   },
   {
     /* `no-pass-data-to-parent`：6 份（2026-12-10 探针）。逐字路径，新增文件不继承。 */
+    expiresOn: "2027-03-31",
     files: [
       "src/components/studio/canvas/hooks/use-related-edges-highlight.ts",
       "src/components/studio/project-canvas/CanvasNode/hooks/use-workflow-io.ts",
@@ -342,6 +353,7 @@ export const reactDoctorLedgerOverridesPart = [
   },
   {
     /* `no-fetch-response-used-without-status-check`：6 份（2026-12-10 探针）。逐字路径，新增文件不继承。 */
+    expiresOn: "2027-03-31",
     files: [
       "src/components/message-center/hooks/use-app-service-message-log.ts",
       "src/lib/comfy/comfy-readiness-client.ts",
@@ -354,6 +366,7 @@ export const reactDoctorLedgerOverridesPart = [
   },
   {
     /* `no-adjust-state-on-prop-change`：6 份（2026-12-10 探针）。逐字路径，新增文件不继承。 */
+    expiresOn: "2027-03-31",
     files: [
       "src/components/studio/shell/HeavyViewGate.tsx",
       "src/components/studio/characters/hooks/use-character-paging.ts",

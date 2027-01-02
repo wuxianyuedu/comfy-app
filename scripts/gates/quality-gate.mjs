@@ -1,18 +1,16 @@
 #!/usr/bin/env node
 /**
- * quality-gate.mjs — 本地质量门禁的**跨平台**实现（规范 11.12 / 13.5）
+ * quality-gate.mjs — 本地质量门禁的**唯一实现**（跨平台；规范 11.12 / 13.5）
  *
- * 与 `scripts/gates/quality-gate.ps1` 同契约同产出：按顺序跑 typecheck / oxlint（零警告）
- * / vitest（默认排除已知基线失败），任一失败以非零退出码结束，并打印可行动的中文提示。
- * Windows 侧的双击入口（`tools/start/verify-quality.ps1`）走 `.ps1`；Linux / macOS / CI
- * 直接跑本文件（`pnpm check:all`），不需要 pwsh。
+ * 按顺序跑 typecheck / oxlint（零警告）/ vitest（默认排除已知基线失败）与其余门禁档，
+ * 任一失败以非零退出码结束，并打印可行动的中文提示。Windows 侧的 `quality-gate.ps1`
+ * 只是薄入口：把 `-Mode` 翻成 `--mode` 调本文件并透传退出码（`tools/start/verify-quality.ps1`
+ * → 它）；Linux / macOS / CI 直接跑本文件（`pnpm check:all`），不需要 PowerShell。
  *
- * ⚠️ 「同契约」指的是**门禁清单、退出码、话术形状**三份，不含两条流的分派：本文件的
- * 红行走 stderr（`emitVerdict()` 一处决定，为的是机器侧能用 `2>` 单独捞出来，
- * ISSUE #2653），而 `.ps1` 那一侧是人对着控制台看 —— 两条流落在同一屏里，分派没有消费者。
- * 因此既不要为此改 `.ps1`，也不要反过来把本文件的红行拉回 stdout。
+ * 红行走 stderr（`emitVerdict()` 一处决定，为的是机器侧能用 `2>` 单独捞出来）；
+ * 唯一实现后分派没有第二个消费者要做同样的事。
  *
- * 为什么不把口令写进文档让人手敲：门禁是**多步串联**（三条命令 + 依赖一致性预检 +
+ * 为什么不把口令写进文档让人手敲：门禁是**多步串联**（多条命令 + 依赖一致性预检 +
  * 已知基线失败排除）。写成文档就有「漏跑一步 / 顺序反了 / 只跑了自己记得的那个」的
  * 空间，而这些都不会报错——只是让绿灯变得不可信（规范 §9.2 第 3 条禁止的静默失败）。
  *
@@ -82,7 +80,7 @@ function emitVerdict({ before = [], after = [], ...verdict }) {
 function fail(message, { gate = "quality-gate", before = [], after = [] } = {}) {
   emitVerdict({ state: "red", gate, detail: message, before, after });
 }
-/** 门禁清单：与 quality-gate.ps1 的 $Blocks 一一对应（新增门禁两处同步）。 */
+/** 门禁清单（唯一出处）：Windows 薄入口 quality-gate.ps1 的 ValidateSet 与这里对账（`tests/ps1-consistency.test.ts`）。 */
 /**
  * 一档判决的登记：屏幕上念什么（`label`）、怎么起（`args`）、要不要进 `all` 那一档
  * （`run: false` = 只在显式点名时跑）。
@@ -102,8 +100,8 @@ export const GATES = {
   lint: {
     label: "ESLint zero error / zero warning",
     /* 扫描范围（白名单目录）与参数（`--max-warnings 0` / `--cache-strategy
-     * content`）收在 package.json 的 `lint` 脚本里：四个调用点（.githooks/
-     * pre-commit 第 7 步 / 本文件 / quality-gate.ps1 / CI）共用同一份命令，
+     * content`）收在 package.json 的 `lint` 脚本里：调用点（.githooks/
+     * pre-commit 第 7 步 / 本文件 / CI）共用同一份命令，
      * 各自的目录清单与参数不再各抄一遍（抄一遍就会漂移）。
      * 范围与规则面口径见 `oxlint.parity.config.mjs` 顶部那节（#3157 起只剩 oxlint 一档）；
      * 死 disable 指令那一格（ISSUE #3438）也收在那份配置的 options 里，同走这条链。 */
@@ -215,10 +213,10 @@ export const GATES = {
    * 判的是「谁有权不进类型判决面」，与 `typecheck` / `check:scripts-types` 判的
    * 「还剩多少条红」是两本账（不合并的理由见判据文件头）。
    */
-  tsNocheckLedger: {
-    label: "`@ts-nocheck` ledger (bidirectional: new escape / stale entry / missing reason)",
-    args: ["./check-ts-nocheck-ledger.cjs"],
-  },
+  // oxfmt-ignore
+  tsNocheckLedger: { label: "`@ts-nocheck` ledger (bidirectional: new escape / stale entry / missing reason)", args: ["./check-ts-nocheck-ledger.cjs"] },
+  // oxfmt-ignore
+  exemptionExpiry: { label: "Exemption ledger expiry (expired / missing due date fails)", args: ["./check-exemption-expiry.mjs"] },
   /**
    * **client chunk 体积预算**（ISSUE #1781，规范 §13.5.4）。
    *
@@ -374,7 +372,7 @@ export const GATES = {
    * 「有执行者」（那条判据连注释里的脚本名都收，`run: false` 也拦不住它），
    * 而真正的问题是另一样 —— 链上看不见它。两种写法跑同一条命令
    * （`package.json` 的 `check:lint:recompute` 就是 `node scripts/gates/recompute-lint.mjs`），
-   * 所以这里换成显式形态，与 `quality-gate.ps1` 的 `Args` 那一行逐字对齐。
+   * 所以这里换成显式形态，与 `GATES` 的其余格子同构（Windows 薄入口已不再有独立 `Args` 行）。
    */
   lintRecompute: {
     label: "Full lint recompute (this checkout + clean baseline attribution)",

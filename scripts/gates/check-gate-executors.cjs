@@ -104,7 +104,7 @@ let vanishedTests = 0;
     console.error(
       `[gate-executors] 扫描面退化了：${leaks.join("、")} 被打进判据表 ——\n` +
         '  口径是「只读门禁链的**步骤行**」（钩子的 `  run "…" <命令>`、\n' +
-        "  `quality-gate.mjs` 的 `args:` 表项、`quality-gate.ps1` 的 `$Blocks`），\n" +
+        "  `quality-gate.mjs` 的 `args:` 表项），\n" +
         "  不是「读那几份文件的全文」—— 全文会把散文里的占位符举例与被 import 的\n" +
         "  执行器一起收进来。见 §13.5.12 与 `gateChainScripts()` 的注释。\n",
     );
