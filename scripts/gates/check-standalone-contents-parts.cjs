@@ -113,6 +113,8 @@ const ALLOWED_SCRIPTS = new Set([
   "lib/git-dir.mjs",
   "lib/proc/stats.cjs",
   "lib/gate.mjs", // gate.mjs: db-schema-state.mjs 迁移后静态 import 它
+  "lib/cli.mjs", // 启动编排与桌包入口迁移 scriptArgs 后静态 import 它
+  "lib/proc.mjs", // 同步跑子进程的公共运行时（dev/start/runtime-heal/standalone-runtime）
   // 桌包 standalone 运行入口与 env 装配（）：缺这份 = 载荷退回直接起 server，
   // 首启建表与运行期 env 装配（硬规则 17 不含 .env）一起失效。
   "standalone-runtime.mjs",
