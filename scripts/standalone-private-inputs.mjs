@@ -393,11 +393,10 @@ export const RUNTIME_SCRIPTS = [
   "renderer/blender/assets/vrm/vrm1_constraint_twist.vrm",
   "renderer/blender/addons/VRM_Addon_for_Blender-4_10_5.zip",
 ];
-RUNTIME_SCRIPTS.push("launcher-core/storage-preflight.mjs", "launcher-core/storage-root.mjs");
-RUNTIME_SCRIPTS.push("db/backup-cas.mjs", "db/backup-database.mjs", "db/backup-manifest.mjs");
-RUNTIME_SCRIPTS.push("db/backup-snapshot.mjs", "db/db-restore-swap.mjs", "db/backup-listing.mjs");
-RUNTIME_SCRIPTS.push("db/restore-marker.mjs", "db/app-data-merge-settings.mjs");
-RUNTIME_SCRIPTS.push("db/app-data-entries.mjs", "db/restore-pipeline.mjs");
+// oxfmt-ignore
+RUNTIME_SCRIPTS.push("launcher-core/storage-preflight.mjs", "launcher-core/storage-root.mjs", "db/backup-cas.mjs", "db/backup-database.mjs", "db/backup-manifest.mjs");
+// oxfmt-ignore
+RUNTIME_SCRIPTS.push("db/backup-snapshot.mjs", "db/backup-lock.mjs", "db/db-restore-swap.mjs", "db/backup-listing.mjs", "db/restore-marker.mjs", "db/app-data-merge-settings.mjs", "db/app-data-entries.mjs", "db/restore-pipeline.mjs");
 /**
  * `src-tauri/static`（= 装进安装包的 `bundle.resources`）允许的**顶层条目**。
  * 为什么这里必须是白名单而不是再列一份黑名单：`bundle.resources` 从 ISSUE #1216

@@ -456,6 +456,19 @@ describe("importBackupFromDir", () => {
     }
     expect(result.reason).toContain("读不到这个目录");
   });
+
+  it("非 db-backup-*.sqlite 命名的 .sqlite 文件不导入", () => {
+    const from = path.join(root, "from-dir");
+    fs.mkdirSync(from, { recursive: true });
+    fs.writeFileSync(path.join(from, "foo.sqlite"), "not-even-sqlite");
+    const result = importBackupFromDir(root, from, { verify: verifyBackupFile });
+    expect(result.ok, JSON.stringify(result)).toBe(true);
+    expect(result.imported).toEqual([]);
+    expect(
+      result.skipped.some((s) => s.includes("foo.sqlite") && s.includes("不是认得出的备份名")),
+    ).toBe(true);
+    expect(fs.existsSync(path.join(root, "data", "backups", "foo.sqlite"))).toBe(false);
+  });
 });
 
 describe("归档前 JSON 可读性校验", () => {

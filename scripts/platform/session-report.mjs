@@ -44,6 +44,7 @@ import { performance } from "node:perf_hooks";
 import { runGateStep } from "../launcher-core/shell.mjs";
 
 import { parseRange } from "../reformat/reformat-scan-core.mjs";
+import { readContract, readEvents } from "../devtools/ai-ledger.mjs";
 import { scriptArgs } from "../lib/cli.mjs";
 import { writeStdout } from "../lib/gate.mjs";
 
@@ -299,9 +300,67 @@ export function formatReport(input) {
   return `${lines.join("\n")}\n`;
 }
 
+/**
+ * 按任务过程账本生成汇报（`--run <taskId>` 路径，不跑验证批）。
+ *
+ * @param {string} taskId
+ * @param {Record<string, unknown> | null} contract
+ * @param {Array<Record<string, unknown>>} events
+ * @returns {string}
+ */
+export function formatRunReport(taskId, contract, events) {
+  const lines = [`# 开发汇报（任务 ${taskId}）`, ""];
+  if (contract) {
+    const allowed = contract["allowedPaths"];
+    lines.push(`- 目标：${String(contract["goal"] ?? "")}`);
+    lines.push(
+      `- 风险：${String(contract["risk"] ?? "")}（${String(contract["approval"] ?? "")}）`,
+    );
+    lines.push(`- 允许路径：${Array.isArray(allowed) ? allowed.map(String).join(" / ") : "**"}`);
+    lines.push("");
+  } else {
+    lines.push("（任务合同未找到，以下只列过程事件。）", "");
+  }
+  lines.push("## 一、过程事件时间线", "");
+  lines.push("| 时间 | 类型 | 阶段 | 结果 | 摘要 |");
+  lines.push("| --- | --- | --- | --- | --- |");
+  if (events.length === 0) {
+    lines.push("| — | — | — | — | （账本里没有事件） |");
+  }
+  for (const event of events) {
+    const summary = String(event["summary"] ?? "")
+      .replaceAll("|", String.raw`\|`)
+      .replaceAll("\n", " ");
+    lines.push(
+      `| ${String(event["ts"] ?? "")} | ${String(event["type"] ?? "")} | ${String(event["stage"] ?? "")} | ${String(event["result"] ?? "")} | ${summary} |`,
+    );
+  }
+  lines.push("", "## 二、验收项（合同）", "");
+  const acceptance =
+    contract && Array.isArray(contract["acceptance"]) ? contract["acceptance"].map(String) : [];
+  if (acceptance.length === 0) {
+    lines.push("（合同没有登记验收项。）");
+  }
+  for (const item of acceptance) {
+    lines.push(`- [ ] ${item}`);
+  }
+  lines.push(
+    "",
+    "## 三、开发总结",
+    "",
+    "<!-- 人填：这一轮做了什么、关键取舍与因果（事实在第一节，这里是判断）。 -->",
+    "",
+    "## 四、经验与可复用",
+    "",
+    "<!-- 人填：值得记录的经验、可复用的东西；沉淀去向（规范条目 / 工具 / 单子）。 -->",
+    "",
+  );
+  return `${lines.join("\n")}\n`;
+}
+
 /** 用法那一行（退 2 时打印）。 */
 const USAGE =
-  "用法：pnpm report:session --range <A>..<B> [--steps-file <path>] —— " +
+  "用法：pnpm report:session --range <A>..<B> [--steps-file <path>] 或 --run <taskId> —— " +
   "「本次」的边界必须显式给（工具不猜）。\n";
 
 /**
@@ -315,6 +374,24 @@ export function main(argv, cwd = process.cwd()) {
     const i = argv.indexOf(name);
     return i === -1 ? undefined : argv[i + 1];
   };
+  const runId = valueOf("--run");
+  if (runId) {
+    try {
+      const contract = readContract(cwd, runId);
+      const events = readEvents(cwd, runId);
+      if (!contract && events.length === 0) {
+        process.stderr.write(`[session-report] 账本里没有任务：${runId}\n${USAGE}`);
+        return 2;
+      }
+      writeStdout(formatRunReport(runId, contract, events));
+      return 0;
+    } catch (error) {
+      process.stderr.write(
+        `[session-report] --run 读不出：${error instanceof Error ? error.message : String(error)}\n${USAGE}`,
+      );
+      return 2;
+    }
+  }
   const rangeRaw = valueOf("--range");
   if (!rangeRaw) {
     process.stderr.write(USAGE);

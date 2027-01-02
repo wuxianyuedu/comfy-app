@@ -150,21 +150,35 @@ export function checkBudget(options = {}) {
     if (!changed.ok) {
       return changed;
     }
+    const mergeHead = gitText(["rev-parse", "--verify", "--quiet", "MERGE_HEAD"], root);
     /** @type {Array<{rel: string, ok: boolean, reason: string}>} */
     const violations = [];
     for (const rel of changed.files) {
-      const head = gitText(["cat-file", "-e", `HEAD:${rel}`], root);
-      const before = head.ok
-        ? baselineMetrics("HEAD", rel, root)
-        : /** @type {{ok: true, metrics: null}} */ ({ ok: true, metrics: null });
-      if (!before.ok) {
-        return before;
+      /* 合并进行中（MERGE_HEAD 在场）时基线取两侧的较大值：被并入的一侧若已超限，
+       * 解冲突时不许借「基线只取 HEAD」把挂账洗小（行数 / 字节 / 行宽三档同口径）。 */
+      let before = /** @type {{lines: number, bytes: number, maxLine: number} | null} */ (null);
+      for (const ref of mergeHead.ok ? ["HEAD", mergeHead.out.trim()] : ["HEAD"]) {
+        const side = baselineMetrics(ref, rel, root);
+        if (!side.ok) {
+          return side;
+        }
+        if (side.metrics === null) {
+          continue;
+        }
+        before =
+          before === null
+            ? side.metrics
+            : {
+                lines: Math.max(before.lines, side.metrics.lines),
+                bytes: Math.max(before.bytes, side.metrics.bytes),
+                maxLine: Math.max(before.maxLine, side.metrics.maxLine),
+              };
       }
       const current = gitText(["show", `:${rel}`], root);
       if (!current.ok) {
         return { ok: false, reason: `读不到暂存内容 :${rel}` };
       }
-      pushViolations(violations, rel, before.metrics, metricsFromText(current.out));
+      pushViolations(violations, rel, before, metricsFromText(current.out));
     }
     return { ok: true, via: "暂存面（--staged）", files: changed.files, violations };
   }
@@ -182,11 +196,7 @@ export function checkBudget(options = {}) {
           )
         : target;
     if (candidate === undefined) {
-      return {
-        ok: false,
-        reason:
-          "取不到 PR 目标 sha，也取不到要并进去的那条（origin/master / master）—— 先 fetch 再跑",
-      };
+      return { ok: false, reason: "取不到 PR 目标 sha / origin/master（先 fetch 再跑）" };
     }
     const mb = gitText(["merge-base", candidate, "HEAD"], root);
     if (!mb.ok || mb.out.trim() === "") {

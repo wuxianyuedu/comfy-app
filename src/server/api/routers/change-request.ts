@@ -3,6 +3,7 @@ import { TRPCError } from "@trpc/server";
 
 import { createTRPCRouter, authedProcedure } from "~/server/api/trpc";
 import {
+  ChangeRequestConflictError,
   decideChangeRequest,
   listChangeRequests,
   proposeHumanChange,
@@ -79,14 +80,21 @@ export const changeRequestRouter = createTRPCRouter({
   approve: authedProcedure
     .input(z.object({ id: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
-      const request = await decideChangeRequest({
-        requestId: input.id,
-        userId: ctx.user.id,
-        decision: "approve",
-        decidedBy: ctx.user.id,
-        ip: clientIp(ctx.headers),
-      });
-      return { request };
+      try {
+        const request = await decideChangeRequest({
+          requestId: input.id,
+          userId: ctx.user.id,
+          decision: "approve",
+          decidedBy: ctx.user.id,
+          ip: clientIp(ctx.headers),
+        });
+        return { request };
+      } catch (error: unknown) {
+        if (error instanceof ChangeRequestConflictError) {
+          throw new TRPCError({ code: "CONFLICT", message: error.message });
+        }
+        throw error;
+      }
     }),
 
   reject: authedProcedure
