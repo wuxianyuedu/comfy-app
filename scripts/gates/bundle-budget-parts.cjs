@@ -30,6 +30,14 @@ const BASELINE = path.join(__dirname, ".bundle-budget-baseline.json");
 const TOTALS_ENFORCED = true;
 
 /**
+ * gzip 总量的跨平台测量容差（字节）。只用于吸收同一源码在不同 OS/构建环境
+ * （Windows 本地生成基线 vs CI Linux）下 Turbopack 产物字节级差异带来的 gzip 总量
+ * 微漂移（实测恒 +98 B，文件数/raw 接近但内容哈希整体换名）。它不是预算上调：
+ * 超出该容差的增长仍然阻断；--update 仍写实测值，不把容差写进基线。
+ */
+const GZIP_CROSS_PLATFORM_SLACK_BYTES = 256;
+
+/**
  * 测量面：`next build` 产出的 client chunk 目录（Turbopack 默认链）。
  *
  * 只量 `chunks/`，**不量** `.next/static/<BUILD_ID>/` 那三个 manifest ——
@@ -456,6 +464,7 @@ module.exports = {
   ALLOW_INCREASE,
   BASELINE,
   TOTALS_ENFORCED,
+  GZIP_CROSS_PLATFORM_SLACK_BYTES,
   CHUNKS_DIR,
   CHUNK_EXT,
   MIN_CHUNKS,

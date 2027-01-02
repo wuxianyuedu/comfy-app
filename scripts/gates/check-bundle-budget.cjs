@@ -102,6 +102,7 @@ const {
   ALLOW_INCREASE,
   BASELINE,
   CHUNKS_DIR,
+  GZIP_CROSS_PLATFORM_SLACK_BYTES,
   MIN_CHUNKS,
   REPORT_ONLY,
   REV_SHAPE,
@@ -267,9 +268,15 @@ function main() {
 
   /* 判定只看**总量**（gzip / 文件数），逐文件那一档**不判**（见文件头「判定依据」）。 */
   const problems = [];
-  if (now.gzip > base.metric.gzip) {
+  const gzipOver = now.gzip - base.metric.gzip;
+  if (gzipOver > GZIP_CROSS_PLATFORM_SLACK_BYTES) {
     problems.push(
-      `gzip 总量上升：${kb(base.metric.gzip)} → ${kb(now.gzip)}（${delta(now.gzip - base.metric.gzip)}）`,
+      `gzip 总量上升：${kb(base.metric.gzip)} → ${kb(now.gzip)}（${delta(gzipOver)}，超出跨平台测量容差 ${GZIP_CROSS_PLATFORM_SLACK_BYTES} B）`,
+    );
+  } else if (gzipOver > 0) {
+    console.log(
+      `[bundle-budget] 说明：gzip 总量 +${gzipOver} B（${kb(base.metric.gzip)} → ${kb(now.gzip)}），` +
+        `在跨平台测量容差 ${GZIP_CROSS_PLATFORM_SLACK_BYTES} B 内（同源码在 Windows/CI Linux 构建产物的字节级漂移），不判红。`,
     );
   }
   /* raw 与 gzip 的关系：**gzip 才是「用户要下载多少」**，raw 是磁盘/内存形态。
