@@ -74,12 +74,23 @@ describe("失败兜底收在出口里", () => {
 });
 
 describe("视频与图片走同一个出口", () => {
-  it("视频渲染 <video>，失败同样走兜底", () => {
-    const { container } = render(<MediaThumbnail src="/a.mp4" />);
+  it("视频渲染 <video>，失败同样走兜底且文案是「视频不可用」", () => {
+    const { container } = render(<MediaThumbnail alt="片段视频" src="/a.mp4" />);
     expect(container.querySelector("video")).not.toBeNull();
     fireEvent.error(container.querySelector("video")!);
     expect(container.querySelector("video")).toBeNull();
-    expect(container.querySelector('[role="img"]')).not.toBeNull();
+    const placeholder = container.querySelector('[role="img"]');
+    expect(placeholder).not.toBeNull();
+    expect(placeholder!.textContent).toContain("视频不可用");
+    expect(placeholder!.getAttribute("aria-label")).toBe("视频不可用");
+  });
+
+  it("图片失败占位仍是「图片不可用」", () => {
+    const { container } = render(<MediaThumbnail alt="封面" src="/a.png" />);
+    fireEvent.error(container.querySelector("img")!);
+    const placeholder = container.querySelector('[role="img"]');
+    expect(placeholder?.textContent).toContain("图片不可用");
+    expect(placeholder?.getAttribute("aria-label")).toBe("图片不可用");
   });
 
   it("video 的播放相关属性都透传", () => {

@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { spawnSync } from "node:child_process";
+import { writeStdout } from "../lib/gate.mjs";
 
 /**
  * tasklist 子进程结果里本脚本用得到的形状（比 SpawnSyncReturns 宽松，便于测试注入）。
@@ -288,7 +289,7 @@ export function ensureRootShortcut(opts) {
   const platform = opts.platform ?? process.platform;
   const spawn = opts.spawn ?? spawnSync;
   const exists = opts.exists ?? fs.existsSync;
-  const log = opts.log ?? ((s) => process.stdout.write(`${s}\n`));
+  const log = opts.log ?? ((s) => writeStdout(`${s}\n`));
   const shortcut = path.join(opts.root, SHORTCUT_NAME);
 
   if (platform !== "win32") {

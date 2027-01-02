@@ -32,6 +32,8 @@ function makeRow(over: Partial<QueueRow> & Pick<QueueRow, "id" | "status">): Que
     projectId: null,
     progress: 100,
     error: null,
+    retriedAt: null,
+    retriedTaskId: null,
     ...over,
   };
 }
@@ -79,5 +81,41 @@ describe("QueueRowLine 超时终态分支", () => {
     );
     expect(screen.getByText("已取消")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /重试这一条失败任务/ })).toBeNull();
+  });
+
+  it("已重试行显示关联新任务入口并禁用重试", async () => {
+    const retry = vi.fn();
+    const openLog = vi.fn();
+    const retriedRow = makeRow({
+      id: "t-retried",
+      status: "FAILED",
+      retriedAt: "2027-01-01T00:00:00.000Z",
+      retriedTaskId: "t-new",
+    });
+    render(
+      <QueueRowLine
+        isBusy={() => false}
+        onCancel={vi.fn()}
+        onCopy={vi.fn()}
+        onMoveUp={vi.fn()}
+        onOpenFolder={vi.fn()}
+        onOpenLog={openLog}
+        onRetry={retry}
+        paramRows={[]}
+        paramsExpanded={false}
+        paramsLoading={false}
+        row={retriedRow}
+      />,
+    );
+    const retryButton = screen.getByRole("button", { name: "该任务已重试过" });
+    expect(retryButton).toHaveProperty("disabled", true);
+    await userEvent.click(retryButton);
+    expect(retry).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "已重试，查看新任务 t-new" }));
+    expect(openLog).toHaveBeenCalledWith({
+      id: "t-new",
+      status: "QUEUED",
+      workflowName: "工作流 t-retried",
+    });
   });
 });

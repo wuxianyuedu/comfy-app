@@ -20,8 +20,9 @@ export type UpdateCheckHookOptions = {
   onDirty?: (groups: Array<{ hint: string; key: string; label: string }>) => void;
 };
 
-/** 主动检测一次；返回是否真正执行（false = 请求失败/服务端未就绪）。 */
-export type CheckNow = () => Promise<boolean>;
+/** 主动检测一次；`fresh` 绕过服务端 3s 指纹缓存（手动「立即检测」用）。
+ *  返回是否真正执行（false = 请求失败/服务端未就绪）。 */
+export type CheckNow = (options?: { fresh?: boolean }) => Promise<boolean>;
 
 export function useUpdateCheck(opts: UpdateCheckHookOptions = {}): {
   checkNow: CheckNow;
@@ -38,27 +39,30 @@ export function useUpdateCheck(opts: UpdateCheckHookOptions = {}): {
     onDirtyRef.current = onDirty;
   }, [onDirty]);
 
-  const checkNow = useCallback(async (): Promise<boolean> => {
-    return runChecking(async () => {
-      const payload = await fetchUpdateCheck();
-      // 服务端尚未建立基线（首轮）或请求失败：不改变脏态、不提示。
-      if (!payload.ok || !payload.armed) {
-        return false;
-      }
-      const dirty = payload.dirty;
-      const wasDirty = wasDirtyRef.current;
-      wasDirtyRef.current = dirty;
-      /* filter+map+展开只做一次：applyResult 与 onDirty 共用同一份派生结果（E8）。 */
-      const dirtyGroups = payload.groups
-        .filter((group) => group.dirty)
-        .map((group) => ({ ...group }));
-      applyResult(dirtyGroups, dirty);
-      if (dirty && !wasDirty && onDirtyRef.current) {
-        onDirtyRef.current(dirtyGroups);
-      }
-      return true;
-    });
-  }, [applyResult, runChecking]);
+  const checkNow = useCallback<CheckNow>(
+    async (options): Promise<boolean> => {
+      return runChecking(async () => {
+        const payload = await fetchUpdateCheck(options?.fresh === true);
+        // 服务端尚未建立基线（首轮）或请求失败：不改变脏态、不提示。
+        if (!payload.ok || !payload.armed) {
+          return false;
+        }
+        const dirty = payload.dirty;
+        const wasDirty = wasDirtyRef.current;
+        wasDirtyRef.current = dirty;
+        /* filter+map+展开只做一次：applyResult 与 onDirty 共用同一份派生结果（E8）。 */
+        const dirtyGroups = payload.groups
+          .filter((group) => group.dirty)
+          .map((group) => ({ ...group }));
+        applyResult(dirtyGroups, dirty);
+        if (dirty && !wasDirty && onDirtyRef.current) {
+          onDirtyRef.current(dirtyGroups);
+        }
+        return true;
+      });
+    },
+    [applyResult, runChecking],
+  );
 
   /* 开关开启且前台时轮询，切后台暂停（与 `useComfyStats` 共用同一份实现
    * —— 此前这段逐字抄了两遍，规范 16 §16.2.4.15）。`ms: null` 表示不轮询。 */

@@ -12,11 +12,12 @@
  * 参数原样透传（便于 `pnpm check:all --mode depsUnused` 等档位复用同一份入口）；
  * 判红与自动删除一律不在这里做 —— 这一档是只读盘点。
  */
-import { spawnSync } from "node:child_process";
 import process from "node:process";
 
 import { resolveRepoRoot } from "../app-port.mjs";
 import { resolveBinEntryByName } from "../lib/package-bin-entry.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { runCommand } from "../lib/proc.mjs";
 
 const root = resolveRepoRoot();
 /* 问垫片而不是按包名正推：knip 6 的 `exports` 不暴露 `package.json`，
@@ -29,9 +30,11 @@ if (!entry) {
   process.exit(1);
 }
 
-const result = spawnSync(process.execPath, [entry, ...process.argv.slice(2)], {
+const result = runCommand(process.execPath, [entry, ...scriptArgs()], {
   cwd: root,
   stdio: "inherit",
+  timeoutMs: 0,
+  echo: false,
   env: {
     ...process.env,
     SKIP_ENV_VALIDATION: process.env["SKIP_ENV_VALIDATION"] ?? "1",

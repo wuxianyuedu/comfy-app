@@ -7,6 +7,9 @@
  * notes / platforms.{target}.{url,signature}）。本脚本只读盘上的 `bundle/` 与版本号，
  * 不构建、不重签、不猜缺失项的产物名。
  *
+ * 平台边界：官方发布与自动更新仅支持 Windows，只收集 Windows NSIS / MSI 安装包；
+ * Linux / macOS 本地构建产物不进入更新清单。
+ *
  * 用法：
  *   node scripts/build/update-manifest.mjs --out updater/latest.json
  *   node scripts/build/update-manifest.mjs --bundle-dir <dir> --base-url <url> --out <file>

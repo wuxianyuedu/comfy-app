@@ -86,11 +86,12 @@
  *   node scripts/gates/check-merged-side-loss.mjs <sha> --baseline <good-sha>   # 盘点一次提交
  *   node scripts/gates/check-merged-side-loss.mjs <sha> --baseline <good-sha> --report
  */
-import { execFileSync } from "node:child_process";
 import path from "node:path";
 import process from "node:process";
 import { findEarlierVersion, isGenerated } from "../base-check/merged-side-loss-core.mjs";
 import { historyByFile, readBlobText, resolveBlobs } from "../base-check/merged-side-loss-git.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { runCommand } from "../lib/proc.mjs";
 
 /** 一条 git 命令；失败回 `null`（取不到 ≠ 空值，调用方据此判 `2`）。
  * @param {string[]} args
@@ -100,17 +101,17 @@ import { historyByFile, readBlobText, resolveBlobs } from "../base-check/merged-
  *   是空行上下文），trim 掉一格，`apply --check` 就报 corrupt patch（ISSUE #4181）。
  * @returns {string | null} */
 function git(args, input, { trim = true } = {}) {
-  try {
-    const out = execFileSync("git", ["-c", "core.quotepath=false", ...args], {
-      encoding: "utf8",
-      stdio: input === undefined ? ["ignore", "pipe", "ignore"] : ["pipe", "pipe", "ignore"],
-      input,
-      maxBuffer: 1 << 28,
-    });
-    return trim ? out.trim() : out;
-  } catch {
+  const res = runCommand("git", ["-c", "core.quotepath=false", ...args], {
+    encoding: "utf8",
+    stdio: input === undefined ? ["ignore", "pipe", "ignore"] : ["pipe", "pipe", "ignore"],
+    ...(input === undefined ? {} : { input }),
+    maxBuffer: 1 << 28,
+    echo: false,
+  });
+  if (res.status !== 0) {
     return null;
   }
+  return trim ? res.stdout.trim() : res.stdout;
 }
 
 /** 是不是 git 检出。 */
@@ -125,14 +126,12 @@ export function inGitRepo() {
  * （实测反例 `0c38dce0` vs `af589681`）。所以这不是「可选的严格性」，是判据正确性的前提。
  * @param {string} ancestor @param {string} descendant @returns {boolean} */
 export function isAncestor(ancestor, descendant) {
-  try {
-    execFileSync("git", ["merge-base", "--is-ancestor", ancestor, descendant], {
+  return (
+    runCommand("git", ["merge-base", "--is-ancestor", ancestor, descendant], {
       stdio: ["ignore", "ignore", "ignore"],
-    });
-    return true;
-  } catch {
-    return false;
-  }
+      echo: false,
+    }).status === 0
+  );
 }
 
 /**
@@ -403,7 +402,7 @@ function optionValue(argv, key) {
 }
 
 function main() {
-  const argv = process.argv.slice(2);
+  const argv = scriptArgs();
   const reportOnly = argv.includes("--report");
   const positional = argv.filter((a, i) => {
     if (a.startsWith("--")) {

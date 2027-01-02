@@ -2,7 +2,6 @@
 /**
  * `expectTypeOf` / `assertType` 这类**类型层断言**在本仓库的唯一执行者是
  * `tsc --noEmit` —— 规范见 docs/standards/11-测试与可观测性.md §11.20。
- *
  * 为什么要有这条判据（ISSUE #1485 收尾轮）：`expectTypeOf` 是本仓库盘点
  * vitest 5 新能力时最后三条之一。它看起来「跟别的断言一样」，实测下来**完全不是**：
  *
@@ -72,9 +71,10 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { readForScan, walkForScan, vanishedNote } = require("./gate-scan-read.cjs");
+const { scriptArgs } = require("../lib/cli.mjs");
 
 const ROOT = path.resolve(__dirname, "../..");
-const REPORT_ONLY = new Set(process.argv.slice(2)).has("--report");
+const REPORT_ONLY = new Set(scriptArgs()).has("--report");
 
 /** 扫描范围：与 `vitest.config.ts` 的 `include` 同口径。 */
 const SCAN_DIRS = ["src", "tests"];

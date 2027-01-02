@@ -14,6 +14,7 @@
 //   · 只回显**动作命令**（起服务 / 装依赖 / 跑门禁 / 构建 / 探测端口·进程·工具链）。
 //     模块内部为取证而发的查询（读 HEAD、比对基线用的 `git rev-parse`）不回显：
 //     它们是被动查询、次数多、没有操作意义，回显只会把真正的动作淹掉。
+import { writeStdout } from "../lib/gate.mjs";
 
 /** 回显总开关：置 `0` 即整体静默（给需要机器解析 stdout 的场景留出口）。 */
 const ECHO_ENV = "COMFYAPP_ECHO_COMMANDS";
@@ -73,7 +74,7 @@ function echoEnabled(env) {
 export function echoCommandLine(
   command,
   args = [],
-  { label = null, sink = (text) => process.stdout.write(text), env = process.env } = {},
+  { label = null, sink = writeStdout, env = process.env } = {},
 ) {
   if (!echoEnabled(env)) {
     return null;

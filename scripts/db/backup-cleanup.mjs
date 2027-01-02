@@ -19,7 +19,7 @@ import {
 import { validateManifestShape } from "./backup-manifest.mjs";
 
 /** 读取一份快照清单并把引用哈希收进集合。 @param {string} snapshotsDir @param {string} key @param {Set<string>} referenced @returns {{ok:false,reason:string}|null} */
-function collectManifestReferences(snapshotsDir, key, referenced) {
+export function collectManifestReferences(snapshotsDir, key, referenced) {
   const manifestFile = path.join(snapshotsDir, key, BACKUP_MANIFEST_FILE);
   let raw;
   try {
@@ -80,20 +80,35 @@ function removeUnreferencedObjects(root, referenced) {
   }
   return { ok: true, removed, kept, freedBytes };
 }
-/** 显式清理备份库中未被任何快照 manifest 引用的 CAS 对象。 @param {string} root @returns {{ok:true,removed:string[],kept:number,freedBytes:number} | {ok:false,reason:string}} */
-export function cleanupUnreferencedBackupObjects(root) {
+/**
+ * 扫全部快照清单，收集被引用的对象哈希（blobs + artifacts）。
+ * 清单缺失/损坏按失败返回（保守：拿不准的宁可漏删也不错删）。
+ * @param {string} root
+ * @returns {{ok:true, referenced:Set<string>} | {ok:false, reason:string}}
+ */
+export function collectBackupManifestHashes(root) {
   const snapshotsDir = path.join(backupBaseDir(root), BACKUP_SNAPSHOTS_SUBDIR);
   const referenced = new Set();
-  if (fs.existsSync(snapshotsDir)) {
-    for (const entry of fs.readdirSync(snapshotsDir, { withFileTypes: true })) {
-      if (!entry.isDirectory()) {
-        continue;
-      }
-      const problem = collectManifestReferences(snapshotsDir, entry.name, referenced);
-      if (problem !== null) {
-        return problem;
-      }
+  if (!fs.existsSync(snapshotsDir)) {
+    return { ok: true, referenced };
+  }
+  for (const entry of fs.readdirSync(snapshotsDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) {
+      continue;
+    }
+    const problem = collectManifestReferences(snapshotsDir, entry.name, referenced);
+    if (problem !== null) {
+      return problem;
     }
   }
-  return removeUnreferencedObjects(root, referenced);
+  return { ok: true, referenced };
+}
+
+/** 显式清理备份库中未被任何快照 manifest 引用的 CAS 对象。 @param {string} root @returns {{ok:true,removed:string[],kept:number,freedBytes:number} | {ok:false,reason:string}} */
+export function cleanupUnreferencedBackupObjects(root) {
+  const refs = collectBackupManifestHashes(root);
+  if (!refs.ok) {
+    return refs;
+  }
+  return removeUnreferencedObjects(root, refs.referenced);
 }

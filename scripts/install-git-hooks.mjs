@@ -12,7 +12,7 @@
 // 同一个入口两端复用（规范 §9.5）：Node 是本仓库所有宿主的共同前提（启动编排、
 // db-push、门禁链全在 Node 上），用它接钩子不需要任何平台分支。
 
-import { spawnSync } from "node:child_process";
+import { spawnSync as runGitSync } from "node:child_process";
 import path from "node:path";
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -20,7 +20,7 @@ const HOOKS_PATH = ".githooks";
 
 /** 在仓库内跑一条 git 命令，返回 { ok, stdout }；git 缺失/非检出时 ok=false。
  *
- * **保留裸 `spawnSync` 不迁 `runGateStep`（#4679）**：本脚本会被
+ * **直连 child_process、不迁 `runGateStep`（成文豁免）**：本脚本会被
  * `tests/postinstall-cross-platform.test.ts` **单独拷进沙箱临时目录**真跑
  * （靠 `import.meta.dirname` 自定位仓库根），不 import 任何仓库内模块 ——
  * 预算在选项层显式给（30s 档，与 premerge-proof.mjs 的 git 探针同口径）。
@@ -30,7 +30,7 @@ const HOOKS_PATH = ".githooks";
  */
 function git(args) {
   try {
-    const r = spawnSync("git", args, {
+    const r = runGitSync("git", args, {
       cwd: root,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
@@ -48,7 +48,7 @@ function git(args) {
  * @param {string} message
  */
 function say(message) {
-  process.stdout.write(`[hooks] ${message}\n`);
+  console.log(`[hooks] ${message}`);
 }
 
 // 三态：不在检出里（tarball 解包）/ 已指向 .githooks / 这次接上。

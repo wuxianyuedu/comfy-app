@@ -19,6 +19,8 @@ import process from "node:process";
 
 import { runGateStep } from "../launcher-core/shell.mjs";
 import { COVERAGE_EXCLUDE, COVERAGE_INCLUDE } from "./coverage/include.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const require = createRequire(import.meta.url);
 const { globToRegExp } = require("./check-format.cjs");
@@ -369,7 +371,7 @@ export function main(argv, cwd = process.cwd()) {
         emptyDiff !== null &&
         computePatchCoverage({ diffText: emptyDiff, lcovMaps: [] }).total === 0
       ) {
-        process.stdout.write(
+        writeStdout(
           "[patch-coverage] 本次 diff 没有分母内的待覆盖代码行，且没有 coverage-patch 数据 ⇒ 无需判，退 0。\n",
         );
         return 0;
@@ -409,12 +411,12 @@ export function main(argv, cwd = process.cwd()) {
   const pct = total === 0 ? null : (covered / total) * 100;
   const missingCount = perFile.filter((f) => f.missing).length;
 
-  process.stdout.write(
+  writeStdout(
     `[patch-coverage] 分母口径：src/** ∩ coverage.include 的 .ts/.tsx` +
       "（不含 *.test.*、*.d.ts、src/generated、docs/api）；" +
       "行 = 本次 diff 新增/改动的代码行 ∩ lcov 可执行行（DA）\n",
   );
-  process.stdout.write(
+  writeStdout(
     `[patch-coverage] 改动文件 ${perFile.length} 份在分母内${
       missingCount > 0 ? `（其中 ${missingCount} 份无覆盖读数——从未被任何用例加载）` : ""
     }；改动代码行 ${total}，已覆盖 ${covered}${pct === null ? "" : ` = ${pct.toFixed(1)}%`}` +
@@ -423,27 +425,27 @@ export function main(argv, cwd = process.cwd()) {
   );
   if (outOfScope.length > 0) {
     const shown = outOfScope.slice(0, 10).join("、");
-    process.stdout.write(
+    writeStdout(
       `[patch-coverage] 另有 ${outOfScope.length} 份改动文件不在 coverage.include 量程内（不计分母）：` +
         `${shown}${outOfScope.length > 10 ? ` … 等 ${outOfScope.length} 份` : ""}\n`,
     );
   }
   const offenders = perFile.filter((f) => f.uncoveredCount > 0);
   if (offenders.length === 0) {
-    process.stdout.write("[patch-coverage] 这次 diff 的改动行全部有读数且被覆盖。\n");
+    writeStdout("[patch-coverage] 这次 diff 的改动行全部有读数且被覆盖。\n");
   } else {
-    process.stdout.write(`[patch-coverage] 未覆盖的改动行（按文件，${offenders.length} 份）：\n`);
+    writeStdout(`[patch-coverage] 未覆盖的改动行（按文件，${offenders.length} 份）：\n`);
     for (const f of offenders.slice(0, 20)) {
-      process.stdout.write(
+      writeStdout(
         `  · ${f.file}${f.missing ? "（读数缺失——未被加载）" : ""} —— 改动 ${f.changed} 行，未覆盖 ${f.uncoveredCount} 行：` +
           `${clampList(f.uncoveredLines)}\n`,
       );
     }
     if (offenders.length > 20) {
-      process.stdout.write(`  … 其余 ${offenders.length - 20} 份同理\n`);
+      writeStdout(`  … 其余 ${offenders.length - 20} 份同理\n`);
     }
   }
-  process.stdout.write(
+  writeStdout(
     `[patch-coverage] ${strictPct === null ? "未传 --strict：只出读数不判红" : `--strict ${strictPct} 在场：低于阈值判红`}
 `,
   );
@@ -457,5 +459,5 @@ export function main(argv, cwd = process.cwd()) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
-  process.exit(main(process.argv.slice(2)));
+  process.exit(main(scriptArgs()));
 }

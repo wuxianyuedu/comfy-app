@@ -2,9 +2,7 @@
 /**
  * `check-tsc-diagnostic-executors.cjs` —— **声明落后于实现**这一类 tsc 红的执行者
  * （ISSUE #1591 / 规范 docs/standards/13-提交与-code-review.md §13.5.14）。
- *
  * ## 立案现场：19 条 tsc 错落进 `master`，没有一行是行为改动
- *
  * 最近一次 `master` 上的 tsc 红是 19 条（前一轮还有 17 条）。逐条扒下来**共同根因只有一个**：
  * **声明（JSDoc / 类型注解）落后于实现** —— 代码长出了新形状，写形状的那句话没跟着长。
  *
@@ -59,9 +57,11 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { readForScan, walkForScan, vanishedNote } = require("./gate-scan-read.cjs");
+const { scriptArgs } = require("../lib/cli.mjs");
+const { writeStdout } = require("../lib/gate.mjs");
 
 const ROOT = path.resolve(__dirname, "../..");
-const ARGS = new Set(process.argv.slice(2));
+const ARGS = new Set(scriptArgs());
 const REPORT_ONLY = ARGS.has("--report");
 /**
  * `--update` = 把基线收紧到当前实测（**人的动作**，不进钩子）。
@@ -488,14 +488,14 @@ if (UPDATE) {
     }
   }
   fs.writeFileSync(LEDGER, `${JSON.stringify(doc, null, 2)}\n`);
-  process.stdout.write(
+  writeStdout(
     `[tsc-diagnostic-executors] ✓ 基线已收紧到当前实测（${(entries ?? []).length} 条）\n`,
   );
   process.exit(0);
 }
 
 if (REPORT_ONLY) {
-  process.stdout.write(
+  writeStdout(
     `类型层声明 ⇄ 执行者（${entries?.length ?? 0} 条）：\n${report
       .map((l) => `  ${l}`)
       .join("\n")}\n`,
@@ -512,7 +512,7 @@ if (problems.length > 0) {
   process.exit(1);
 }
 
-process.stdout.write(
+writeStdout(
   `类型层声明 ⇄ 执行者：${entries?.length ?? 0} 条声明的执行者都在场（零增量）\n${vanishedNote(
     vanishedScan,
   )}`,

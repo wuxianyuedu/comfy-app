@@ -19,6 +19,8 @@ vi.mock("../core/repository", async () =>
 
 const mod = await import("./executor-dispatch");
 const runner = await import("./runner-state");
+const { logger } = await import("~/lib/core/logger");
+const loggerWarn = vi.mocked(logger.warn);
 
 function isOpenWebSocket(value: unknown): value is WebSocket {
   return isRecord(value) && value["readyState"] === WebSocket.OPEN;
@@ -104,5 +106,89 @@ describe("Render Farm 领活配额接入派发", () => {
     expect(taskId).toBe("high");
     expect(repo.claimQueuedById).toHaveBeenCalledWith("high", "host");
     expect(repo.claimNextQueued).not.toHaveBeenCalled();
+  });
+
+  it("前 20 条被项目配额挡住时扩大扫描，选中第 21 条可领候选", async () => {
+    const candidates = [
+      ...Array.from({ length: 20 }, (_, index) => ({
+        id: `blocked-${String(index)}`,
+        priority: 10,
+        projectId: "p1",
+        type: "T2I",
+        userId: "u1",
+      })),
+      { id: "allowed-21", priority: 1, projectId: "p2", type: "T2I", userId: "u2" },
+    ];
+    const repo = fakeFarmRepo({
+      getFarmQuotaPolicy: vi.fn(() => Promise.resolve({ maxActiveByProject: { p1: 20 } })),
+      listActiveTaskOwners: vi.fn(() =>
+        Promise.resolve(Array.from({ length: 20 }, () => ({ projectId: "p1", userId: "u1" }))),
+      ),
+      listQueuedCandidates: vi.fn((_owner: string, take: number) =>
+        Promise.resolve(candidates.slice(0, take)),
+      ),
+    });
+    mod.configureDispatch({ taskRepo: repo, owner: "host" });
+    expect(await mod.claimAndDispatchOnce()).toBe("allowed-21");
+    expect(repo.claimQueuedById).toHaveBeenCalledWith("allowed-21", "host");
+    expect(repo.claimNextQueued).not.toHaveBeenCalled();
+  });
+
+  it("暂停期间队首视频被配额挡住时不领取后续可领生图任务", async () => {
+    const repo = fakeFarmRepo({
+      peekNextQueued: vi.fn(() => Promise.resolve({ id: "vid-1", type: "T2V" })),
+      getGenerationPauseState: vi.fn(() =>
+        Promise.resolve({ paused: true, pausedAt: new Date("2026-01-01T00:00:00Z") }),
+      ),
+      getFarmQuotaPolicy: vi.fn(() => Promise.resolve({ maxActiveByProject: { p1: 1 } })),
+      listActiveTaskOwners: vi.fn(() => Promise.resolve([{ projectId: "p1", userId: "u1" }])),
+      listQueuedCandidates: vi.fn(() =>
+        Promise.resolve([
+          { id: "vid-1", priority: 10, projectId: "p1", type: "T2V", userId: "u1" },
+          { id: "img-2", priority: 99, projectId: "p2", type: "T2I", userId: "u2" },
+        ]),
+      ),
+    });
+    mod.configureDispatch({ taskRepo: repo, owner: "host" });
+    expect(await mod.claimAndDispatchOnce()).toBeNull();
+    expect(repo.claimQueuedById).not.toHaveBeenCalled();
+    expect(repo.claimNextQueued).not.toHaveBeenCalled();
+  });
+
+  it("暂停期间队首为生图任务时整拍不领", async () => {
+    const repo = fakeFarmRepo({
+      peekNextQueued: vi.fn(() => Promise.resolve({ id: "img-1", type: "T2I" })),
+      getGenerationPauseState: vi.fn(() =>
+        Promise.resolve({ paused: true, pausedAt: new Date("2026-01-01T00:00:00Z") }),
+      ),
+    });
+    mod.configureDispatch({ taskRepo: repo, owner: "host" });
+    expect(await mod.claimAndDispatchOnce()).toBeNull();
+    expect(repo.listQueuedCandidates).not.toHaveBeenCalled();
+    expect(repo.claimQueuedById).not.toHaveBeenCalled();
+  });
+
+  it("候选扫描达到上限仍无允许项时记录可诊断 warn", async () => {
+    const blocked = Array.from({ length: 500 }, (_, index) => ({
+      id: `blocked-${String(index)}`,
+      priority: 1,
+      projectId: "p1",
+      type: "T2I",
+      userId: "u1",
+    }));
+    const repo = fakeFarmRepo({
+      getFarmQuotaPolicy: vi.fn(() => Promise.resolve({ maxActiveByProject: { p1: 500 } })),
+      listActiveTaskOwners: vi.fn(() =>
+        Promise.resolve(Array.from({ length: 500 }, () => ({ projectId: "p1", userId: "u1" }))),
+      ),
+      listQueuedCandidates: vi.fn((_owner: string, take: number) =>
+        Promise.resolve(blocked.slice(0, take)),
+      ),
+    });
+    mod.configureDispatch({ taskRepo: repo, owner: "host" });
+    loggerWarn.mockClear();
+    expect(await mod.claimAndDispatchOnce()).toBeNull();
+    expect(loggerWarn).toHaveBeenCalledWith(expect.stringContaining("上限 500"));
+    expect(repo.claimQueuedById).not.toHaveBeenCalled();
   });
 });

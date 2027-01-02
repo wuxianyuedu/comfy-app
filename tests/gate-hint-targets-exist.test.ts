@@ -97,12 +97,12 @@ const PRODUCT_ROOT_LITERALS: Array<{
   script: string;
 }> = [
   {
-    script: "scripts/gates/check-standalone-contents.cjs",
+    script: "scripts/gates/check-standalone-contents-parts.cjs",
     path: "scripts/executor-host.runtime.mjs",
     generatedBy: "scripts/build/build-executor-host.mjs",
   },
   {
-    script: "scripts/gates/check-standalone-contents.cjs",
+    script: "scripts/gates/check-standalone-contents-parts.cjs",
     path: "scripts/executor-host.build.json",
     generatedBy: "scripts/build/build-executor-host.mjs",
   },

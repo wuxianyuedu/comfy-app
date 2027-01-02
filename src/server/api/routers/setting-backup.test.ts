@@ -91,6 +91,63 @@ describe("setting.backupList", () => {
     /* 上一次恢复的读数：没恢复过就是 null（设置页据此不弹那条告警）。 */
     expect(listed.lastRestore).toBeNull();
   });
+
+  it("同秒多份备份按快照键精确下发配对，不按时刻子串误标", async () => {
+    const dir = path.join(root, BACKUP_DIR);
+    fs.mkdirSync(dir, { recursive: true });
+    for (const suffix of ["", "-2"]) {
+      const seeded = new DatabaseSync(path.join(dir, `db-backup-20261113-010000${suffix}.sqlite`));
+      try {
+        seeded.exec("CREATE TABLE t (id INTEGER PRIMARY KEY)");
+      } finally {
+        seeded.close();
+      }
+      const appDir = path.join(dir, `app-data-backup-20261113-010000${suffix}`);
+      fs.mkdirSync(appDir, { recursive: true });
+      fs.writeFileSync(path.join(appDir, "marker.txt"), suffix);
+    }
+    /* 再放一套只有 base 名字前缀匹配、但没有对应 -2 目录的干扰项 */
+    const caller = createCaller(makeCtx());
+    const listed = await caller.backupList();
+    const byName = new Map(listed.backups.map((b) => [b.name, b]));
+    expect(byName.get("db-backup-20261113-010000-2.sqlite")).toMatchObject({
+      hasAppData: true,
+      pairedAppDataDir: "app-data-backup-20261113-010000-2",
+    });
+    expect(byName.get("db-backup-20261113-010000.sqlite")).toMatchObject({
+      hasAppData: true,
+      pairedAppDataDir: "app-data-backup-20261113-010000",
+    });
+  });
+
+  it("把启动失败结果与损坏标记带回界面，且支持取消登记", async () => {
+    const caller = createCaller(makeCtx());
+    const dir = path.join(root, BACKUP_DIR);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, "restore-result.json"),
+      JSON.stringify({
+        at: new Date().toISOString(),
+        status: "failed",
+        from: "db-backup-20261113-010000.sqlite",
+        reason: "待恢复的那份备份读不通",
+      }),
+    );
+    fs.writeFileSync(path.join(dir, "restore-request.json"), "{not json");
+
+    const listed = await caller.backupList();
+    expect(listed.pending).toBeNull();
+    expect(listed.pendingMarkerError).toContain("不是合法 JSON");
+    expect(listed.lastRestoreResult).toMatchObject({
+      status: "failed",
+      reason: "待恢复的那份备份读不通",
+    });
+
+    expect((await caller.backupCancelRestore()).ok).toBe(true);
+    const after = await caller.backupList();
+    expect(after.pendingMarkerError).toBeNull();
+    expect(after.pending).toBeNull();
+  });
 });
 
 describe("setting.backupRestore", () => {
@@ -182,5 +239,21 @@ describe("落点", () => {
     }
     expect(fs.existsSync(path.join(root, BACKUP_DIR, made.name))).toBe(true);
     expect(fs.existsSync(path.join(root, made.name))).toBe(false);
+  });
+});
+
+describe("setting.backupArtifactsCheck", () => {
+  it("主动体检返回读数并写入最近一次结果", async () => {
+    const caller = createCaller(makeCtx());
+    const result = await caller.backupArtifactsCheck();
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    expect(result.status).toBe("ok");
+    expect(result.total).toBe(0);
+
+    const listed = await caller.backupList();
+    expect(listed.lastArtifactsCheck?.status).toBe("ok");
   });
 });

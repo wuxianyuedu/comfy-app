@@ -16,10 +16,11 @@
  *
  * 给的是**仓库根**（含 `scripts/` 的那一层），不是判据文件所在的目录。
  *
- * @param {string[]} argv `process.argv.slice(2)`
+ * @param {string[]} argv `scriptArgs()`
  * @param {string} defaultRoot 本检出判据所在的仓库根（调用方 `path.resolve(__dirname, "../..")`）
  * @returns {{root: string, explicit: boolean}} `explicit=true` ⇒ 这一跑被指到了另一棵树
  */
+
 function resolveGateRoot(argv, defaultRoot) {
   const i = argv.indexOf("--root");
   if (i === -1) {

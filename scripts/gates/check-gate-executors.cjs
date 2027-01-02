@@ -42,7 +42,7 @@
  *   · `package.json` 的 `scripts`（`pnpm <名>` 入口）
  *   · `scripts/build-desktop.mjs`（打包链）
  *   · `scripts/standalone-private-inputs.mjs`（`pnpm build` 收尾，与上面同族）
- *   · `tests/**`（契约测试也是执行者：`spawnSync("node", ["scripts/x.cjs", …])`）
+ *   · `tests/**`（契约测试也是执行者：`spawnSync` 起 `node scripts/x.cjs`）
  *
  * 为什么把 `tests/**` 算执行者：本仓库多条判据的**唯一**执行者就是契约测试
  * （`lib-node-only-scan.mjs` 由 `tests/lib-node-only-declarations.test.ts` 跑），

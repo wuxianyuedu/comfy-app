@@ -28,6 +28,7 @@
  * 恒退 0：它是**措辞档**，不参与判决（判决仍住在钩子里，见那里 `rc` 那一串）。
  */
 const { readFileSync } = require("node:fs");
+const { scriptArgs } = require("../lib/cli.mjs");
 const path = require("node:path");
 
 const ROOT = path.resolve(__dirname, "../..");
@@ -119,7 +120,7 @@ function summaryLines({ ran, skipped, moved, labels }) {
 }
 
 function main() {
-  const argv = process.argv.slice(2);
+  const argv = scriptArgs();
   /* 钩子路径可注入（同一个形态见 `check-tsc-artifact-hint.cjs --file`）：用例要靠它证明
    * 「标签来自被解析的那一侧」，而不是脚本里另抄了一份表。 */
   const hookPath = arg(argv, "--hook") || HOOK;

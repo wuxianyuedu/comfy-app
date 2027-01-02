@@ -298,6 +298,33 @@ describe("POST /api/materials —— 上传", () => {
     expect(disk.writeFile).toEqual([]);
   });
 
+  it("SVG 后缀 / 主动内容 / 后缀不符 → 400，且都不落盘", async () => {
+    const svgForm = uploadForm({ projectId: "proj-a", folder: "docs", name: "evil.svg" });
+    svgForm.set("file", new File(["<svg></svg>"], "evil.svg", { type: "text/plain" }));
+    expect((await postWith(svgForm)).status).toBe(400);
+
+    const htmlContent = uploadForm({ projectId: "proj-a", folder: "docs", name: "note.txt" });
+    htmlContent.set(
+      "file",
+      new File(["<!doctype html><script>alert(1)</script>"], "note.txt", { type: "text/plain" }),
+    );
+    expect((await postWith(htmlContent)).status).toBe(400);
+
+    const mismatch = uploadForm({
+      projectId: "proj-a",
+      folder: "docs",
+      name: "photo.jpg",
+      type: "image/png",
+    });
+    mismatch.set(
+      "file",
+      new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "photo.jpg", { type: "image/png" }),
+    );
+    expect((await postWith(mismatch)).status).toBe(400);
+    expect(disk.mkdir).toEqual([]);
+    expect(disk.writeFile).toEqual([]);
+  });
+
   it("超过 100MB 上限 → 400 且不落盘", async () => {
     /* 这一条不走 `new Request(body)`：multipart 序列化再解析会**重建** File，
      * 实例上顶掉的 `size` 会被真实字节数覆盖（测试里不该为了验一条上限去分配

@@ -12,6 +12,8 @@
  * 缺少 `Comfy APP.lnk` 时补一个指向该壳的快捷方式。取壳时同址取回该壳的**构建信息**
  * 附件（`ComfyAPP-shell-build-info.json`，构建时间 / commit / run / 大小 / sha256，
  * ISSUE #4056）并展示、对账 —— 不再是「拉下来不知道什么时候构建的」。
+ * 校验是落盘前置：构建信息缺失 / 不可读 / 大小或 sha256 不一致时拒绝覆盖目标 `app.exe`
+ * 与构建标记，退非 0，原有可用壳保持不变。
  *
  * ## 默认落点（与 ISSUE #3699 同口径）
  *
@@ -57,9 +59,13 @@ import {
   findRunningProcessesByImage,
   writeFileAtomic,
 } from "./fetch-daily-shell-parts.mjs";
+import { verifyBuildInfo } from "./fetch-daily-shell-verify.mjs";
 import { writeShellInputsStamp } from "../launcher-core/shell-inputs.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 export { readTokenFromConfigFiles, describeBuiltAt } from "./fetch-daily-shell-parts.mjs";
+export { verifyBuildInfo } from "./fetch-daily-shell-verify.mjs";
 export {
   RENAME_RETRY_DELAYS_MS,
   SHORTCUT_NAME,
@@ -86,7 +92,8 @@ export const DEFAULT_OUT = path.join("src-tauri", "target", "release", "app.exe"
 /**
  * 纯壳的**构建信息**附件（ISSUE #4056，与回传侧 `ci-ga-desktop-relay.mjs` 同名同义）：
  * 取壳时按同一 tag 一并取回并展示 —— 构建时间 / commit / run，并对到手字节做
- * sha256 与大小对账。附件缺席（旧包）时降级指到 Release 页，不影响壳本体。
+ * sha256 与大小对账。附件是落盘的前置条件：缺失 / 不可读 / 校验不一致时退 1，
+ * 不覆盖现有壳与构建标记。
  */
 export const BUILD_INFO_ASSET = "ComfyAPP-shell-build-info.json";
 
@@ -94,7 +101,7 @@ export const BUILD_INFO_ASSET = "ComfyAPP-shell-build-info.json";
  * @param {string[]} argv
  * @returns {{dryRun: boolean, repo: string, tag: string, asset: string, out: string, token: string, config: string | null, configOnly: boolean, forceShortcut: boolean, help: boolean}}
  */
-export function parseArgs(argv = process.argv.slice(2)) {
+export function parseArgs(argv = scriptArgs()) {
   /** @param {string} flag */
   const get = (flag) => {
     const i = argv.indexOf(flag);
@@ -223,10 +230,10 @@ export function buildDownloadUrl(ctx) {
  * @param {{argv?: string[] | undefined, env?: NodeJS.ProcessEnv | undefined, cwd?: string | undefined, fetchImpl?: typeof fetch | undefined, platform?: NodeJS.Platform | undefined, spawn?: typeof spawnSync | undefined, configPaths?: string[] | undefined, writeFile?: typeof writeFileAtomic | undefined}} io
  */
 export async function main(io = {}) {
-  const argv = io.argv ?? process.argv.slice(2);
+  const argv = io.argv ?? scriptArgs();
   const args = parseArgs(argv);
   if (args.help) {
-    process.stdout.write(`${usage()}\n`);
+    writeStdout(`${usage()}\n`);
     return 0;
   }
 
@@ -262,8 +269,8 @@ export async function main(io = {}) {
     }
     const abs = path.isAbsolute(target) ? target : path.join(root, target);
     const saved = writeTokenConfigFile({ token: written, target: abs });
-    process.stdout.write(`[fetch-daily-shell] ✓ 令牌已写入：${saved}\n`);
-    process.stdout.write(
+    writeStdout(`[fetch-daily-shell] ✓ 令牌已写入：${saved}\n`);
+    writeStdout(
       "[fetch-daily-shell] 提示：该文件在项目检出之外，勿复制进仓库/`.env`；Windows 上建议 icacls 收成仅当前用户可读。\n",
     );
     return 0;
@@ -275,21 +282,21 @@ export async function main(io = {}) {
     configPaths: io.configPaths ?? configPaths,
   });
 
-  process.stdout.write(`[fetch-daily-shell] 来源：${url}\n`);
-  process.stdout.write(`[fetch-daily-shell] 保存到：${outAbs}\n`);
-  process.stdout.write(`[fetch-daily-shell] 鉴权：${from || "无（直连）"}\n`);
+  writeStdout(`[fetch-daily-shell] 来源：${url}\n`);
+  writeStdout(`[fetch-daily-shell] 保存到：${outAbs}\n`);
+  writeStdout(`[fetch-daily-shell] 鉴权：${from || "无（直连）"}\n`);
   if (!from) {
     /* 「本地没有这个路径」是这一族最常见的卡点：路径不存在本来就是正常态，问题在于
      * 没人告诉你它在找哪儿、以及怎么建。所以无令牌时把候选清单连同存在状态一起念
      * 出来（只念路径与有无，绝不回显令牌内容）。 */
-    process.stdout.write(describeTokenCandidates(configPaths));
-    process.stdout.write(`[fetch-daily-shell] 缺令牌，先执行：${MISSING_TOKEN_HINT}\n`);
+    writeStdout(describeTokenCandidates(configPaths));
+    writeStdout(`[fetch-daily-shell] 缺令牌，先执行：${MISSING_TOKEN_HINT}\n`);
   }
 
   if (args.dryRun) {
     const shortcut = path.join(root, SHORTCUT_NAME);
     const exists = fs.existsSync(shortcut);
-    process.stdout.write(
+    writeStdout(
       `[fetch-daily-shell] dry-run：将下载并写入 ${outAbs}${process.platform === "win32" ? `；快捷方式${exists && !args.forceShortcut ? "已存在将跳过" : "将补齐"}` : ""}。\n`,
     );
     if (!from) {
@@ -354,6 +361,38 @@ export async function main(io = {}) {
     return 1;
   }
 
+  /* 构建信息：先取回构建信息并在内存里校验下载字节（大小 + sha256），
+   * 通过后才允许原子替换 app.exe 与写构建标记。缺失或不一致 ⇒ 退 1，旧壳与旧标记原样保留。 */
+  const exeSha256 = createHash("sha256").update(downloaded.bytes).digest("hex");
+  const infoUrl = buildDownloadUrl({
+    asset: BUILD_INFO_ASSET,
+    endpoint: resolveEndpoint(env),
+    repo: args.repo,
+    tag: args.tag,
+  });
+  const info = await downloadToBuffer(infoUrl, {
+    fetchImpl: io.fetchImpl ?? fetch,
+    token,
+  });
+  if (!info.ok || !("bytes" in info) || !info.bytes) {
+    process.stderr.write(
+      `[fetch-daily-shell] 构建信息获取失败（HTTP ${String(info.status)}）：${infoUrl}\n`,
+    );
+    process.stderr.write(
+      `[fetch-daily-shell] 无法校验下载的壳，已拒绝覆盖 ${outAbs}，原有可用壳与构建标记保持不变；请确认 nightly Release 带有 ${BUILD_INFO_ASSET} 后重试。\n`,
+    );
+    return 1;
+  }
+  const actual = { exeBytes: downloaded.bytes.length, exeSha256 };
+  const verified = verifyBuildInfo(info.bytes, actual);
+  if (!verified.ok) {
+    process.stderr.write(`[fetch-daily-shell] 构建信息校验失败：${verified.reason}\n`);
+    process.stderr.write(
+      `[fetch-daily-shell] 已拒绝覆盖 ${outAbs}，原有可用壳与构建标记保持不变；请等 nightly 资产与构建信息同批后重试。\n`,
+    );
+    return 1;
+  }
+
   try {
     await (io.writeFile ?? writeFileAtomic)(outAbs, downloaded.bytes);
   } catch (error) {
@@ -369,61 +408,31 @@ export async function main(io = {}) {
     }
     return 1;
   }
-  process.stdout.write(
+  writeStdout(
     `[fetch-daily-shell] ✓ 已下载 ${downloaded.bytes.length} 字节 -> ${outAbs}${downloaded.auth ? "（已鉴权）" : ""}\n`,
   );
 
-  /* 构建信息（ISSUE #4056）：取壳的人要能答出「这是什么时候、哪一笔构建」。
-   * 附件按同一 tag 同址取回；缺席（旧包）/ 读不到都不影响壳本体 —— 降级念一句
-   * 去向，不装作读过。 */
-  const exeSha256 = createHash("sha256").update(downloaded.bytes).digest("hex");
-  const infoUrl = buildDownloadUrl({
-    asset: BUILD_INFO_ASSET,
-    endpoint: resolveEndpoint(env),
-    repo: args.repo,
-    tag: args.tag,
-  });
-  const info = await downloadToBuffer(infoUrl, {
-    fetchImpl: io.fetchImpl ?? fetch,
-    token,
-  });
-  if (info.ok && "bytes" in info && info.bytes) {
-    const shown = describeBuildInfo(info.bytes, {
-      exeBytes: downloaded.bytes.length,
-      exeSha256,
-    });
-    process.stdout.write(shown.info);
-    if (shown.warn) {
-      process.stderr.write(shown.warn);
-    }
-    /* 把构建标记落在壳旁边（#4722）：dev 启动前的自动更新要靠它判断远端是否更新。
-       写失败只提示，不影响已经到手的壳。标记在 target/ 下，不入 git。 */
-    try {
-      const stamp = path.join(path.dirname(outAbs), ".comfy-shell-build-info.json");
-      fs.writeFileSync(stamp, info.bytes);
-    } catch (error) {
+  const shown = describeBuildInfo(info.bytes, actual);
+  writeStdout(shown.info);
+  /* 把构建标记落在壳旁边：dev 启动前的自动更新要靠它判断远端是否更新。
+     写失败只提示，不影响已经到手的壳。标记在 target/ 下，不入 git。 */
+  try {
+    const stamp = path.join(path.dirname(outAbs), ".comfy-shell-build-info.json");
+    fs.writeFileSync(stamp, info.bytes);
+  } catch (error) {
+    process.stderr.write(
+      `[fetch-daily-shell] 构建标记没能落盘（${error instanceof Error ? error.message : String(error)}）—— 下次启动会重新取一次壳建立基线。\n`,
+    );
+  }
+  /* 内容指纹戳记：来源是构建端随附件回传的 inputs_hash，不是本地检出重算。
+   * 附件没有该字段时保持无戳记，壳时效判据按既有口径退回 mtime。 */
+  if (verified.inputsHash) {
+    const inputsStamp = writeShellInputsStamp(outAbs, verified.inputsHash);
+    if (!inputsStamp) {
       process.stderr.write(
-        `[fetch-daily-shell] 构建标记没能落盘（${error instanceof Error ? error.message : String(error)}）—— 下次启动会重新取一次壳建立基线。\n`,
+        "[fetch-daily-shell] 壳输入内容指纹戳记没能落盘 —— 下次启动会退回按修改时间判断旧版。\n",
       );
     }
-    /* 内容指纹戳记：来源是构建端随附件回传的 inputs_hash，不是本地检出重算。
-     * 旧包没有该字段时保持无戳记，壳时效判据按既有口径退回 mtime。 */
-    if (shown.inputsHash) {
-      const inputsStamp = writeShellInputsStamp(outAbs, shown.inputsHash);
-      if (!inputsStamp) {
-        process.stderr.write(
-          "[fetch-daily-shell] 壳输入内容指纹戳记没能落盘 —— 下次启动会退回按修改时间判断旧版。\n",
-        );
-      }
-    }
-  } else if (info.status === 404) {
-    process.stdout.write(
-      `[fetch-daily-shell] 该 nightly 没带构建信息附件（${BUILD_INFO_ASSET}，功能上线前的旧包）—— 构建时间与来源以 Release 页为准。\n`,
-    );
-  } else {
-    process.stdout.write(
-      `[fetch-daily-shell] 构建信息读不到（HTTP ${String(info.status)}）—— 不影响已下载的壳；构建时间与来源以 Release 页为准。\n`,
-    );
   }
 
   const shortcutResult = ensureRootShortcut({

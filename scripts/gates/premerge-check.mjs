@@ -1,9 +1,7 @@
 #!/usr/bin/env node
 /**
  * premerge-check.mjs — 「**合并前的固定动作**」的唯一入口（规范 §13.6.2；ISSUE #1611 拍板）。
- *
  * ── 为什么要有它（而不是多写几条命令进文档）────────────────────────────
- *
  * 平台侧是 **squash 合并**、那一步**不跑本地钩子**，而 ISSUE #623 之后**已无 CI
  * 兜底**（§13.5.3）。于是「我的分支绿」到「`master` 绿」之间那一跳，此前是靠
  * **人的纪律**补的，而纪律有三种漏法：漏跑一步、顺序反了、只跑了自己记得的那条
@@ -58,7 +56,6 @@
  * 静默吞掉它，于是那句话既没生效也没报错）；`--full` 与 `--light` 同时给 ⇒ 退 2
  * （两个方向的口号同时出现 = 没人知道该跑哪一档）。
  */
-import { execFileSync } from "node:child_process";
 import path from "node:path";
 import process from "node:process";
 
@@ -76,6 +73,9 @@ import { startProgressSync } from "./progress-heartbeat.mjs";
 import { performance } from "node:perf_hooks";
 import { applyD0LightProof } from "./d0-proof.mjs";
 import { openPremergeContext, parseArgs, lastSummary } from "./premerge-check-parts.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
+import { runCommand } from "../lib/proc.mjs";
 
 export { lastSummary };
 
@@ -190,15 +190,12 @@ export function anchorMissed(label, reason) {
  * @returns {string | null}
  */
 function runGit(args, cwd) {
-  try {
-    return execFileSync("git", args, {
-      cwd,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-  } catch {
-    return null;
-  }
+  const res = runCommand("git", args, {
+    cwd,
+    stdio: ["ignore", "pipe", "ignore"],
+    echo: false,
+  });
+  return res.status === 0 ? res.stdout.trim() : null;
 }
 
 /**
@@ -456,7 +453,7 @@ async function main(argv) {
         ranInBase.add(s);
       }
       if (lightRecompute && skippedCount > 0) {
-        process.stdout.write(
+        writeStdout(
           `[premerge] --light：本段只复算本地档那几条，跳过 ${skippedCount} 条重档` +
             "（这一跳不构成全套凭证；行为面由平台那一跑兜底）\n",
         );
@@ -603,7 +600,7 @@ async function main(argv) {
   const total = combineCodes(results.map((r) => r.code));
 
   if (json) {
-    process.stdout.write(
+    writeStdout(
       `${JSON.stringify(
         {
           code: total,
@@ -638,19 +635,19 @@ async function main(argv) {
       subject: "premerge 段",
       detail,
     })) {
-      process.stdout.write(`${line}\n`);
+      writeStdout(`${line}\n`);
     }
-    process.stdout.write(r.output);
+    writeStdout(r.output);
   }
   /** @type {"ok" | "red" | "skip"} */
   const state = total === 0 ? "ok" : total === 1 ? "red" : "skip";
   const detail =
     state === "ok" ? "各段全绿" : state === "red" ? "有段红了" : "有段没跑起来（不构成证据）";
   for (const line of renderVerdict({ state, gate: "合并前复算", detail })) {
-    process.stdout.write(`\n${line}\n`);
+    writeStdout(`\n${line}\n`);
   }
   if (total !== 0) {
-    process.stdout.write(
+    writeStdout(
       "[premerge] 这一跳是「我的分支绿 → master 绿」之间唯一的判据（平台侧 squash 不跑本地钩子）。\n" +
         "[premerge] 红的那段逐条看：`yours` 改自己的代码；`baseline-red` 就地收掉或登记；\n" +
         "[premerge] 「没跑起来」先让它真能跑（多数是取不到上游引用 / 浅克隆），别当红读。\n",
@@ -689,5 +686,5 @@ function captureStdout(fn) {
 
 /* 只在被直接执行时跑 main（被 import 时只暴露纯函数给用例）。 */
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
-  main(process.argv.slice(2)).then((code) => process.exit(code));
+  main(scriptArgs()).then((code) => process.exit(code));
 }

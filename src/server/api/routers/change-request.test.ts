@@ -218,4 +218,68 @@ describe("FR-TM-04 AI 变更单与审计", () => {
     expect(update?.after).toBeTruthy();
     expect(JSON.stringify(update?.after)).toContain("shots");
   });
+
+  it("项目级 producer 成员可控制运行、提交并审批变更单，owner 与成员审计互见", async () => {
+    const PRODUCER = "producer-1";
+    seedUser(tdb, { email: "producer@test.dev", id: PRODUCER });
+    await tdb.insert(schema.teamMember).values({ addedBy: USER, userId: PRODUCER });
+    await tdb.insert(schema.teamRoleAssignment).values({
+      role: "producer",
+      scopeId: PROJ,
+      scopeType: "project",
+      userId: PRODUCER,
+    });
+    const producer = callerOf(PRODUCER);
+    const owner = callerOf();
+
+    // 运行控制：按项目行写入，owner 仍是生产行归属人
+    await producer.run.setHumanVerdict({
+      kind: "shot",
+      note: "制片通过",
+      pass: true,
+      projectId: PROJ,
+      targetId: "s1",
+    });
+    const afterRun = await productionRepository.getByProjectId(PROJ);
+    expect(afterRun?.shots).toMatchObject([{ humanVerdict: { pass: true } }]);
+    expect(afterRun?.userId).toBe(USER);
+
+    // 成员提交并审批变更单
+    const proposed = await producer.changeRequest.requestContent({
+      patch: { shots: [NEW_SHOT] },
+      projectId: PROJ,
+      reason: "制片调整分镜",
+    });
+    expect(proposed.request.status).toBe("pending");
+    const approved = await producer.changeRequest.approve({ id: proposed.request.id });
+    expect(approved.request.status).toBe("approved");
+    expect(approved.request.decidedBy).toBe(PRODUCER);
+    const afterApprove = await productionRepository.getByProjectId(PROJ);
+    expect(afterApprove?.shots).toEqual([NEW_SHOT]);
+    expect(afterApprove?.userId).toBe(USER);
+
+    // owner 再提一单，成员与 owner 都能看到双方记录与审计
+    const ownerProposal = await owner.changeRequest.requestContent({
+      projectId: PROJ,
+      reason: "owner 提案",
+      patch: { scriptMarkdown: "# 更新剧本" },
+    });
+    const ownerList = await owner.changeRequest.list({ projectId: PROJ });
+    expect(ownerList.items.map((item) => item.id)).toEqual(
+      expect.arrayContaining([proposed.request.id, ownerProposal.request.id]),
+    );
+    const producerList = await producer.changeRequest.list({ projectId: PROJ });
+    expect(producerList.items.map((item) => item.id)).toEqual(
+      expect.arrayContaining([proposed.request.id, ownerProposal.request.id]),
+    );
+
+    const producerAudit = await producer.audit.list({ projectId: PROJ });
+    const actorIds = new Set(producerAudit.items.map((item) => item.actorId));
+    expect(actorIds.has(PRODUCER)).toBe(true);
+    expect(actorIds.has(USER)).toBe(true);
+    const ownerAudit = await owner.audit.list({ projectId: PROJ });
+    const ownerActorIds = new Set(ownerAudit.items.map((item) => item.actorId));
+    expect(ownerActorIds.has(PRODUCER)).toBe(true);
+    expect(ownerActorIds.has(USER)).toBe(true);
+  });
 });

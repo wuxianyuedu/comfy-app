@@ -80,6 +80,8 @@ import {
   emptyReading,
   noteFailure,
 } from "./screen-render-parts.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 export { DEFAULT_MAX_TABS } from "./screen-render-parts.mjs";
 export { parseArgs, usage };
@@ -477,10 +479,10 @@ export function reportFileName(now = new Date()) {
  * @returns {Promise<number>} 退出码
  */
 export async function main(io = {}) {
-  const argv = io.argv ?? process.argv.slice(2);
+  const argv = io.argv ?? scriptArgs();
   const args = parseArgs(argv);
   if (args.help) {
-    process.stdout.write(`${usage()}\n`);
+    writeStdout(`${usage()}\n`);
     return 0;
   }
   const inventory = buildInventory();
@@ -513,7 +515,7 @@ export async function main(io = {}) {
   /** @type {number | null} */
   let startedPid = null;
   if (await isAppUp(origin, { fetchImpl: io.fetchImpl })) {
-    process.stdout.write(`${TAG} 复用已在跑的应用：${origin}\n`);
+    writeStdout(`${TAG} 复用已在跑的应用：${origin}\n`);
   } else {
     if (!args.startServer) {
       process.stderr.write(
@@ -522,7 +524,7 @@ export async function main(io = {}) {
       );
       return 2;
     }
-    process.stdout.write(`${TAG} 应用没在跑，正在起（scripts/dev.mjs，端口 ${String(port)}）…\n`);
+    writeStdout(`${TAG} 应用没在跑，正在起（scripts/dev.mjs，端口 ${String(port)}）…\n`);
     try {
       const started = await startDevServer({
         fetchImpl: io.fetchImpl,
@@ -531,7 +533,7 @@ export async function main(io = {}) {
         timeoutMs: args.serverTimeoutMs,
       });
       startedPid = started.pid;
-      process.stdout.write(`${TAG} 应用已就绪：${origin}\n`);
+      writeStdout(`${TAG} 应用已就绪：${origin}\n`);
     } catch (error) {
       process.stderr.write(
         `${TAG} ✗ 起应用失败：${error instanceof Error ? error.message : String(error)}\n`,
@@ -547,7 +549,7 @@ export async function main(io = {}) {
   /** @param {string} name */
   const onSeeded = (name) => {
     seededProject = name;
-    process.stdout.write(
+    writeStdout(
       `${TAG} 本地库没有项目：已按 --seed-empty-project 经应用流程建了一个空项目「${name}」（写库）。\n`,
     );
   };
@@ -575,9 +577,7 @@ export async function main(io = {}) {
     return 2;
   } finally {
     if (startedPid !== null) {
-      process.stdout.write(
-        `${TAG} 收掉自己起的应用：${reapDevServer({ pid: startedPid, root })}\n`,
-      );
+      writeStdout(`${TAG} 收掉自己起的应用：${reapDevServer({ pid: startedPid, root })}\n`);
     }
   }
   const reportPath = path.resolve(root, reportFileName());
@@ -594,16 +594,16 @@ export async function main(io = {}) {
   );
   fs.writeFileSync(reportPath, `${payload}\n`);
   if (args.json) {
-    process.stdout.write(`${payload}\n`);
+    writeStdout(`${payload}\n`);
   } else {
-    process.stdout.write(
+    writeStdout(
       `${renderReport(readings, inventory.screens.length)
         .split("\n")
         .map((line) => (line === "" ? line : `${TAG} ${line}`))
         .join("\n")}\n`,
     );
   }
-  process.stdout.write(`${TAG} 读数全文：${reportPath}\n`);
+  writeStdout(`${TAG} 读数全文：${reportPath}\n`);
   const incomplete = readings.filter(
     (reading) =>
       reading.status === "failed" || (reading.status === "probed" && reading.partial !== null),

@@ -53,9 +53,10 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { skipUnlessStagedTouches } = require("./gate-scan-read.cjs");
 const { gateFail, gatePass } = require("../ci/ci-log.mjs");
+const { scriptArgs } = require("../lib/cli.mjs");
 
 const ROOT = path.resolve(__dirname, "../..");
-const ARGS = new Set(process.argv.slice(2));
+const ARGS = new Set(scriptArgs());
 const REPORT_ONLY = ARGS.has("--report");
 const CANDIDATES = ARGS.has("--candidates");
 const STAGED = ARGS.has("--staged");

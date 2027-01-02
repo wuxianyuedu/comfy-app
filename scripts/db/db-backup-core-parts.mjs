@@ -5,6 +5,8 @@ import process from "node:process";
 /** 上一次恢复的结果落盘文件（`data/backups/last-restore.json`）：设置页据此说出
  *  「上次恢复把什么缺了」—— 换文件发生在启动链（那时还没有界面），读数只能落盘。 */
 export const RESTORE_REPORT_FILE = "last-restore.json";
+/** 产物完整性体检的落盘读数（主动入口写入，设置页读取）。 */
+export const ARTIFACTS_CHECK_REPORT_FILE = "last-artifacts-check.json";
 
 /** 保留份数（建议默认②：最近 3 份）。
  *
@@ -40,7 +42,7 @@ export function backupDir(root) {
 
 /**
  * @typedef {{ ok: true, file: string, name: string, size: number, pruned: string[],
- *   appData?: {ok:true,name:string,dir:string,files:number,bytes:number,pruned:string[]}
+ *   appData?: {ok:true,name:string,dir:string,files:number,bytes:number,pruned:string[],warnings?:string[]}
  *             | {ok:false,reason:string} | {ok:false,nothing:true},
  *   blobs?: {count:number,copied:number,skipped:number,casIncluded?:boolean,casDirPresent?:boolean,
  *            casEmpty?:{level:"info"|"warn",text:string}|null},
@@ -150,6 +152,72 @@ export function readRestoreReport(root) {
     artifactsNote: typeof record["artifactsNote"] === "string" ? record["artifactsNote"] : "",
     artifactsRestored,
     missingArtifacts: missing,
+  };
+}
+
+/** 产物体检读数落盘路径。 @param {string} root @returns {string} */
+export function artifactsCheckReportPath(root) {
+  return path.join(backupDir(root), ARTIFACTS_CHECK_REPORT_FILE);
+}
+
+/**
+ * 落盘产物完整性体检读数（只读扫描的结果）。
+ * @param {string} root
+ * @param {{status:"ok"|"missing"|"failed", total:number, missing:string[], reason?:string|null}} result
+ * @param {Date} [now]
+ * @returns {void}
+ */
+export function writeArtifactsCheckReport(root, result, now = new Date()) {
+  const file = artifactsCheckReportPath(root);
+  const report = {
+    status: result.status,
+    at: now.toISOString(),
+    total: result.total,
+    missingCount: result.missing.length,
+    missing: result.missing,
+    reason: result.reason ?? null,
+  };
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, `${JSON.stringify(report, null, 2)}\n`, "utf8");
+  } catch (error) {
+    process.stderr.write(`[db-backup] 产物体检读数没能落盘（${file}）：${messageOf(error)}\n`);
+  }
+}
+
+/**
+ * 读最近一次产物体检读数；没有 / 读不通一律 null。
+ * @param {string} root
+ * @returns {{status:string, at:string|null, total:number, missingCount:number, missing:string[], reason:string|null} | null}
+ */
+export function readArtifactsCheckReport(root) {
+  let parsed;
+  try {
+    parsed = JSON.parse(fs.readFileSync(artifactsCheckReportPath(root), "utf8"));
+  } catch {
+    return null;
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    return null;
+  }
+  const record = /** @type {Record<string, unknown>} */ (parsed);
+  const missing = Array.isArray(record["missing"])
+    ? record["missing"].filter((x) => typeof x === "string")
+    : [];
+  const total = Number.isInteger(record["total"]) ? Number(record["total"]) : 0;
+  const missingCount = Number.isInteger(record["missingCount"])
+    ? Number(record["missingCount"])
+    : missing.length;
+  const at = typeof record["at"] === "string" && record["at"] !== "" ? record["at"] : null;
+  const reason =
+    typeof record["reason"] === "string" && record["reason"] !== "" ? record["reason"] : null;
+  return {
+    status: typeof record["status"] === "string" ? record["status"] : "unknown",
+    at,
+    total,
+    missingCount,
+    missing,
+    reason,
   };
 }
 
@@ -390,7 +458,7 @@ export function listBackups(root) {
   } catch {
     return [];
   }
-  /** @type {BackupEntry[]} */
+  /** @type {(BackupEntry & { ordinal: number })[]} */
   const entries = [];
   for (const name of names) {
     const parsed = parseBackupFileName(name);
@@ -404,10 +472,22 @@ export function listBackups(root) {
     } catch {
       continue; // 恰好被轮转删掉 / 读不到：不算可选备份
     }
-    entries.push({ name, file, size, at: parsed.startedAt });
+    entries.push({ name, file, size, at: parsed.startedAt, ordinal: parsed.ordinal });
   }
-  entries.sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
-  return entries;
+  /* 与 `selectBackupsToPrune` 同一套排序：时刻新→前、同秒 ordinal 大→前、
+   * 再同按名字倒序 —— 同秒 `-2` / `-3` 多份备份的顺序才有确定性。 */
+  entries.sort((a, b) => {
+    const at = a.at ?? 0;
+    const bt = b.at ?? 0;
+    if (at !== bt) {
+      return bt - at;
+    }
+    if (a.ordinal !== b.ordinal) {
+      return b.ordinal - a.ordinal;
+    }
+    return b.name.localeCompare(a.name);
+  });
+  return entries.map(({ ordinal: _ordinal, ...entry }) => entry);
 }
 
 /**

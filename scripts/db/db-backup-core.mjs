@@ -31,14 +31,12 @@ import { DatabaseSync } from "node:sqlite";
 
 import { resolveSqlitePath } from "./db-schema-state.mjs";
 import {
-  RESTORE_MARKER,
   applyAppDataAfterSwap,
-  readRestoreRequest,
   requestRestore,
-  restoreMarkerPath,
   verifyAppDataBeforeSwap,
   verifyBackupFile,
 } from "./restore-pipeline.mjs";
+import { listBackupsWithAppData } from "./backup-listing.mjs";
 import { removeSnapshotArtifacts, restoreBackupCasObjects } from "./backup-cas.mjs";
 import { auditReferencedArtifacts, restoreBackupArtifacts } from "./backup-artifacts.mjs";
 import { cleanupUnreferencedBackupObjects } from "./backup-cleanup.mjs";
@@ -60,8 +58,17 @@ import {
   selectBackupsToPrune,
   writeRestoreReport,
 } from "./db-backup-core-parts.mjs";
+import {
+  RESTORE_MARKER,
+  clearRestoreRequest,
+  persistRestoreResult,
+  readLastRestoreResult,
+  readRestoreRequest,
+  readRestoreRequestState,
+  restoreMarkerPath,
+} from "./restore-marker.mjs";
 
-export { RESTORE_MARKER, readRestoreRequest, requestRestore, restoreMarkerPath, verifyBackupFile };
+export { RESTORE_MARKER, requestRestore, restoreMarkerPath, verifyBackupFile };
 
 export {
   BACKUP_DIR,
@@ -70,10 +77,15 @@ export {
   backupFileName,
   backupNotice,
   listBackups,
+  listBackupsWithAppData,
   parseBackupFileName,
   readRestoreReport,
   selectBackupsToPrune,
   cleanupUnreferencedBackupObjects,
+  clearRestoreRequest,
+  readLastRestoreResult,
+  readRestoreRequest,
+  readRestoreRequestState,
   restoreNotice,
 };
 
@@ -84,7 +96,7 @@ export {
  */
 
 /**
- * @typedef {{ok:true,name:string,dir:string,files:number,bytes:number,pruned:string[]}
+ * @typedef {{ok:true,name:string,dir:string,files:number,bytes:number,pruned:string[],warnings?:string[]}
  *         | {ok:false,reason:string} | {ok:false,nothing:true}} AppDataBackupResult
  * @typedef {{ ok: true, file: string, name: string, size: number, pruned: string[],
  *              appData?: AppDataBackupResult, blobs?: {count:number,copied:number,skipped:number,casIncluded?:boolean,casDirPresent?:boolean,casEmpty?:{level:"info"|"warn",text:string}|null},
@@ -503,6 +515,17 @@ export function applyPendingRestoreAtBoot(root, options = {}) {
   const notice = restoreNotice(result);
   for (const line of notice?.lines ?? []) {
     write(`[db-backup] ${line}\n`);
+  }
+  /* 把这一次的恢复结果持久化到 `data/backups/restore-result.json`，设置页据此
+   * 显示失败原因与「清除标记」出口 —— 此前失败只打一行 WARN，界面一直显示
+   * 「已登记，重启后生效」，用户看不到原因、陷入每次重启循环重试。空转不写，
+   * 免得覆盖上一次真正尝试的结果。 */
+  if (result.status !== "nothing-to-do") {
+    try {
+      persistRestoreResult(root, result);
+    } catch (error) {
+      write(`[db-backup] 写恢复结果记录失败：${messageOf(error)}\n`);
+    }
   }
   return result;
 }

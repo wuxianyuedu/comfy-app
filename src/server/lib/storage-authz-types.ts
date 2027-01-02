@@ -1,4 +1,4 @@
-import type { RbacAction, RbacRole } from "~/lib/auth/rbac";
+import type { RbacAction, RbacResource, RbacRole } from "~/lib/auth/rbac";
 import type { AssignmentRow } from "~/server/lib/rbac-enforce";
 
 export type ArtifactAccessReason =
@@ -128,7 +128,11 @@ export type StorageAuthorizer = {
     target?: { projectId?: string | null; seriesId?: string | null },
     action?: RbacAction,
   ) => ArtifactAccessDecision;
-  checkProject: (projectId: string, action?: RbacAction) => ProjectAccessDecision;
+  checkProject: (
+    projectId: string,
+    action?: RbacAction,
+    resource?: RbacResource,
+  ) => ProjectAccessDecision;
   seriesIdForProject: (projectId: string) => string | null;
 };
 

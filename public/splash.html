@@ -815,7 +815,15 @@
         const pct = Math.round(raw * 100);
 
         const label = PHASE_LABELS[phase] || phase || "启动中";
-        phaseEl.innerHTML = pct >= 100 ? "✓ " + label : '<span class="spinner"></span>' + label;
+        phaseEl.replaceChildren();
+        if (pct >= 100) {
+          phaseEl.appendChild(document.createTextNode("✓ " + label));
+        } else {
+          const spinner = document.createElement("span");
+          spinner.className = "spinner";
+          phaseEl.appendChild(spinner);
+          phaseEl.appendChild(document.createTextNode(label));
+        }
 
         // 消息区正被「窗口按钮失败」提示占用时不要被轮询顶掉：那句提示是
         // 用户「点了没反应」时唯一的解释（8 秒后自动交还进度文案）。

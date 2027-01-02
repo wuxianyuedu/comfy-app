@@ -170,6 +170,48 @@ describe("VideoViewer 缩放与平移（ISSUE #5616）", () => {
     expect(percent()).toBe("100%");
   });
 
+  it("放大后在原生视频控件上按下不启动拖拽，控件点击不被捕获吞掉", () => {
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+      callback(0);
+      return 1;
+    });
+    vi.stubGlobal("cancelAnimationFrame", () => undefined);
+    render(<VideoViewer alt="运行结果" onClose={() => undefined} src={SRC} />);
+    emitMetadata(viewerSlot()!, { width: 1280, height: 720 });
+    fireEvent.click(screen.getByLabelText("放大"));
+    const canvas = videoCanvas();
+    const video = viewerSlot()!.querySelector("video")!;
+    const content = screen.getByTestId("video-viewer-content");
+    canvas.scrollLeft = 100;
+    canvas.scrollTop = 50;
+
+    fireEvent.pointerDown(video, { button: 0, pointerId: 1, clientX: 200, clientY: 200 });
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 180, clientY: 190 });
+    fireEvent.pointerUp(canvas, { pointerId: 1 });
+
+    expect(content.style.transform).toBe("");
+    expect(canvas.scrollLeft).toBe(100);
+    expect(canvas.scrollTop).toBe(50);
+  });
+
+  it("元数据未就绪时在视频上按下也不启动拖拽", () => {
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+      callback(0);
+      return 1;
+    });
+    vi.stubGlobal("cancelAnimationFrame", () => undefined);
+    render(<VideoViewer alt="运行结果" onClose={() => undefined} src={SRC} />);
+    const canvas = videoCanvas();
+    const video = viewerSlot()!.querySelector("video")!;
+    const content = screen.getByTestId("video-viewer-content");
+
+    fireEvent.pointerDown(video, { button: 0, pointerId: 1, clientX: 200, clientY: 200 });
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 180, clientY: 190 });
+    fireEvent.pointerUp(canvas, { pointerId: 1 });
+
+    expect(content.style.transform).toBe("");
+  });
+
   it("放大后拖拽平移：拖动期只改 transform，松手才落到滚动偏移", () => {
     const frames: Array<FrameRequestCallback> = [];
     vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
@@ -201,16 +243,72 @@ describe("VideoViewer 缩放与平移（ISSUE #5616）", () => {
 });
 
 describe("ViewableVideo", () => {
-  it("默认只渲染视频缩略图（循环静音预览），点一下才出现查看器", () => {
+  it("默认只渲染视频缩略图（首帧静音预览，不自动播放循环），点一下才出现查看器", () => {
     const view = render(<ViewableVideo alt="结果视频" src={SRC} />);
     const thumb = view.container.querySelector("video");
     expect(thumb).not.toBeNull();
-    expect(thumb!.autoplay).toBe(true);
-    expect(thumb!.loop).toBe(true);
+    expect(thumb!.autoplay).toBe(false);
+    expect(thumb!.loop).toBe(false);
     expect(viewerSlot()).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "查看视频：结果视频" }));
     expect(viewerSlot()).not.toBeNull();
+  });
+
+  it("显式开启自动预览时随视口进入 / 离开暂停与恢复", () => {
+    const callbacks: Array<IntersectionObserverCallback> = [];
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(callback: IntersectionObserverCallback) {
+          callbacks.push(callback);
+        }
+        disconnect(): void {
+          return;
+        }
+        observe(): void {
+          return;
+        }
+        unobserve(): void {
+          return;
+        }
+      },
+    );
+    const play = vi.spyOn(window.HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+    const pause = vi
+      .spyOn(window.HTMLMediaElement.prototype, "pause")
+      .mockImplementation(() => undefined);
+    const view = render(<ViewableVideo alt="结果视频" autoPlay src={SRC} />);
+    const thumb = view.container.querySelector("video")!;
+    const rect = thumb.getBoundingClientRect();
+    const entry = (isIntersecting: boolean): IntersectionObserverEntry => ({
+      boundingClientRect: rect,
+      intersectionRatio: isIntersecting ? 1 : 0,
+      intersectionRect: rect,
+      isIntersecting,
+      rootBounds: null,
+      target: thumb,
+      time: 0,
+    });
+    const noop: IntersectionObserver = {
+      disconnect: () => undefined,
+      observe: () => undefined,
+      root: null,
+      rootMargin: "0px",
+      scrollMargin: "0px",
+      takeRecords: () => [],
+      thresholds: [],
+      unobserve: () => undefined,
+    };
+    const callback = callbacks.at(0);
+    if (callback === undefined) {
+      throw new Error("IntersectionObserver 未创建");
+    }
+    callback([entry(false)], noop);
+    expect(pause).toHaveBeenCalled();
+    callback([entry(true)], noop);
+    expect(play).toHaveBeenCalled();
+    vi.restoreAllMocks();
   });
 
   it("关闭查看器后缩略图还在（查看器不吞掉触发布局）", () => {

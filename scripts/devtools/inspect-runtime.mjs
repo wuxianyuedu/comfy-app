@@ -16,6 +16,8 @@ import { resolveAppPort } from "../app-port.mjs";
 import { runningAppInstances, scanPorts } from "../launcher-core/port-reap.mjs";
 import { classifyProbe, describeProbeState } from "../launcher-core/orchestrator.mjs";
 import { listeningPidsOnPort, processCommandLines } from "../launcher-core/procs.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const ROOT = process.cwd();
 
@@ -78,10 +80,7 @@ async function inspectPort(p, ownPids, sessionPids) {
 /**
  * @param {{json?:boolean, log?:(s:string)=>void}} ctx
  */
-export async function inspectRuntime({
-  json = false,
-  log = (s) => process.stdout.write(`${s}\n`),
-} = {}) {
+export async function inspectRuntime({ json = false, log = (s) => writeStdout(`${s}\n`) } = {}) {
   const port = resolveAppPort(ROOT);
   const ports = scanPorts(port);
   /** @type {{running:boolean, pids:number[], via:"port"|"session"|null}} */
@@ -125,5 +124,5 @@ async function main(argv) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = await main(process.argv.slice(2));
+  process.exitCode = await main(scriptArgs());
 }

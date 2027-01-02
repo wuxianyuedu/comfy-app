@@ -65,6 +65,8 @@ import { fileBlockedIssue } from "./ci-dependency-update-blocked-issue.mjs";
 import { checkoutBranch, pushBranch, run } from "./ci-dependency-update-git.mjs";
 import { cnbCall } from "./ci-code-scanning-triage-platform.mjs";
 import { findPullForBranch } from "../ship/ship-core.mjs";
+import { isMainModule, scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 /** 三态退码与仓内其余档同口径（`0` 有结论 / `1` 该写的没写成 / `2` 没拿到读数）。 */
 export const CODE = { DONE: 0, WRITE_FAILED: 1, NO_FACT: 2 };
@@ -89,7 +91,7 @@ function redact(text) {
 
 /** @param {string} line 日志一行 @returns {void} */
 function log(line) {
-  process.stdout.write(`${redact(line)}\n`);
+  writeStdout(`${redact(line)}\n`);
 }
 
 /**
@@ -404,7 +406,7 @@ export async function main(io) {
 
 /**
  * 极简旗标解析（只认三枚，别的一律忽略 —— 这一格没有需要防错的输入面）。
- * @param {string[]} argv `process.argv.slice(2)`
+ * @param {string[]} argv `scriptArgs()`
  * @returns {{dryRun: boolean, npmFile?: string | undefined, cargoFile?: string | undefined}}
  */
 export function parseArgs(argv) {
@@ -425,14 +427,11 @@ export function parseArgs(argv) {
   return args;
 }
 
-const invokedDirectly =
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
-  process.argv[1] !== undefined &&
-  path.resolve(process.argv[1]) === path.resolve(import.meta.filename);
+const invokedDirectly = isMainModule(import.meta.url);
 
 if (invokedDirectly) {
   const code = await main({
-    argv: process.argv.slice(2),
+    argv: scriptArgs(),
     env: process.env,
     fetchImpl: fetch,
   });

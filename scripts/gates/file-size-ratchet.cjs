@@ -19,7 +19,7 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
-const { spawnSync } = require("node:child_process");
+const { runCommand } = require("../lib/proc.mjs");
 
 /** 纯判据：改动后该文件允许的最大行数。
  *  base ≤ recommended ⇒ 不受棘轮（返回 Infinity，可正常增长）；否则上限就是基线本身 —— **不得增长**。
@@ -48,27 +48,27 @@ function ratchetTarget(base, recommended, step) {
  *  否则优先 `merge-base HEAD origin/master`，退回 `origin/master`，再退回 `HEAD`。都取不到 → null。
  *  @param {string} [root] @returns {string|null} */
 function resolveBaseRef(root = process.cwd()) {
-  const mergeHead = spawnSync("git", ["rev-parse", "--verify", "MERGE_HEAD"], {
+  const mergeHead = runCommand("git", ["rev-parse", "--verify", "MERGE_HEAD"], {
     cwd: root,
-    encoding: "utf8",
-    timeout: 15_000,
+    timeoutMs: 15_000,
+    echo: false,
   });
   if (mergeHead.status === 0 && mergeHead.stdout.trim() !== "") {
     return mergeHead.stdout.trim();
   }
-  const mb = spawnSync("git", ["merge-base", "HEAD", "origin/master"], {
+  const mb = runCommand("git", ["merge-base", "HEAD", "origin/master"], {
     cwd: root,
-    encoding: "utf8",
-    timeout: 15_000,
+    timeoutMs: 15_000,
+    echo: false,
   });
   if (mb.status === 0 && mb.stdout.trim() !== "") {
     return mb.stdout.trim();
   }
   for (const ref of ["origin/master", "HEAD"]) {
-    const v = spawnSync("git", ["rev-parse", "--verify", ref], {
+    const v = runCommand("git", ["rev-parse", "--verify", ref], {
       cwd: root,
-      encoding: "utf8",
-      timeout: 15_000,
+      timeoutMs: 15_000,
+      echo: false,
     });
     if (v.status === 0 && v.stdout.trim() !== "") {
       return v.stdout.trim();
@@ -91,7 +91,7 @@ function changedModifiedFiles(baseRef, pathspecs, root = process.cwd()) {
     "--",
     ...pathspecs,
   ];
-  const res = spawnSync("git", args, { cwd: root, encoding: "utf8", timeout: 30_000 });
+  const res = runCommand("git", args, { cwd: root, timeoutMs: 30_000, echo: false });
   if (res.status !== 0) {
     return null;
   }
@@ -105,10 +105,10 @@ function changedModifiedFiles(baseRef, pathspecs, root = process.cwd()) {
  *  @param {string} baseRef @param {string} rel 仓库根相对 POSIX 路径 @param {string} [root]
  *  @returns {number|null} */
 function baseLineCount(baseRef, rel, root = process.cwd()) {
-  const res = spawnSync("git", ["show", `${baseRef}:${rel}`], {
+  const res = runCommand("git", ["show", `${baseRef}:${rel}`], {
     cwd: root,
-    encoding: "utf8",
-    timeout: 15_000,
+    timeoutMs: 15_000,
+    echo: false,
   });
   if (res.status !== 0) {
     return null;
@@ -130,7 +130,7 @@ function addedFiles(baseRef, pathspecs, root = process.cwd()) {
     "--",
     ...pathspecs,
   ];
-  const res = spawnSync("git", args, { cwd: root, encoding: "utf8", timeout: 30_000 });
+  const res = runCommand("git", args, { cwd: root, timeoutMs: 30_000, echo: false });
   if (res.status !== 0) {
     return null;
   }

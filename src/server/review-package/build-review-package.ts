@@ -6,6 +6,7 @@ import { readFile } from "node:fs/promises";
 import { logger } from "~/lib/core/logger";
 import { projectRepository } from "~/lib/core/repository";
 import { productionRepository } from "~/lib/core/repository-production";
+import type { RbacAction } from "~/lib/auth/rbac";
 import { artifactDiskPath } from "~/lib/media/output-paths";
 import { normalizeReviewCharacters, normalizeReviewShots } from "~/lib/review-package/review-doc";
 import { buildReviewPackage } from "~/lib/review-package/review-package";
@@ -79,21 +80,20 @@ async function readAssetMap(urls: ReadonlyArray<string>): Promise<Map<string, Ui
 export async function buildReviewPackageForProject(
   userId: string,
   projectId: string,
-  options?: { auditPath?: string; headers?: Headers },
+  options?: { auditPath?: string; headers?: Headers; requiredAction?: RbacAction },
 ): Promise<BuiltReviewPackage | null> {
-  const row =
-    (await productionRepository.getForUser(userId, projectId)) ??
-    (await productionRepository.getByProjectId(projectId));
+  const row = await productionRepository.getByProjectId(projectId);
   if (!row) {
     return null;
   }
   const headers = options?.headers ?? new Headers();
   const auditPath = options?.auditPath ?? "/reviewPackage.exportReviewPackage";
+  const requiredAction = options?.requiredAction ?? "view";
   const authorizer = await createStorageAuthzContext(userId);
-  const projectAccess = authorizer.checkProject(projectId);
+  const projectAccess = authorizer.checkProject(projectId, requiredAction, "project");
   if (!projectAccess.allowed) {
     await auditPermissionDenied({
-      action: "view",
+      action: requiredAction,
       headers,
       objectId: projectId,
       objectType: "project",
@@ -108,6 +108,7 @@ export async function buildReviewPackageForProject(
   const urls = reviewAssetUrls(row.shots, row.characters);
   for (const url of urls) {
     await enforceArtifactAccess({
+      action: requiredAction,
       auditPath,
       authorizer,
       headers,

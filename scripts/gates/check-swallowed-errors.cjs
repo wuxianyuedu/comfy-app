@@ -17,6 +17,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { stagedAddedLinesByFile } = require("./gate-scan-read.cjs");
+const { scriptArgs } = require("../lib/cli.mjs");
 
 const ROOT = path.resolve(__dirname, "..", "..");
 const SCAN_DIR = "src";
@@ -398,7 +399,7 @@ function report(files, withTests) {
  * @returns {number} 0 / 1 / 2
  */
 function main(parsed) {
-  const argv = process.argv.slice(2);
+  const argv = scriptArgs();
   const staged = argv.includes("--staged");
   const withTests = argv.includes("--with-tests");
   if (staged) {

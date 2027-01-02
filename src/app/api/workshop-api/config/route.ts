@@ -6,7 +6,11 @@
 import { type NextRequest, NextResponse } from "next/server";
 
 import { requireRequestUser } from "~/server/auth/request-user";
-import { getMaskedChannels, saveWorkshopApiSettings } from "~/lib/workshop/api-channel.server";
+import {
+  getMaskedChannels,
+  getWorkshopApiSettingsStorageIssue,
+  saveWorkshopApiSettings,
+} from "~/lib/workshop/api-channel.server";
 import { isRecord } from "~/lib/is-record";
 import { isErrorResponse, readJsonRecord } from "~/server/lib/request-body";
 import { apiErrorBody } from "~/lib/api-error";
@@ -18,7 +22,10 @@ export async function GET() {
   if (!user) {
     return unauthorizedResponse();
   }
-  return NextResponse.json({ channels: getMaskedChannels() });
+  return NextResponse.json({
+    channels: getMaskedChannels(),
+    storageIssue: getWorkshopApiSettingsStorageIssue(),
+  });
 }
 
 export async function POST(req: NextRequest) {
@@ -50,7 +57,10 @@ export async function POST(req: NextRequest) {
 
   try {
     await saveWorkshopApiSettings(patch);
-    return NextResponse.json({ channels: getMaskedChannels() });
+    return NextResponse.json({
+      channels: getMaskedChannels(),
+      storageIssue: getWorkshopApiSettingsStorageIssue(),
+    });
   } catch (error) {
     return NextResponse.json(apiErrorBody(error, "保存失败"), { status: 500 });
   }

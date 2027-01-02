@@ -14,22 +14,14 @@ import { verifyAppDataBackupDir } from "./app-data-entries.mjs";
 import { verifyBackupFile } from "./backup-database.mjs";
 import { messageOf, parseBackupFileName } from "./db-backup-core-parts.mjs";
 import { validateBackupManifest } from "./backup-manifest.mjs";
+import { restoreMarkerPath, writeJsonAtomicSync } from "./restore-marker.mjs";
 
 export { verifyBackupFile };
-
-/** 待恢复标记的文件名（落在备份目录里，与备份同一处可见）。 */
-export const RESTORE_MARKER = "restore-request.json";
 
 /** 备份目录：`<应用根>/data/backups/`（与 `db-backup-core.mjs` 的 `backupDir` 同一落点）。
  *  @param {string} root 应用根 @returns {string} */
 function backupDirOf(root) {
   return path.join(root, "data", "backups");
-}
-
-/** 待恢复标记的绝对路径。
- *  @param {string} root 应用根 @returns {string} */
-export function restoreMarkerPath(root) {
-  return path.join(backupDirOf(root), RESTORE_MARKER);
 }
 
 /**
@@ -115,16 +107,11 @@ export function requestRestore(root, name, options = {}) {
   }
   const marker = restoreMarkerPath(root);
   try {
-    fs.mkdirSync(path.dirname(marker), { recursive: true });
-    fs.writeFileSync(
-      marker,
-      `${JSON.stringify({
-        file: name,
-        at: (options.now ?? new Date()).toISOString(),
-        ...(appDataDir === null ? {} : { appDataDir }),
-      })}\n`,
-      "utf8",
-    );
+    writeJsonAtomicSync(marker, {
+      file: name,
+      at: (options.now ?? new Date()).toISOString(),
+      ...(appDataDir === null ? {} : { appDataDir }),
+    });
     return {
       ok: true,
       marker,
@@ -132,30 +119,6 @@ export function requestRestore(root, name, options = {}) {
     };
   } catch (error) {
     return { ok: false, reason: `写不了待恢复标记：${messageOf(error)}` };
-  }
-}
-
-/** 有没有待恢复的请求（读取侧只回答「哪一份」，不碰数据库）。
- *  @param {string} root 应用根
- *  @returns {{ file: string, at: string | null, appDataDir: string | null } | null} */
-export function readRestoreRequest(root) {
-  try {
-    const parsed = JSON.parse(fs.readFileSync(restoreMarkerPath(root), "utf8"));
-    const name = parsed && typeof parsed.file === "string" ? parsed.file : null;
-    if (name === null || parseBackupFileName(name) === null) {
-      return null;
-    }
-    return {
-      file: name,
-      at: typeof parsed.at === "string" ? parsed.at : null,
-      /* 同套的本机应用数据备份目录；旧标记没有这一格 ⇒ null（只恢复数据库）。 */
-      appDataDir:
-        typeof parsed.appDataDir === "string" && parsed.appDataDir.startsWith("app-data-backup-")
-          ? parsed.appDataDir
-          : null,
-    };
-  } catch {
-    return null;
   }
 }
 

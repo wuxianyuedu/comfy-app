@@ -25,16 +25,16 @@ import process from "node:process";
 import {
   APP_SETTINGS_FILE,
   MACHINE_LOCAL_APP_DATA_FILES,
-  MACHINE_LOCAL_SETTING_KEYS,
   applyAppDataEntries,
   readAppDataEntries,
   readJsonObject,
   rollbackAppData,
   verifyAppDataBackupDir,
 } from "./app-data-entries.mjs";
+import { MACHINE_LOCAL_SETTING_KEYS } from "./app-data-merge-settings.mjs";
+import { importBackupCasFromDir } from "./backup-database.mjs";
 
 export { MACHINE_LOCAL_APP_DATA_FILES, MACHINE_LOCAL_SETTING_KEYS };
-import { importBackupCasFromDir } from "./backup-database.mjs";
 
 /** 应用数据目录（相对应用根）。与 `db-backup-core.mjs` 的 `BACKUP_DIR` 同一层。 */
 export const APP_DATA_DIR = "data";
@@ -109,7 +109,7 @@ function tempDirForName(backups, name) {
  * @param {string} root 应用根
  * @param {{ name?: string, now?: Date }} [options]
  * @returns {{ ok: true, name: string, targetDir: string, tempDir: string, files: number, bytes: number,
- *              entries: { name: string, bytes: number, sha256: string }[] }
+ *              entries: { name: string, bytes: number, sha256: string }[], warnings: string[] }
  *          | { ok: false, nothing: true }
  *          | { ok: false, reason: string }}
  */
@@ -142,8 +142,19 @@ export function stageAppDataBackup(root, options = {}) {
     }
     tempDir = tempDirForName(backups, name);
     fs.mkdirSync(tempDir, { recursive: true });
+    /** @type {string[]} */
+    const warnings = [];
     let bytes = 0;
     for (const file of files) {
+      /* 归档前对可解析的 JSON 做一次可读性校验：写坏的 app-settings.json
+       * 不该被静默打进备份套 —— 如实带出告警，让人知道这份备份里哪一格坏了。 */
+      if (file.name.endsWith(".json")) {
+        try {
+          JSON.parse(fs.readFileSync(file.file, "utf8"));
+        } catch (error) {
+          warnings.push(`${file.name} 不是合法 JSON（${messageOf(error)}）`);
+        }
+      }
       const target = path.join(tempDir, file.name);
       fs.copyFileSync(file.file, target);
       bytes += fs.statSync(target).size;
@@ -162,6 +173,7 @@ export function stageAppDataBackup(root, options = {}) {
       files: files.length,
       bytes,
       entries: entries.entries,
+      warnings,
     };
   } catch (error) {
     if (tempDir !== "") {
@@ -203,7 +215,7 @@ export function discardStagedAppDataBackup(tempDir) {
  * @param {string} root 应用根
  * @param {{ now?: Date, keep?: number, name?: string, prune?: boolean }} [options]
  * @returns {{ ok: true, name: string, dir: string, files: number, bytes: number,
- *              entries: { name: string, bytes: number, sha256: string }[], pruned: string[] }
+ *              entries: { name: string, bytes: number, sha256: string }[], pruned: string[], warnings: string[] }
  *          | { ok: false, nothing: true }
  *          | { ok: false, reason: string }}
  */
@@ -227,6 +239,7 @@ export function createAppDataBackup(root, options = {}) {
     bytes: staged.bytes,
     entries: staged.entries,
     pruned,
+    warnings: staged.warnings,
   };
 }
 

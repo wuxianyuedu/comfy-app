@@ -34,11 +34,11 @@
  *
  * @module scripts/ci-mirror-retry-policy — 镜像格的超时 / 尝试上限 / 退避阶梯 / 推送墙钟预算 / 重试执行器
  */
-import { spawnSync } from "node:child_process";
 import path from "node:path";
 import process from "node:process";
 
 import { shouldRetryGitFailure } from "./ci-mirror-failure-report.mjs";
+import { runCommand } from "../lib/proc.mjs";
 
 /** 本仓检出根（`scripts/` 的上一层）—— 与主文件同一口径，git 子进程只在这里跑。 */
 const ROOT = path.resolve(import.meta.dirname, "../..");
@@ -240,27 +240,28 @@ function gitEnv() {
  */
 export function realRunGit(args, opts) {
   const timeout = opts?.timeout ?? gitTimeoutFor(args);
-  const r = spawnSync("git", args, { cwd: ROOT, encoding: "utf8", env: gitEnv(), timeout });
+  const r = runCommand("git", args, {
+    cwd: ROOT,
+    encoding: "utf8",
+    env: gitEnv(),
+    timeoutMs: timeout ?? 0,
+    echo: false,
+  });
   /* 念出来的是子命令而不是 `args[0]` —— 推送那一跳的 `args[0]` 是 `-c`。 */
   const sub = gitSubcommand(args);
-  if ((r.error ?? null) !== null || r.status === null) {
-    /* Node 把 `spawnSync` 的 `error` 标成 `Error`，而超时那一支带 `code: "ETIMEDOUT"`（类型没申出来）⇒ 按形状读一次。 */
-    const err = typeof r.error === "object" ? r.error : null;
-    const code = err !== null && "code" in err ? String(err.code) : undefined;
+  if (r.error !== null || r.status === null) {
+    const code = r.errorCode ?? undefined;
     const why =
       code === "ETIMEDOUT"
         ? `git ${sub} 超时（>${String(timeout)} ms）：这一跳没拿到任何回话 —— 是没通，不是判出的红`
         : `git ${sub} 连上都没连上：${String(r.error ?? "拿不到退出码")}`;
     return {
       code: -1,
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-      stderr: `${String(r.stderr ?? "")}\n${why}`,
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-      stdout: String(r.stdout ?? ""),
+      stderr: `${r.stderr}\n${why}`,
+      stdout: r.stdout,
     };
   }
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  return { code: r.status, stderr: String(r.stderr ?? ""), stdout: String(r.stdout ?? "") };
+  return { code: r.status, stderr: r.stderr, stdout: r.stdout };
 }
 
 /**

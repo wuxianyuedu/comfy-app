@@ -103,6 +103,7 @@ export const FilmStudioShotListPanel = ({
                   {/* Thumbnail：项目镜头有产出图则显缩略图，否则占位 */}
                   {shot.thumbnailUrl !== undefined && shot.thumbnailUrl !== "" ? (
                     <MediaThumbnail
+                      alt={`镜头缩略图：${shot.name}`}
                       className="h-12 w-14 shrink-0 rounded-md object-cover"
                       src={shot.thumbnailUrl}
                     />

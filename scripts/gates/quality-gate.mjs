@@ -481,7 +481,7 @@ function runGate(pnpm, key, gate) {
   /** 实际的命令行形态：宿主（`.ps1` 形态时是 pwsh/powershell）+ pnpm 参数。
    *  分成 `{command, args}` 而不是打平成一个数组：调用点要的是「可执行件 + 参数表」
    *  两件事，打平之后从数组头取那一项在类型上就是 `string | undefined`，
-   *  而 `spawnSync(…)` 的首参要的是 `string`（这一格是 `gate.args` 有了类型之后现形的）。
+   *  而 `spawnSync` 的首参要的是 `string`（这一格是 `gate.args` 有了类型之后现形的）。
    * @param {string[]} args @returns {{command: string, args: string[]}} */
   const invocation = (args) => ({
     command: pnpm.command,

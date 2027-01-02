@@ -10,9 +10,9 @@
  * 与 `ui/image-viewer` / `ui/video-viewer` 的分工：本 hook 只给**状态与事件**，
  * 画布元素、`.cursor-grab`、双击切换与工具栏按钮的排版仍由各自视图决定。
  *
- * 拖拽只在「内容真的超出可视区」时接管指针（`dragEnabled`）：视频查看器要保留
- * 点击画面播放 / 暂停；如果没有放大就捕获指针，播放会被拖拽手势吃掉。
- * 尺寸未知 / 视口量不到时保守放行（那时也无从判断是否超出）。
+ * 拖拽只在「内容真的超出可视区」时接管指针（`dragEnabled`）；pointerdown 落在
+ * 原生视频控件（`video[controls]`）上时一律不启动拖拽 / 不捕获指针，避免把播放 /
+ * 进度 / 音量 / 全屏的点击与拖动序列抢走（放大前后、元数据未就绪时都保留）。
  */
 
 import { useCallback, useEffect, useRef } from "react";
@@ -161,7 +161,7 @@ export function useMediaZoomPan({
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     const el = scrollerRef.current;
-    if (!dragEnabled || event.button !== 0 || !el) {
+    if (!dragEnabled || event.button !== 0 || !el || isVideoControlsTarget(event.target)) {
       return;
     }
     dragRef.current = {
@@ -235,6 +235,11 @@ export function useMediaZoomPan({
     scrollerRef: setScroller,
     zoom,
   };
+}
+
+/** pointerdown 的目标是否落在原生视频控件区域内（含视频元素本身）。 */
+function isVideoControlsTarget(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest("video[controls]") !== null;
 }
 
 /** 按滚轮方向算下一个倍数（夹取口径与 hook 内同一份）。 */

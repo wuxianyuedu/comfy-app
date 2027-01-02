@@ -6,15 +6,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-import {
-  buildIndex,
-  candidatesOf,
-  classifyPath,
-  DEFAULT_MAX,
-  PNPM_BUILTINS,
-  summarize,
-  VERDICT_LABEL,
-} from "./doc-stale-scan-core.mjs";
+import { buildIndex, DEFAULT_MAX, summarize, VERDICT_LABEL } from "./doc-stale-scan-core.mjs";
+import { scanDocRows, walkMarkdown } from "./doc-stale-scan-rows.mjs";
 import { scriptArgs } from "../lib/cli.mjs";
 import { writeStdout } from "../lib/gate.mjs";
 
@@ -31,35 +24,9 @@ export {
   summarize,
   VERDICT_LABEL,
 } from "./doc-stale-scan-core.mjs";
+export { isHistoricalDoc, scanDocRows, walkMarkdown } from "./doc-stale-scan-rows.mjs";
 
 const ROOT = process.cwd();
-const SKIP = new Set(["node_modules", ".git", ".next", "dist", "coverage", "log", "temp"]);
-
-/** @param {string} file */
-export function isHistoricalDoc(file) {
-  return file.startsWith("docs/superpowers/specs/") || file.startsWith("docs/superpowers/plans/");
-}
-
-/**
- * 递归收 md 文件。
- * @param {string} dir
- * @param {string[]} [out]
- */
-function walk(dir, out = []) {
-  for (const name of fs.readdirSync(dir)) {
-    if (SKIP.has(name)) {
-      continue;
-    }
-    const full = path.join(dir, name);
-    const st = fs.statSync(full);
-    if (st.isDirectory()) {
-      walk(full, out);
-    } else if (name.endsWith(".md")) {
-      out.push(full);
-    }
-  }
-  return out;
-}
 
 /**
  * 取某个取值型旗标的实参（`--kind` / `--max` 各一次）。
@@ -112,60 +79,26 @@ function main(argv) {
     Object.keys(JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).scripts ?? {}),
   );
   const index = kind === "path" ? buildIndex(ROOT) : null;
-  /** @type {any[]} */
-  const rows = [];
+  /** @type {Array<{rel:string, text:string}>} */
+  const docs = [];
   for (const target of roots) {
     const full = path.resolve(ROOT, target);
     if (!fs.existsSync(full)) {
       process.stderr.write(`[doc:stale-scan] ${target} 不存在 ⇒ 输入面取不到（退 2）。\n`);
       return 2;
     }
-    const files = fs.statSync(full).isDirectory() ? walk(full) : [full];
+    const files = fs.statSync(full).isDirectory() ? walkMarkdown(full) : [full];
     for (const file of files) {
-      const lines = fs.readFileSync(file, "utf8").split(/\r?\n/);
-      let heading = "";
-      lines.forEach((line, i) => {
-        const headingMatch = /^(?<marks>#{1,6})\s+(?<title>.+)$/.exec(line.trim());
-        if (headingMatch?.groups) {
-          heading = headingMatch.groups["title"] ?? "";
-        }
-        const lookahead = [];
-        for (let j = i + 1; j < Math.min(lines.length, i + 6); j += 1) {
-          const next = lines[j] ?? "";
-          if (next.trim() === "") {
-            break;
-          }
-          lookahead.push(next);
-        }
-        const sectionContext = `${heading}\n${line}\n${lookahead.join("\n")}`;
-        for (const token of candidatesOf({ text: line, kind })) {
-          /** @type {"ok" | "skip" | "pending" | "stale" | null} */
-          let verdict = null;
-          if (kind === "path" && index !== null) {
-            verdict = classifyPath(token, index, sectionContext);
-            if (
-              verdict === "stale" &&
-              isHistoricalDoc(path.relative(ROOT, file).replaceAll("\\", "/"))
-            ) {
-              verdict = "skip";
-            }
-          } else if (kind === "command") {
-            const known = scripts.has(token) || PNPM_BUILTINS.includes(token);
-            verdict = known ? "ok" : "stale";
-          }
-          rows.push({
-            file: path.relative(ROOT, file),
-            line: i + 1,
-            kind,
-            token,
-            verified: verdict === null ? null : verdict === "ok",
-            verdict,
-            context: line.trim().slice(0, 160),
-          });
-        }
+      docs.push({
+        rel: path.relative(ROOT, file).split(path.sep).join("/"),
+        text: fs.readFileSync(file, "utf8"),
       });
     }
   }
+  const rows = scanDocRows(docs, { kind, scripts, index }).map((r) => ({
+    ...r,
+    verified: r.verdict === null ? null : r.verdict === "ok",
+  }));
   const { counts, stale, pending, left } = summarize(
     rows.map((r) => ({
       file: r.file,
@@ -180,7 +113,8 @@ function main(argv) {
   } else {
     writeStdout(
       `[doc:stale-scan] ${kind}：${rows.length} 条候选（在树 ${counts.ok} · 待人工判断 ${counts.pending} · 确定过期候选 ${counts.stale} · 免判 ${counts.skip}）` +
-        "\n[doc:stale-scan] 只读探针：不自动改、不判缺陷；免判 = 非仓库路径 / 运行期生成物 / 第三方依赖 / 历史语境；逐条明细与行号用 --json。\n",
+        "\n[doc:stale-scan] 只读探针：不自动改；免判 = 非仓库路径 / 运行期生成物 / 第三方依赖 / 历史语境；逐条明细与行号用 --json。" +
+        "\n[doc:stale-scan] `--kind path` 的确定过期档已接进 `pnpm doc:check` 的硬门槛（遍历面 SCOPED_DOCS，存量清零 ⇒ 命中即红）；其余 kind 仍只出候选。\n",
     );
     if (stale.length > 0) {
       writeStdout(`▼ ${VERDICT_LABEL.stale}（按文件聚合，同类合并）\n`);

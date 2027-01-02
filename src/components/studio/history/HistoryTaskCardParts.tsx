@@ -1,11 +1,13 @@
 import { Copy, FileText, FolderOpen, FolderPlus, Maximize2, MoreHorizontal } from "lucide-react";
 import { Button } from "~/components/ui/button";
+import { Hint } from "~/components/ui/hint";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
+import { hasRetriedTask } from "~/lib/task-state";
 import type { TaskItem } from "./history-types";
 import type { STATUS_STYLE } from "./history-utils";
 
@@ -39,6 +41,9 @@ export const HistoryTaskActionBar = ({
   task: TaskItem;
   terminal: boolean;
 }) => {
+  const retried = hasRetriedTask(task.retriedTaskId);
+  const retriedTaskId =
+    typeof task.retriedTaskId === "string" && task.retriedTaskId !== "" ? task.retriedTaskId : null;
   return (
     <div className="border-border-subtle flex flex-wrap items-center gap-2 border-t px-4 py-1.5">
       <Button
@@ -112,6 +117,19 @@ export const HistoryTaskActionBar = ({
       </DropdownMenu>
 
       <div className="ml-auto flex items-center gap-1.5">
+        {retriedTaskId === null ? null : (
+          <Button
+            aria-label={`已重试，查看新任务 ${retriedTaskId}`}
+            className="text-ink-faint hover:text-primary-strong gap-1"
+            onClick={() => {
+              actions.onOpenDetail(retriedTaskId);
+            }}
+            size="xs"
+            variant="ghost"
+          >
+            已重试 → 新任务
+          </Button>
+        )}
         {st.isActive && (
           <Button
             className="rounded-lg px-2.5"
@@ -125,17 +143,24 @@ export const HistoryTaskActionBar = ({
           </Button>
         )}
         {(failed || task.status === "SUCCEEDED") && (
-          <Button
-            className="border-primary/40 text-primary-strong hover:bg-primary/10 rounded-lg border px-2.5"
-            disabled={retrying}
-            onClick={() => {
-              actions.onRetry(task);
-            }}
-            size="xs"
-            variant="ghost"
+          <Hint
+            label={
+              retried ? "该任务已重试过，请查看新任务；确需再次生成请用「复制去重投」" : undefined
+            }
+            wrap={retried}
           >
-            {retrying ? "提交中…" : "↻ 重试"}
-          </Button>
+            <Button
+              className="border-primary/40 text-primary-strong hover:bg-primary/10 rounded-lg border px-2.5"
+              disabled={retrying || retried}
+              onClick={() => {
+                actions.onRetry(task);
+              }}
+              size="xs"
+              variant="ghost"
+            >
+              {retrying ? "提交中…" : "↻ 重试"}
+            </Button>
+          </Hint>
         )}
         <Button
           className="text-ink-faint hover:text-danger-strong rounded-lg px-2.5"

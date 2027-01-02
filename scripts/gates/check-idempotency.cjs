@@ -73,6 +73,9 @@
  *
  * 退出码：0 = 通过；1 = 阻断。
  */
+const { scriptArgs } = require("../lib/cli.mjs");
+const { writeStdout } = require("../lib/gate.mjs");
+
 const fs = require("node:fs");
 
 /* 识别口径与规则本体在 `idempotency-scan.cjs`（声明层），本文件只做判定链
@@ -86,7 +89,7 @@ const {
   scanFor,
 } = require("./idempotency-scan.cjs");
 
-const ARGS = new Set(process.argv.slice(2));
+const ARGS = new Set(scriptArgs());
 const UPDATE = ARGS.has("--update");
 const REPORT_ONLY = ARGS.has("--report");
 const STAGED = ARGS.has("--staged");
@@ -168,9 +171,7 @@ function main(parsed) {
   const total = Object.values(current).reduce((sum, b) => sum + countOf(b), 0);
 
   if (JSON_OUT) {
-    process.stdout.write(
-      `${JSON.stringify({ scanned, hard: aHits, baseline: current, total }, null, 2)}\n`,
-    );
+    writeStdout(`${JSON.stringify({ scanned, hard: aHits, baseline: current, total }, null, 2)}\n`);
     return;
   }
 

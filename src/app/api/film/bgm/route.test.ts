@@ -97,6 +97,15 @@ describe("POST /api/film/bgm", () => {
     expect(writes.writeFile).toEqual([]);
   });
 
+  it("伪装后缀 / 内容与声明类型不一致 → 400，且不落盘", async () => {
+    const evilExt = await POST(reqWith(audioForm("evil.svg", "audio/mpeg")));
+    expect(evilExt.status).toBe(400);
+    const disguised = await POST(reqWith(audioForm("song.mp3", "audio/mpeg", "<svg></svg>")));
+    expect(disguised.status).toBe(400);
+    expect(writes.mkdir).toEqual([]);
+    expect(writes.writeFile).toEqual([]);
+  });
+
   it("file 字段缺失或不是文件 → 400", async () => {
     const empty = new FormData();
     empty.set("note", "hello");

@@ -27,7 +27,6 @@
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { spawnSync } from "node:child_process";
 
 import { assertAbsoluteRoot, resolveSpawnTarget, spawnInGroup } from "./launcher-core/shell.mjs";
 import { pruneTimestampedLogs } from "./launcher-core/worktree.mjs";
@@ -39,6 +38,8 @@ import {
   ensureStandaloneSchema,
 } from "./launcher-core/standalone-runtime-env.mjs";
 import { resolveAppDataDir } from "./launcher-core/app-data-dir.mjs";
+import { writeStdout } from "./lib/gate.mjs";
+import { runCommand } from "./lib/proc.mjs";
 
 /** 应用根 = 本文件所在的 `scripts/` 的上一层：standalone 载荷的四个必需件
  *  （`server.js` / `package.json` / `.next/` / `node_modules/`）都在这一层。
@@ -67,7 +68,7 @@ const HOST_SUPERVISOR_ENTRY = resolveSpawnTarget(
 
 /** @param {string} message */
 function line(message) {
-  process.stdout.write(`[standalone-runtime] ${message}\n`);
+  writeStdout(`[standalone-runtime] ${message}\n`);
 }
 
 /** @param {string} message @returns {never} */
@@ -123,13 +124,12 @@ function reapTree(pid) {
   if (!pid) {
     return;
   }
-  const run = spawnSync(process.execPath, [REAP_ENTRY_REL, String(pid), "--force"], {
-    encoding: "utf8",
+  const run = runCommand(process.execPath, [REAP_ENTRY_REL, String(pid), "--force"], {
     // 入口是相对应用根的常量：Next 会 chdir，cwd 必须显式钉住（ISSUE #3327）。
     cwd: APP_ROOT,
-    windowsHide: true,
     /* 预算（#4006）：reap 正常秒回；这是关停路径上的同步等待，不许无界。 */
-    timeout: 10_000,
+    timeoutMs: 10_000,
+    echo: false,
   });
   const out = [run.stdout, run.stderr].filter(Boolean).join("").trim();
   if (run.status === 0) {

@@ -77,8 +77,8 @@ tauri-plugin-shell = "2"
 # 失败（windows-future 子 crate 在非 Windows 上没有该 COM 接口实现），跨平台
 # 构建因此根本走不到链接阶段。POSIX 侧的单实例由 same-path 锁文件 + PID 存活
 # 探测承担（见 single_instance.rs 的 `#[cfg(not(windows))]` 实现）。
-# POSIX 侧的单实例保护需要 kill(2) / sigaction(2)。
-# 只有这两个调用，且都不在任何热路径上——因此直接用 libc 的薄封装，
+# POSIX 侧的单实例保护需要 flock(2)（原子互斥锁），且都不在任何热路径上——
+# 因此直接用 libc 的薄封装，
 # 不引入 nix（几十个 feature 的完整 Unix 抽象，对本用途过重）。
 [target.'cfg(not(windows))'.dependencies]
 libc = "0.2"

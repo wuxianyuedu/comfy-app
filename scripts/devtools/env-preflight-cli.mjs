@@ -31,6 +31,8 @@ import path from "node:path";
 import process from "node:process";
 
 import { checkEnvFile, envInitHint, REQUIRED_ENV_KEYS } from "./env-preflight.mjs";
+import { isMainModule, scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const TAG = "[env:preflight]";
 
@@ -87,7 +89,7 @@ export function runEnvPreflight(projectRoot, envVars = process.env) {
  * @param {string[]} [argv]
  * @returns {number}
  */
-export function main(argv = process.argv.slice(2)) {
+export function main(argv = scriptArgs()) {
   const known = new Set(["--json", "--help", "-h"]);
   const unknown = argv.filter((a) => !known.has(a));
   if (unknown.length > 0) {
@@ -97,7 +99,7 @@ export function main(argv = process.argv.slice(2)) {
     return 2;
   }
   if (argv.includes("--help") || argv.includes("-h")) {
-    process.stdout.write(
+    writeStdout(
       "用法：pnpm env:preflight [--json]\n" +
         "退出码：0 = 通过；1 = 缺文件 / 必填项为空；2 = 没量到 / 用法错\n",
     );
@@ -105,23 +107,22 @@ export function main(argv = process.argv.slice(2)) {
   }
   const result = runEnvPreflight(root);
   if (argv.includes("--json")) {
-    process.stdout.write(
+    writeStdout(
       `${JSON.stringify({ code: result.code, detail: result.detail, hint: result.hint }, null, 2)}\n`,
     );
     return result.code;
   }
   const label = EXIT_LABEL[result.code] ?? "没量到";
-  process.stdout.write(`${TAG} ${label}\n`);
+  writeStdout(`${TAG} ${label}\n`);
   for (const line of result.detail.split("\n")) {
-    process.stdout.write(`${TAG} ${line}\n`);
+    writeStdout(`${TAG} ${line}\n`);
   }
   if (result.hint) {
-    process.stdout.write(`${TAG} ⚠ ${result.hint}\n`);
+    writeStdout(`${TAG} ⚠ ${result.hint}\n`);
   }
   return result.code;
 }
 
-// oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
-if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.meta.filename) {
+if (isMainModule(import.meta.url)) {
   process.exit(main());
 }

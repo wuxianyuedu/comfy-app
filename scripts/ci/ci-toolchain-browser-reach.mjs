@@ -30,9 +30,9 @@
  * 当场红说「一个下载根都到不了」，而配置里那个根好着（ISSUE #1966）。
  * 所以本文件的探测一律经 {@link playwrightProbeUrl} 拼上真资源路径再量。
  */
-import { spawnSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
+import { runCommand } from "../lib/proc.mjs";
 
 /**
  * 候选下载**根** —— **只用来探测**（不参与「装」那一步的选择）。
@@ -411,7 +411,7 @@ const DOWNLOAD_PROBE_SCRIPT = `
   const done = (text) => {
     if (settled) return;
     settled = true;
-    process.stdout.write(text);
+    process.stdout["write"](text);
     process.exit(0);
   };
   // 整档的总闸：任何一跳卡住都不许把这一步拖过它（父进程那边还有一圈自己的超时）。
@@ -590,13 +590,12 @@ export function httpDownloadProbe(
   url,
   { timeoutMs = 8000, chunkBytes = 65_536, maxRedirects = 3 } = {},
 ) {
-  const r = spawnSync(
+  const r = runCommand(
     process.execPath,
     ["-e", DOWNLOAD_PROBE_SCRIPT, url, String(timeoutMs), String(chunkBytes), String(maxRedirects)],
-    { encoding: "utf8", windowsHide: true, timeout: timeoutMs + 4000 },
+    { encoding: "utf8", timeoutMs: timeoutMs + 4000, echo: false },
   );
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  const out = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim();
+  const out = `${r.stdout}${r.stderr}`.trim();
   return out || "（子进程没有输出）";
 }
 

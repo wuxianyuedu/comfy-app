@@ -141,6 +141,13 @@ pre-commit D 组「产品版本号三处同步(D7)」每笔提交判一次（零
 > `downloadAndInstall` / `relaunch`），不再使用 `updater:default` / `process:default`
 > 整包（不开放 updater 分步 download/install 与 process exit）。
 
+**平台边界**：官方发布与自动更新仅支持 Windows。`src-tauri/tauri.conf.json` 的
+`bundle.targets` 收敛为 `nsis` + `msi`；`package-desktop.yml` 只跑 `windows-2022` 并只产
+Windows 安装包；`scripts/build/update-manifest.mjs` 只收集 Windows NSIS / MSI 的清单条目。
+Linux 本地构建需显式 `--bundles deb,rpm,appimage`（见
+[跨平台模式](windows-and-cross-platform.md#93-桌面壳的跨平台pnpm-tauri-build)），这些包
+只用于本地自测，不属于官方发布或自动更新通道，也没有更新清单条目；macOS 桌包尚未实测。
+
 当前更新通道已配置（`src-tauri/tauri.conf.json`）：
 
 - `plugins.updater.endpoints` 指向 GitHub 镜像仓滚动 `nightly` Release 的
@@ -155,9 +162,10 @@ pre-commit D 组「产品版本号三处同步(D7)」每笔提交判一次（零
   `~/.tauri/comfyapp.key`（私钥文件不入库、不进日志）。GitHub Actions 从仓库 secret
   `TAURI_SIGNING_PRIVATE_KEY` 注入（有密码时同时设 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`）。
   `.env` 对 Tauri CLI 不生效，不要把私钥写进环境文件。
-- **发布构建**：没有 secret 的构建（fork / 本地无钥匙）由 `package-desktop.yml` 的「解析更新签名私钥」步骤
-  识别，并用 `src-tauri/tauri.updater-off.conf.json` 把 `createUpdaterArtifacts` 覆盖为 `false`，
-  仍产出安装版 / 免安装版但不产 `.sig`、不上传清单；有 secret 时构建产出安装包与 `.sig`。
+- **发布构建**：`package-desktop.yml` 是 nightly/更新发布通道，缺 `TAURI_SIGNING_PRIVATE_KEY` 时「解析更新签名私钥」
+  步骤直接失败，不以无签名配置降级为绿色任务；发布构建产出安装包与 `.sig`，上传 Release 前逐个校验
+  安装包的 `.sig` 存在，缺失即拒绝上传，避免未签名产物以 `--clobber` 覆盖 `latest.json` 引用的签名资产。
+  无签名本地构建仍可使用 `src-tauri/tauri.updater-off.conf.json` 或 `tools\build\build-all.ps1`，但不会进入 nightly 发布。
 - **本地构建也有同一条出口**：裸 `pnpm tauri build` 在**打完包之后**才发现签不出 `.sig`、
   停在 `Error A public key has been found, but no private key` 退 1（包在、退码红）。本机没有私钥时
   带 `--config src-tauri/tauri.updater-off.conf.json`（或走 `tools\build\build-all.ps1`，它按
@@ -183,11 +191,19 @@ pre-commit D 组「产品版本号三处同步(D7)」每笔提交判一次（零
   ② 用旧私钥签一版**包含新 pubkey** 的桥接包并发布（旧客户端只认旧公钥）；③ 桥接包在用户机落地后，
   把 CI secret 与 `tauri.conf.json` 的 `pubkey` 切到新密钥，后续发布用新私钥签；④ 旧私钥在桥接包
   完全覆盖后退役。私钥丢失后旧客户端无法再自动更新，只能人工装新版。
-- **回滚能力边界**：锁定的 2.14.1 插件在 macOS / Linux 解包安装路径上会保留备份并在安装交换失败时恢复；
-  Windows 的 MSI / NSIS 被动安装器本身没有「新版本启动失败 N 次自动回退」的 API，壳侧在 Windows
-  补齐了应用层回滚：安装前备份主 exe + node sidecar + static/ 完整载荷与大小 / SHA-256 清单，
-  `run()` 早期（`Builder::build` 之前）计入启动失败，helper 逐文件校验恢复并写回执，确认后才清 pending；
-  仍可同时保留 Release 里按版本命名的旧安装包作为人工重装出口。
+- **回滚能力边界**：官方发布只走 Windows，Windows 的 MSI / NSIS 被动安装器本身没有「新版本启动失败
+  N 次自动回退」的 API，壳侧在 `src-tauri/src/updater_rollback.rs` 实现了应用层回滚。安装前备份
+  主 exe + node sidecar + `static/` 完整载荷，并写入带文件大小 / SHA-256 的备份清单与 pending；
+  回滚点准备失败默认阻断安装，用户明确确认后才可继续，继续后设置页展示完整警告并将警告持久化到
+  下次启动，非 Windows 成功安装只提示点击「重启应用」，不自动重启。新版本在 `run()` 早期
+  （`Builder::build` 之前）计入启动失败，连续启动达到失败阈值时由 helper 恢复整份载荷并逐文件
+  校验，写回执确认成功后才清除 pending，失败时保留 pending 供下次重试；状态文件原子写入，损坏
+  文件隔离并留下诊断。页面壳挂载不再直接视为健康：前端需等待核心服务 `/api/health` 返回 200 且
+  `status=ok`，并经过观察期再次确认后才调用健康标记；清除前校验当前版本与待确认目标版本（或
+  回滚前版本 + 成功回执），确认健康后清理 `updater-backup/` 备份目录与残留临时目录；探测超时 /
+  失败保留 pending。安装失败仅在确认当前仍是旧版本运行时才清除 pending 与持久化警告。仍可同时
+  保留 Release 里按版本命名的旧安装包作为人工重装出口。锁定的 2.14.1 插件在 macOS / Linux 解包
+  安装路径上会保留备份并在安装交换失败时恢复，但这两个平台不在官方发布与自动更新范围内。
 
 ### 7.2 Turbopack「全项目追踪」告警：怎么读、怎么真修
 

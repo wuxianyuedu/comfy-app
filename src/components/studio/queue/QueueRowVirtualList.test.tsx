@@ -31,6 +31,8 @@ function row(id: string): QueueRow {
     projectId: null,
     progress: 0,
     error: null,
+    retriedAt: null,
+    retriedTaskId: null,
   };
 }
 

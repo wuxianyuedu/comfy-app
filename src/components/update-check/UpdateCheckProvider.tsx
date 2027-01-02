@@ -13,7 +13,7 @@ import { useUpdateCheckStore } from "./update-check-store";
 import { useUpdateCheck } from "./hooks/use-update-check";
 import { useHotkey } from "~/components/ui/use-hotkey";
 import { readStorageItem, writeStorageItem } from "~/lib/browser-storage";
-import { markAppUpdateHealthy } from "~/lib/shell/app-update-client";
+import { confirmAppUpdateHealthy } from "~/lib/shell/app-update-client";
 
 const STORAGE_KEY = "comfyapp.updateCheck.enabled";
 const MANUAL_SHORTCUT = "检测本地更新 (Ctrl+Shift+U)";
@@ -77,10 +77,15 @@ export const UpdateCheckProvider = () => {
     setEnabled(readEnabledDefault());
   }, [setEnabled]);
 
-  // 更新回滚标记：前端已成功挂载，视为本次启动健康（清除 pending 启动失败计数）。
+  // 更新回滚标记：页面壳挂载不算健康，需等待核心服务就绪并经过观察期后才确认。
   useEffect(() => {
-    void markAppUpdateHealthy();
-  }, []);
+    void (async () => {
+      const result = await confirmAppUpdateHealthy();
+      if (!result.ok) {
+        toast.info("更新健康确认未完成", result.detail);
+      }
+    })();
+  }, [toast]);
 
   // 持久化：开关变化时写回 localStorage
   const enabled = useUpdateCheckStore((s) => s.enabled);
@@ -91,7 +96,7 @@ export const UpdateCheckProvider = () => {
 
   // 把手动检测注册给共享 store（导航栏按钮经 store 触发）
   useEffect(() => {
-    registerManual(checkNow);
+    registerManual(() => checkNow({ fresh: true }));
     return () => {
       registerManual(null);
     };
@@ -101,7 +106,7 @@ export const UpdateCheckProvider = () => {
    * 此前只判 `ctrlKey` —— macOS 上按 ⌘ 没有任何反应（Issue 的一次收口）。 */
   const checkFromShortcut = useCallback(() => {
     void (async () => {
-      const ok = await checkNow();
+      const ok = await checkNow({ fresh: true });
       if (!ok) {
         return;
       }

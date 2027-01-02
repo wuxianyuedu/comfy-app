@@ -1,7 +1,7 @@
 import "server-only";
 
 import { TRPCError } from "@trpc/server";
-import { and, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import {
   classifyProcedure,
   hasPermission,
@@ -46,18 +46,35 @@ async function loadAssignments(userId: string): Promise<Array<AssignmentRow> | n
   }
   const rows = await db
     .select({
+      id: teamRoleAssignment.id,
       role: teamRoleAssignment.role,
       scopeId: teamRoleAssignment.scopeId,
       scopeType: teamRoleAssignment.scopeType,
+      updatedAt: teamRoleAssignment.updatedAt,
       userId: teamRoleAssignment.userId,
     })
     .from(teamRoleAssignment)
-    .where(eq(teamRoleAssignment.userId, userId));
-  return rows.flatMap((row) =>
-    isRbacRole(row.role) && isRbacScopeType(row.scopeType)
-      ? [{ role: row.role, scopeId: row.scopeId, scopeType: row.scopeType, userId: row.userId }]
-      : [],
-  );
+    .where(eq(teamRoleAssignment.userId, userId))
+    .orderBy(desc(teamRoleAssignment.updatedAt), asc(teamRoleAssignment.id));
+  const seen = new Set<string>();
+  const assignments: Array<AssignmentRow> = [];
+  for (const row of rows) {
+    if (!isRbacRole(row.role) || !isRbacScopeType(row.scopeType)) {
+      continue;
+    }
+    const key = `${row.scopeType}:${row.scopeId}`;
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    assignments.push({
+      role: row.role,
+      scopeId: row.scopeId,
+      scopeType: row.scopeType,
+      userId: row.userId,
+    });
+  }
+  return assignments;
 }
 
 /**
@@ -146,6 +163,15 @@ export async function enforceRbac(args: {
   if (decision === null || decision.allowed) {
     return;
   }
+  const projectId = decision.scopes.find((scope) => scope.type === "project")?.id ?? null;
+  const inputObjectId = input["objectId"];
+  const inputProjectId = input["projectId"];
+  const objectId =
+    typeof inputObjectId === "string"
+      ? inputObjectId
+      : typeof inputProjectId === "string"
+        ? inputProjectId
+        : (decision.scopes[0]?.id ?? null);
   await audit(
     "permission_denied",
     { headers: args.headers, session: { user: { id: args.userId } } },
@@ -155,6 +181,15 @@ export async function enforceRbac(args: {
       resource: decision.resource,
       role: decision.role ?? "none",
       userId: args.userId,
+    },
+    {
+      action: decision.action,
+      actorId: args.userId,
+      actorType: "human",
+      ...(objectId === null ? {} : { objectId }),
+      objectType: decision.resource,
+      outcome: "denied",
+      projectId,
     },
   );
   throw new TRPCError({

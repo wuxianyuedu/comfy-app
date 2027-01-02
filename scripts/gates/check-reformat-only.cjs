@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 /**
  * 格式化提交与行为改动分离 —— 规范见 docs/standards/13-提交与-code-review.md §13.5。
- *
  * 背景(立案时全库有 576 个文件未过当时的格式化器):
  * 格式门禁(scripts/gates/check-format.cjs)当年走**棘轮**、不一次性全库格式化,是因为后者
  * 会产出与功能无关的全文件 diff(违反 §13.7);存量清零后它已翻成硬闸(无基线、无 `--update`)。
@@ -184,6 +183,7 @@ const {
   faceArgRefusal,
 } = require("../reformat/reformat-scan-core.mjs");
 const { report } = require("./reformat-only-report-parts.cjs");
+const { scriptArgs } = require("../lib/cli.mjs");
 
 const { gitOrEmpty, collectChangedFiles, collectPairs } = makeScanFns(ROOT, SOURCE_RE);
 
@@ -507,7 +507,7 @@ function headRangeEnds() {
 }
 
 async function main() {
-  const faceArgs = parseFaceArgs(process.argv.slice(2));
+  const faceArgs = parseFaceArgs(scriptArgs());
   const refusal = faceArgRefusal(faceArgs);
   if (refusal !== null) {
     console.error(`${refusal}\n`);

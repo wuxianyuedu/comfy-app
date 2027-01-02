@@ -316,7 +316,7 @@ function renderPlan(measured, root = ROOT) {
       `- \`${p.id}\` — ${p.label}：**${measured.counts[p.id] ?? 0} 份** → \`${p.runtime}\``,
     );
   }
-  lines.push("", "## 按域待迁移份数", "");
+  lines.push("", "## 按域待迁移份数", ...(domains.length > 0 ? [""] : []));
   for (const d of domains) {
     lines.push(`- \`${d.domain}\`（${d.label}）：${d.files} 份`);
   }

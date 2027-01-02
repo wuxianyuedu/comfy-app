@@ -103,6 +103,64 @@ describe("useNaturalSize", () => {
     expect(result.current).toEqual({ height: 1080, width: 1920 });
   });
 
+  it("src 变化后立即清空旧尺寸，新地址加载后再显示新值", () => {
+    vi.stubGlobal("Image", FakeImage);
+    const { result, rerender } = renderHook(
+      ({ src }: { src: string }) => useNaturalSize(src, false),
+      { initialProps: { src: "/media/a.png" } },
+    );
+    const first = lastImage();
+    act(() => {
+      first.naturalWidth = 1024;
+      first.naturalHeight = 768;
+      first.fire("load");
+    });
+    expect(result.current).toEqual({ height: 768, width: 1024 });
+
+    rerender({ src: "/media/b.png" });
+    expect(result.current).toBeNull();
+    const second = lastImage();
+    act(() => {
+      second.naturalWidth = 800;
+      second.naturalHeight = 600;
+      second.fire("load");
+    });
+    expect(result.current).toEqual({ height: 600, width: 800 });
+
+    rerender({ src: "" });
+    expect(result.current).toBeNull();
+  });
+
+  it("视频加载失败时尺寸归零，不保留旧值", () => {
+    const element = document.createElement("video");
+    const captured: Array<{ fn: EventListenerOrEventListenerObject | null; type: string }> = [];
+    vi.spyOn(element, "addEventListener").mockImplementation((type, listener) => {
+      captured.push({ fn: listener, type });
+    });
+    const real = document.createElement.bind(document);
+    vi.spyOn(document, "createElement").mockImplementation((tag: string) =>
+      tag === "video" ? element : real(tag),
+    );
+    const { result } = renderHook(() => useNaturalSize("/media/a.mp4", true));
+    const fire = (type: string) => {
+      for (const item of captured) {
+        if (item.type === type && typeof item.fn === "function") {
+          item.fn(new Event(type));
+        }
+      }
+    };
+    act(() => {
+      Object.defineProperty(element, "videoWidth", { value: 1920, configurable: true });
+      Object.defineProperty(element, "videoHeight", { value: 1080, configurable: true });
+      fire("loadedmetadata");
+    });
+    expect(result.current).toEqual({ height: 1080, width: 1920 });
+    act(() => {
+      fire("error");
+    });
+    expect(result.current).toBeNull();
+  });
+
   it("卸载后不再响应迟到的加载事件", () => {
     vi.stubGlobal("Image", FakeImage);
     const { result, unmount } = renderHook(() => useNaturalSize("/media/a.png", false));

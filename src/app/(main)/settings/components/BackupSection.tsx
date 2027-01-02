@@ -19,8 +19,9 @@ import { fmtBytes } from "~/lib/format-bytes";
 import { formatLocalStamp } from "~/lib/time-format";
 
 import { StatusButton } from "~/components/ui/service-status-row";
-import type { BackupEntry, LastRestore } from "../hooks/use-settings-page-backup";
+import type { BackupEntry } from "../hooks/use-settings-page-backup";
 import type { ReadySettingsPageController } from "../hooks/use-settings-page";
+import { LastRestoreAlert, PartialRestoreNotice } from "./BackupRestoreAlerts";
 
 /** 一份备份的展示行：名字（= 认人用的那个标识）+ 时刻 + 大小。 */
 const BackupRow = ({
@@ -70,84 +71,114 @@ const BackupRow = ({
   );
 };
 
-/**
- * 上一次恢复**只成了一半**（数据库换好了、本机应用数据没换）的那条告警。
- * 结论是 `failed` + `databaseRestored`：不许只留一行启动日志 —— 恢复完再登记新的
- * 一份时这一条仍留着（它说的是已经发生的事，不是待办）；没走到这一档就什么都不渲染。
- */
-const PartialRestoreNotice = ({ lastRestore }: { lastRestore: LastRestore | null }) => {
-  if (lastRestore?.databaseRestored !== true) {
-    return null;
-  }
+/** 待恢复登记 / 上次启动恢复结果 / 损坏标记那一组状态提示。 */
+const RestoreNotices = ({ c }: { c: ReadySettingsPageController }) => {
+  const busy = c.restoreBusy || c.backupBusy || c.importBusy;
   return (
-    <div
-      className="border-destructive/30 bg-destructive/10 mb-3 rounded-lg border px-3 py-2 text-xs leading-relaxed"
-      role="alert"
-    >
-      <p className="text-danger-strong">
-        上一次恢复（<code>{lastRestore.from}</code>）<strong>只完成了数据库那一半</strong>
-        ：本机应用数据没有恢复 —— {lastRestore.appDataReason ?? "原因未记录"}。
-      </p>
-      <p className="text-ink-soft mt-1">
-        恢复前的 <code>data/</code> 已另存为 <code>{lastRestore.appDataSafety ?? "退路目录"}</code>
-        ，需要时可手工取回
-        {lastRestore.safetyBackup ? `；数据库那一份的退路是 ${lastRestore.safetyBackup}` : ""}。
-      </p>
-    </div>
+    <>
+      {c.pendingMarkerError && (
+        <div
+          className="bg-destructive/10 text-danger-strong mb-3 flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-xs"
+          role="alert"
+        >
+          <span className="min-w-0 flex-1">
+            待恢复标记损坏：{c.pendingMarkerError}。清除后本次启动不会恢复任何备份。
+          </span>
+          <Button
+            disabled={busy}
+            onClick={() => {
+              void c.cancelRestore();
+            }}
+            size="xs"
+            type="button"
+            variant="outline"
+          >
+            清除损坏标记
+          </Button>
+        </div>
+      )}
+
+      {c.lastRestoreResult?.status === "failed" && (
+        <div
+          className="bg-destructive/10 text-danger-strong mb-3 rounded-lg px-3 py-2 text-xs"
+          role="alert"
+        >
+          <p className="mb-1">
+            上次启动恢复失败（{c.lastRestoreResult.from ?? "未知备份"}）：
+            {c.lastRestoreResult.reason ?? "原因未知"}
+          </p>
+          <p>标记仍保留，下次启动会再试一次；不打算恢复可点下方「取消恢复登记」清除它。</p>
+        </div>
+      )}
+
+      {c.lastRestoreResult?.status === "restored" && c.pendingRestore === null && (
+        <div
+          aria-live="polite"
+          className="border-success/30 bg-success/10 text-success-strong mb-3 rounded-lg border px-3 py-2 text-xs"
+        >
+          上次启动已从 <code>{c.lastRestoreResult.from ?? "备份"}</code> 恢复。
+          {c.lastRestoreResult.appDataNote ? ` ${c.lastRestoreResult.appDataNote}` : ""}
+        </div>
+      )}
+
+      {c.pendingRestore && (
+        <div className="border-warning/30 bg-warning/10 text-warning-strong mb-3 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+          <span className="min-w-0 flex-1">
+            已登记从 <code>{c.pendingRestore.file}</code> 恢复
+            {c.pendingRestore.appDataDir ? "（含本机应用数据）" : ""} ——{" "}
+            <strong>关闭并重新启动应用后生效</strong>。
+          </span>
+          <Button
+            disabled={busy}
+            onClick={() => {
+              void c.cancelRestore();
+            }}
+            size="xs"
+            type="button"
+            variant="outline"
+          >
+            取消恢复登记
+          </Button>
+        </div>
+      )}
+    </>
   );
 };
 
-/** 数据库备份名 → 同刻的本机应用数据备份套名（同刻才配成一套；认不出时 null）。 */
-function pairedAppDataDir(
-  appDataBackups: ReadySettingsPageController["appDataBackups"],
-  dbName: string,
-): string | null {
-  const stamp = stampOfDbBackup(dbName);
-  if (stamp === null) {
-    return null;
-  }
-  return appDataBackups.find((set) => set.name.includes(stamp))?.name ?? null;
-}
-
-/** 数据库备份名里的时刻段（`YYYYMMDD-HHmmss`）—— 与本机应用数据备份的目录名
- *  按同刻配对（#3732）。认不出（用户自己丢进来的文件）时 null。 */
-function stampOfDbBackup(name: string): string | null {
-  const m = /^db-backup-(?<stamp>\d{8}-\d{6})/.exec(name);
-  return m?.groups?.["stamp"] ?? null;
-}
-
-/** 上一次恢复之后库里引用的产物有缺时的那一段提示。
- *
- *  恢复的结论落在启动链（`data/backups/last-restore.json`）—— 那时还没有界面，所以
- *  「记录都在、图没了」这件事只能在这里讲出来，而不是让用户翻历史页自己去发现。 */
-const LastRestoreAlert = ({ lastRestore }: { lastRestore: LastRestore | null }) => {
-  const manifestWarning = lastRestore?.manifestWarning ?? "";
-  if (
-    lastRestore === null ||
-    (lastRestore.missingArtifacts.length === 0 && manifestWarning === "")
-  ) {
-    return null;
-  }
-  const missing = lastRestore.missingArtifacts;
+/** 最近一次产物体检读数 + 主动校验入口。 */
+const ArtifactsCheckBlock = ({ c }: { c: ReadySettingsPageController }) => {
+  const report = c.lastArtifactsCheck;
+  const tone =
+    report && (report.missingCount > 0 || report.status === "failed")
+      ? "border-warning/30 bg-warning/10 text-warning-strong"
+      : "border-border-subtle bg-canvas text-ink-soft";
   return (
-    <div
-      className="border-warning/30 bg-warning/10 text-warning-strong mb-3 rounded-lg border px-3 py-2 text-xs"
-      role="alert"
-    >
-      {manifestWarning === "" ? null : (
-        <p className="text-danger-strong mb-1">
-          上一次恢复（{lastRestore.from ?? "未知快照"}）：{manifestWarning}。
-        </p>
-      )}
-      {missing.length === 0 ? null : (
-        <>
-          上一次恢复（{lastRestore.from ?? "未知快照"}）之后，库里引用的产物有{" "}
-          <strong>{missing.length}</strong> 个在盘上缺失（备份没覆盖到 / 已被清理）：
-          <code className="break-all">{missing.slice(0, 3).join("、")}</code>
-          {missing.length > 3 ? " …" : ""}。请检查 <code className="text-ink/80">generated/</code>{" "}
-          目录是否完整，再重新做一份备份。
-        </>
-      )}
+    <div className="mb-3 flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          disabled={c.artifactsCheckBusy}
+          onClick={() => {
+            c.checkArtifactsNow().catch(() => undefined);
+          }}
+          size="xs"
+          type="button"
+          variant="outline"
+        >
+          {c.artifactsCheckBusy ? "校验中…" : "校验产物"}
+        </Button>
+        <span className="text-ink-soft text-xs">
+          扫描库里引用的产物在盘上是否缺失（只读，不改文件）。
+        </span>
+      </div>
+      {report ? (
+        <div className={`rounded-lg border px-3 py-2 text-xs ${tone}`} role="status">
+          {report.status === "failed"
+            ? `最近一次产物体检失败：${report.reason ?? "未知原因"}`
+            : report.missingCount === 0
+              ? `最近一次产物体检（${report.at ?? "未知时间"}）：引用 ${report.total} 个，盘上都在。`
+              : `最近一次产物体检（${report.at ?? "未知时间"}）：引用 ${report.total} 个，缺失 ${report.missingCount} 个：${report.missing.slice(0, 3).join("、")}${report.missing.length > 3 ? "…" : ""}`}
+        </div>
+      ) : null}
     </div>
   );
 };
@@ -257,9 +288,6 @@ export const BackupSection = ({ c }: { c: ReadySettingsPageController }) => {
       confirmButtonRef.current?.focus();
     }
   }, [confirming]);
-  /* 「从指定目录导入」的路径输入在 `ImportBackupCard` 自己那一格；配对用的
-   * `pairedAppDataDir` 已收到文件顶层，与主分区共用同一份实现，这里不再留本地副本。 */
-
   return (
     <>
       <CreateBackupCard c={c} />
@@ -281,17 +309,9 @@ export const BackupSection = ({ c }: { c: ReadySettingsPageController }) => {
           <code className="text-ink/80">data/</code>。
         </p>
 
+        <RestoreNotices c={c} />
+        <ArtifactsCheckBlock c={c} />
         <LastRestoreAlert lastRestore={c.lastRestore} />
-
-        {c.pendingRestore && (
-          <div className="border-warning/30 bg-warning/10 text-warning-strong mb-3 rounded-lg border px-3 py-2 text-sm">
-            已登记从 <code>{c.pendingRestore.file}</code> 恢复
-            {c.pendingRestore.appDataDir ? "（含本机应用数据）" : ""} ——{" "}
-            <strong>关闭并重新启动应用后生效</strong>
-            。重启前不打算恢复的话，选任意一份再登记一次即可覆盖这条登记。
-          </div>
-        )}
-
         <PartialRestoreNotice lastRestore={c.lastRestore} />
 
         {c.backupListLoading ? (
@@ -326,12 +346,9 @@ export const BackupSection = ({ c }: { c: ReadySettingsPageController }) => {
                 <BackupRow
                   disabled={c.restoreBusy || c.backupBusy || c.importBusy}
                   entry={entry}
-                  hasAppData={pairedAppDataDir(c.appDataBackups, entry.name) !== null}
+                  hasAppData={entry.hasAppData}
                   onRestore={(name) => {
-                    setConfirming({
-                      name,
-                      appDataDir: pairedAppDataDir(c.appDataBackups, name),
-                    });
+                    setConfirming({ name, appDataDir: entry.pairedAppDataDir });
                   }}
                   pending={c.pendingRestore?.file === entry.name}
                 />

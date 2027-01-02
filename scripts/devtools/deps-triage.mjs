@@ -10,6 +10,8 @@
 import { pathToFileURL } from "node:url";
 
 import { pnpmInvocation, runGateStep } from "../launcher-core/shell.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const ROOT = process.cwd();
 
@@ -92,7 +94,7 @@ function main(argv) {
   }
   const groups = triageOutdated(json);
   if (argv.includes("--json")) {
-    process.stdout.write(`${JSON.stringify(groups, null, 2)}\n`);
+    writeStdout(`${JSON.stringify(groups, null, 2)}\n`);
   } else {
     /** @type {Record<string,string>} */
     const labels = {
@@ -102,9 +104,9 @@ function main(argv) {
       unknown: "读数认不出（人工看）",
     };
     for (const [key, rows] of Object.entries(groups)) {
-      process.stdout.write(`[deps:triage] ${labels[key]}：${rows.length} 个\n`);
+      writeStdout(`[deps:triage] ${labels[key]}：${rows.length} 个\n`);
       for (const r of rows) {
-        process.stdout.write(`  ${r.name} ${r.current} → ${r.latest}\n`);
+        writeStdout(`  ${r.name} ${r.current} → ${r.latest}\n`);
       }
     }
   }
@@ -112,5 +114,5 @@ function main(argv) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = main(scriptArgs());
 }

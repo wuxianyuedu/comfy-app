@@ -155,6 +155,7 @@ export const WorksGallery = ({ onOpenTask, onOpenCanvasProject }: WorksGalleryPr
     deleteError,
     loading,
     serverOk,
+    refresh,
     requestDelete,
     pendingDelete,
     cancelDelete,
@@ -202,7 +203,7 @@ export const WorksGallery = ({ onOpenTask, onOpenCanvasProject }: WorksGalleryPr
             /* 拉不到服务端那份时明说这一屏此刻是什么：不说的话，「服务端有行、
               这里看不见」与「本来就没有」在界面上长得一模一样（ISSUE #1522）。 */
             <p className="text-warning-strong mt-1 text-xs">
-              服务端列表这一轮没拉到，下面只列出本机已有的项目；刷新可重试。
+              服务端列表拉取失败；当前只显示此前已同步的项目（本地未同步草稿不会列出），刷新可重试。
             </p>
           ) : null
         }
@@ -250,7 +251,7 @@ export const WorksGallery = ({ onOpenTask, onOpenCanvasProject }: WorksGalleryPr
             ))}
           </div>
         </section>
-      ) : (
+      ) : serverOk ? (
         <section>
           <EmptyState
             action={
@@ -277,6 +278,27 @@ export const WorksGallery = ({ onOpenTask, onOpenCanvasProject }: WorksGalleryPr
             }
             minHeightClass="min-h-90"
             title="还没有项目"
+          />
+        </section>
+      ) : (
+        <section>
+          <EmptyState
+            action={
+              <Button onClick={refresh} size="sm" variant="outline">
+                刷新
+              </Button>
+            }
+            className="bg-card"
+            description="服务端列表这一轮拉取失败，当前没有可显示的项目，请稍后刷新重试。"
+            icon={
+              <span
+                className={`flex size-14 items-center justify-center rounded-2xl ${WORKS_CATEGORY_ICON_BG}`}
+              >
+                <CanvasGlyph size={24} />
+              </span>
+            }
+            minHeightClass="min-h-90"
+            title="暂时无法加载项目"
           />
         </section>
       )}
