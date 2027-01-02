@@ -1,0 +1,101 @@
+{
+  "$comment": "门禁自测覆盖台账：scripts/gates 下在 tests/ 查不到引用的脚本逐条登记状态（tested / indirect / untested）与理由；由 check-gate-self-tests.cjs 双向对账。",
+  "entries": {
+    "bundle-budget-parts.cjs": {
+      "status": "indirect",
+      "reason": "被已带自测的主判据或提交入口直接调用的拆件/工具模块，随主判据与入口用例间接覆盖"
+    },
+    "check-cn-lost-classes-parts.cjs": {
+      "status": "indirect",
+      "reason": "被已带自测的主判据或提交入口直接调用的拆件/工具模块，随主判据与入口用例间接覆盖"
+    },
+    "check-commit-claims-parts.mjs": {
+      "status": "indirect",
+      "reason": "被已带自测的主判据或提交入口直接调用的拆件/工具模块，随主判据与入口用例间接覆盖"
+    },
+    "check-daily-attendance-parts.mjs": {
+      "status": "indirect",
+      "reason": "被已带自测的主判据或提交入口直接调用的拆件/工具模块，随主判据与入口用例间接覆盖"
+    },
+    "coverage/include-components.mjs": {
+      "status": "indirect",
+      "reason": "被已带自测的主判据或提交入口直接调用的拆件/工具模块，随主判据与入口用例间接覆盖"
+    },
+    "coverage/thresholds-layer-server.mjs": {
+      "status": "indirect",
+      "reason": "被已带自测的主判据或提交入口直接调用的拆件/工具模块，随主判据与入口用例间接覆盖"
+    },
+    "executor-host-stability-parts.mjs": {
+      "status": "indirect",
+      "reason": "被已带自测的主判据或提交入口直接调用的拆件/工具模块，随主判据与入口用例间接覆盖"
+    },
+    "file-size-proximity.cjs": {
+      "status": "indirect",
+      "reason": "被已带自测的主判据或提交入口直接调用的拆件/工具模块，随主判据与入口用例间接覆盖"
+    },
+    "format-files.mjs": {
+      "status": "indirect",
+      "reason": "被已带自测的主判据或提交入口直接调用的拆件/工具模块，随主判据与入口用例间接覆盖"
+    },
+    "format-staged.cjs": {
+      "status": "indirect",
+      "reason": "被已带自测的主判据或提交入口直接调用的拆件/工具模块，随主判据与入口用例间接覆盖"
+    },
+    "function-length-ratchet.cjs": {
+      "status": "indirect",
+      "reason": "被已带自测的主判据或提交入口直接调用的拆件/工具模块，随主判据与入口用例间接覆盖"
+    },
+    "function-length-scan.cjs": {
+      "status": "indirect",
+      "reason": "被已带自测的主判据或提交入口直接调用的拆件/工具模块，随主判据与入口用例间接覆盖"
+    },
+    "gates-which-classify.mjs": {
+      "status": "indirect",
+      "reason": "被已带自测的主判据或提交入口直接调用的拆件/工具模块，随主判据与入口用例间接覆盖"
+    },
+    "idempotency-scan-parts.cjs": {
+      "status": "indirect",
+      "reason": "被已带自测的主判据或提交入口直接调用的拆件/工具模块，随主判据与入口用例间接覆盖"
+    },
+    "idempotency-scan.cjs": {
+      "status": "indirect",
+      "reason": "被已带自测的主判据或提交入口直接调用的拆件/工具模块，随主判据与入口用例间接覆盖"
+    },
+    "oxlint-zero-rules-inputs.mjs": {
+      "status": "indirect",
+      "reason": "被已带自测的主判据或提交入口直接调用的拆件/工具模块，随主判据与入口用例间接覆盖"
+    },
+    "premerge-check-parts.mjs": {
+      "status": "indirect",
+      "reason": "被已带自测的主判据或提交入口直接调用的拆件/工具模块，随主判据与入口用例间接覆盖"
+    },
+    "premerge-proof-parts.mjs": {
+      "status": "indirect",
+      "reason": "被已带自测的主判据或提交入口直接调用的拆件/工具模块，随主判据与入口用例间接覆盖"
+    },
+    "reformat-only-report-parts.cjs": {
+      "status": "indirect",
+      "reason": "被已带自测的主判据或提交入口直接调用的拆件/工具模块，随主判据与入口用例间接覆盖"
+    },
+    "screen-audit-probes-parts.cjs": {
+      "status": "indirect",
+      "reason": "被已带自测的主判据或提交入口直接调用的拆件/工具模块，随主判据与入口用例间接覆盖"
+    },
+    "screen-inventory-parts.cjs": {
+      "status": "indirect",
+      "reason": "被已带自测的主判据或提交入口直接调用的拆件/工具模块，随主判据与入口用例间接覆盖"
+    },
+    "scripts-typecheck-gate-parts.cjs": {
+      "status": "indirect",
+      "reason": "被已带自测的主判据或提交入口直接调用的拆件/工具模块，随主判据与入口用例间接覆盖"
+    },
+    "ts-nocheck-ledger-policy.cjs": {
+      "status": "indirect",
+      "reason": "被已带自测的主判据或提交入口直接调用的拆件/工具模块，随主判据与入口用例间接覆盖"
+    },
+    "ui-primitives-gate-parts.cjs": {
+      "status": "indirect",
+      "reason": "被已带自测的主判据或提交入口直接调用的拆件/工具模块，随主判据与入口用例间接覆盖"
+    }
+  }
+}

@@ -791,8 +791,7 @@ describe("新鲜度账：平台侧的第二个执行者（ISSUE #1979）", () =>
 const FORM_PREPASS: ReadonlyArray<readonly [string, string]> = [
   ["待发段落的来源锚 ⇄ 条目归属", "node scripts/gates/check-changelog-versions.cjs"],
   /* 覆盖率门槛的**覆盖面**（ISSUE #5444）：`src/lib` 的每个子域都必须有门槛桶、且整目录
-   * 在 `coverage.include` 的收集面里。此前「有没有登记」这一步零执行者（判达没达到那档在
-   * 全量上，而全量不在 PR 档）。纯目录遍历 + 读三份纯数据表，毫秒级、零网络，
+   * 在 `coverage.include` 的收集面里。纯目录遍历 + 读纯数据表，毫秒级、零网络，
    * 所以它落在 D0 —— 漂移必须在新子域**被提交的那一笔**上拦，而不是等次日全量。 */
   [
     "覆盖率门槛的覆盖面（每个 src/lib 子域都有桶，§18.6）",
@@ -802,6 +801,7 @@ const FORM_PREPASS: ReadonlyArray<readonly [string, string]> = [
    * 都在产物层与日志层。存量实测 0 命中 ⇒ 硬闸，只点名位置与形状、不回显内容。 */
   ["被跟踪文字里的凭据形状", "node scripts/gates/check-tracked-secrets.cjs --staged"],
   ["被跟踪路径的提交物卫生", "node scripts/gates/check-tracked-hygiene.cjs"],
+  ["门禁自测覆盖", "node scripts/gates/check-gate-self-tests.cjs"],
   /* 写端点同源闸 / 服务端出网收口（#4723 / #4724，#3904 子项）：均为硬闸、全量扫、
    * 毫秒级；进 D0 让每一次提交都过这两道安全闸。 */
   ["写端点同源闸覆盖", "node scripts/gates/check-write-origin-gate.cjs"],

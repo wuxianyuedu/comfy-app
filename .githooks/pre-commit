@@ -284,6 +284,9 @@ run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   # 被跟踪路径的提交物卫生（#8295）：未展开的 %VAR% / ${...} / $NAME 路径、非资产目录的
   # 系统缓存 / 数据库二进制、非资产路径超过 5MB 的二进制即红。硬闸，无基线。
   run "被跟踪路径的提交物卫生" node scripts/gates/check-tracked-hygiene.cjs
+  # 门禁自身回归保护：scripts/gates 下 tests/ 查不到引用的脚本必须在台账逐条登记；
+  # 新加无自测门禁即红。纯目录与文本读取，零网络、毫秒级。
+  run "门禁自测覆盖" node scripts/gates/check-gate-self-tests.cjs
   # 写端点同源闸覆盖（#4723，#3904 子项）：凡带 POST/PUT/DELETE/PATCH 的 REST 路由
   # 必须过 `~/server/lib/same-origin` 的统一同源出口 —— 跨站「简单请求」不经
   # preflight，而鉴权在单用户模式下不构成边界。硬闸：缺一处即阻断，无基线、无豁免。
