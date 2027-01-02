@@ -91,11 +91,11 @@ export const reactDoctorLedgerRules = {
 };
 
 /** 合并后的三份挂账块（口径与拆份理由见文件头；每份文件只装数据）。
- * @type {Array<{files: Array<string>, rules: import("oxlint").DummyRuleMap}>} */
+ * @type {Array<{files: Array<string>, rules: import("oxlint").DummyRuleMap, expiresOn: string}>} */
 export const reactDoctorLedgerOverrides = [...part1, ...part2, ...part3];
 
 /** 本体 + 挂账：本体先开、逐字路径 `off` 后豁免（顺序是契约，见文件头）。
- * @type {Array<{files: Array<string>, rules: import("oxlint").DummyRuleMap}>} */
+ * @type {Array<{files: Array<string>, rules: import("oxlint").DummyRuleMap, expiresOn?: string}>} */
 export const reactDoctorLedgerBody = [
   { files: [SRC_GLOB], rules: reactDoctorLedgerRules },
   ...reactDoctorLedgerOverrides,
