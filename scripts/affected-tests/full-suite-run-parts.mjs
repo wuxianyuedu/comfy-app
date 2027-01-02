@@ -1,5 +1,6 @@
 import { failingSuitesFromJunit } from "../gates/precommit-timing.mjs";
 import { isTimeoutShaped } from "./affected-launch-load-retry.mjs";
+import { writeSlowReadoutArchive } from "./test-budget.mjs";
 
 /**
  * 每份文件的**两份**时长：junit 里 `<testsuite time>`（该文件在 worker 里的总时长，
@@ -110,4 +111,29 @@ export function planIsolatedRerun(input) {
     files: failed,
     why: `只复跑第 1 遍里失败的那 ${failed.length} 份`,
   };
+}
+
+/**
+ * 慢用例读数：只做归档/展示，不判红（墙钟抖动不做门禁）。
+ * @param {{junitText: string, root: string, archiveRelativePath: string, out: (s: string) => void, err: (s: string) => void}} input
+ */
+export function printSlowReadout(input) {
+  if (!input.junitText) {
+    return;
+  }
+  try {
+    const out = writeSlowReadoutArchive({
+      junitText: input.junitText,
+      root: input.root,
+      archiveRelativePath: input.archiveRelativePath,
+    });
+    for (const line of out.lines) {
+      input.out(`${line}\n`);
+    }
+    input.out(`[test-budget] 慢用例读数已归档：${input.archiveRelativePath}\n`);
+  } catch (err) {
+    input.err(
+      `[test-budget] 慢用例读数生成失败（不阻断全量档）：${err instanceof Error ? err.message : String(err)}\n`,
+    );
+  }
 }

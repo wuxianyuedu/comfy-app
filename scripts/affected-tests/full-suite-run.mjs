@@ -98,7 +98,11 @@ import {
   pushFreshnessLedger,
 } from "../freshness/freshness-ledger.mjs";
 import { writeFreshness } from "../freshness/freshness-ledger-write.mjs";
-import { parseJunitPhaseCosts, planIsolatedRerun } from "./full-suite-run-parts.mjs";
+import {
+  parseJunitPhaseCosts,
+  planIsolatedRerun,
+  printSlowReadout,
+} from "./full-suite-run-parts.mjs";
 import { writeStdout } from "../lib/gate.mjs";
 
 export { parseJunitPhaseCosts, planIsolatedRerun };
@@ -573,18 +577,14 @@ async function main(argv) {
     foundElsewhere: found.drifted,
     actualPath: found.path,
   };
-  for (const line of suiteRanking(junitText, { file: junitFile, diag })) {
-    writeStdout(`${line}\n`);
-  }
+  // oxfmt-ignore
+  for (const line of suiteRanking(junitText, { file: junitFile, diag })) { writeStdout(`${line}\n`); }
   /* 第二份榜：断言之外的税摊到文件上（vitest 自报的四个相位百分数没有名字，
    * 而没有名字就没法决定该治谁、还是只能切片绕开）。 */
-  for (const line of suitePhaseTax(junitText, {
-    file: junitFile,
-    wallMs,
-    diag,
-  })) {
-    writeStdout(`${line}\n`);
-  }
+  // oxfmt-ignore
+  for (const line of suitePhaseTax(junitText, { file: junitFile, wallMs, diag })) { writeStdout(`${line}\n`); }
+  // oxfmt-ignore
+  printSlowReadout({ junitText, root: ROOT, archiveRelativePath: ".comfy-ci/comfy-full-suite-slow.json", out: writeStdout, err: (s) => process.stderr.write(s) }); // 慢用例读数：只归档/展示，不判红
   /* 三态分流：**「被预算砍」与「判据红」必须长得不一样**（`classifyOutcome`）。
    * 旧写法 `res.status ?? 1` 把两者都读成 1，于是「这次没测成」会被当成
    * 「这批用例红了」，下一个人去查用例、查一整天。 */

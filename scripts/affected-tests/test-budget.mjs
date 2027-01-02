@@ -9,7 +9,7 @@
  * `src/**` 与 `scripts/**` / `tools/**` 的非测试文件。只有参数 / 读数文件
  * 读不了时退 2（没量到不等于没有问题）。
  *
- * 用法：`pnpm test:budget [--top 20] [--slow <vitest-json>] [--json] [--root <dir>]`
+ * 用法：`pnpm test:budget [--top 20] [--slow <vitest-json|junit-xml>] [--json] [--root <dir>]`
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -297,6 +297,109 @@ export function parseVitestReport(report) {
 }
 
 /**
+ * 解析 junit XML（vitest --reporter=junit），按单条用例耗时排序。
+ * 作为 vitest JSON 的等价读数来源：full-suite-run 已产出 junit。
+ * @param {string | null | undefined} xml
+ * @returns {{ totalTests: number, slowCount: number, slowest: Array<{file: string, fullName: string, durationMs: number}> }}
+ */
+export function parseJunitReport(xml) {
+  const text = String(xml ?? "");
+  /** @type {Array<{file: string, fullName: string, durationMs: number}>} */
+  const tests = [];
+  for (const suite of text.matchAll(
+    /<testsuite\b(?<attrs>[^>]*)>(?<body>[\s\S]*?)<\/testsuite>/g,
+  )) {
+    const suiteAttrs = suite.groups?.attrs ?? "";
+    const body = suite.groups?.body ?? "";
+    const suiteFile =
+      /\bfile="(?<v>[^"]*)"/.exec(suiteAttrs)?.groups?.v ??
+      /\bname="(?<v>[^"]*)"/.exec(suiteAttrs)?.groups?.v ??
+      "";
+    for (const testCase of body.matchAll(
+      /<testcase\b(?<attrs>[^>]*?)(?:\/>|>(?<body>[\s\S]*?)<\/testcase>)/g,
+    )) {
+      const attrs = testCase.groups?.attrs ?? "";
+      const timeRaw = /\btime="(?<time>[0-9.eE+-]+)"/.exec(attrs)?.groups?.time;
+      if (timeRaw === undefined) {
+        continue;
+      }
+      const durationMs = Number(timeRaw) * 1000;
+      if (!Number.isFinite(durationMs) || durationMs < 0) {
+        continue;
+      }
+      const name = /\bname="(?<v>[^"]*)"/.exec(attrs)?.groups?.v ?? "(未命名用例)";
+      const classname = /\bclassname="(?<v>[^"]*)"/.exec(attrs)?.groups?.v ?? "";
+      const file = /\bfile="(?<v>[^"]*)"/.exec(attrs)?.groups?.v ?? suiteFile;
+      const fullName =
+        classname && name && !name.startsWith(classname) ? `${classname} > ${name}` : name;
+      tests.push({ file, fullName, durationMs });
+    }
+  }
+  tests.sort((a, b) => b.durationMs - a.durationMs);
+  return {
+    totalTests: tests.length,
+    slowCount: tests.filter((item) => item.durationMs >= TEST_CASE_TARGET_MS).length,
+    slowest: tests,
+  };
+}
+
+/**
+ * 按报告路径/内容选择解析器（JSON 或 junit XML）。
+ * @param {string} reportPath
+ * @param {string} raw
+ * @returns {ReturnType<typeof parseVitestReport>}
+ */
+export function parseSlowReport(reportPath, raw) {
+  const trimmed = raw.trimStart();
+  if (reportPath.toLowerCase().endsWith(".xml") || trimmed.startsWith("<")) {
+    return parseJunitReport(raw);
+  }
+  return parseVitestReport(JSON.parse(raw));
+}
+
+/**
+ * 慢用例读数（不判红）：给全量/每日档打印 Top N 与超阈值计数。
+ * @param {ReturnType<typeof parseVitestReport>} slow
+ * @param {{top?: number}} [opts]
+ * @returns {string[]}
+ */
+export function formatSlowReadout(slow, opts = {}) {
+  const top = Math.max(1, opts.top ?? 20);
+  const lines = [
+    `[test-budget] 慢用例读数：${slow.totalTests} 条用例，≥ ${TEST_CASE_TARGET_MS}ms 的 ${slow.slowCount} 条（不判红；超 1s 需在用例名/紧邻注释写明原因）。`,
+  ];
+  if (slow.slowest.length === 0) {
+    lines.push("[test-budget]   （没有可用的单用例耗时）");
+    return lines;
+  }
+  lines.push(`[test-budget]   最慢前 ${Math.min(top, slow.slowest.length)} 条：`);
+  for (const [index, row] of slow.slowest.slice(0, top).entries()) {
+    lines.push(
+      `[test-budget]   ${String(index + 1).padStart(2, " ")}. ${row.durationMs.toFixed(0)}ms  ${row.file} :: ${row.fullName}`,
+    );
+  }
+  return lines;
+}
+
+/**
+ * 生成慢用例读数并归档 JSON（不判红）。
+ * @param {{junitText: string, root: string, archiveRelativePath: string, top?: number}} input
+ */
+export function writeSlowReadoutArchive(input) {
+  const slow = parseJunitReport(input.junitText);
+  const relativized = { ...slow, slowest: relativizeSlowTests(slow.slowest, input.root) };
+  const lines = formatSlowReadout(relativized, { top: input.top ?? 20 });
+  const archivePath = path.join(input.root, input.archiveRelativePath);
+  fs.mkdirSync(path.dirname(archivePath), { recursive: true });
+  fs.writeFileSync(
+    archivePath,
+    `${JSON.stringify({ generatedAt: new Date().toISOString(), ...relativized }, null, 2)}\n`,
+    "utf8",
+  );
+  return { lines, archivePath };
+}
+
+/**
  * 按给定仓库根裁短 vitest 报告里的绝对路径。
  * @param {Array<{file: string, fullName: string, durationMs: number}>} rows
  * @param {string} root
@@ -414,7 +517,7 @@ function main(argv) {
       `[test-budget] ${error instanceof Error ? error.message : String(error)}\n`,
     );
     process.stderr.write(
-      "用法：pnpm test:budget [--top N] [--slow <vitest-json>] [--json] [--root <dir>]\n",
+      "用法：pnpm test:budget [--top N] [--slow <vitest-json|junit-xml>] [--json] [--root <dir>]\n",
     );
     return 2;
   }
@@ -424,8 +527,9 @@ function main(argv) {
   let slow = null;
   if (opts.slow) {
     try {
-      const parsed = JSON.parse(fs.readFileSync(path.resolve(opts.slow), "utf8"));
-      const report = parseVitestReport(parsed);
+      const reportPath = path.resolve(opts.slow);
+      const raw = fs.readFileSync(reportPath, "utf8");
+      const report = parseSlowReport(reportPath, raw);
       slow = { ...report, slowest: relativizeSlowTests(report.slowest, opts.root) };
     } catch (error) {
       process.stderr.write(

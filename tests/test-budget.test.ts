@@ -15,7 +15,10 @@ import {
   countLines,
   findAssertionlessCases,
   formatBudgetReport,
+  formatSlowReadout,
   measureTestFiles,
+  parseJunitReport,
+  parseSlowReport,
   parseVitestReport,
   relativizeSlowTests,
   summarizeBudget,
@@ -121,6 +124,40 @@ describe("parseVitestReport", () => {
     );
     expect(rows[0]?.file).toBe("tests/slow.test.ts");
     expect(rows[1]?.file).toBe("/other/x.test.ts");
+  });
+});
+
+describe("parseJunitReport / parseSlowReport", () => {
+  const junit = `<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites>
+  <testsuite name="tests/slow.test.ts" file="tests/slow.test.ts" tests="3" failures="0" errors="0" time="2.8">
+    <testcase classname="tests/slow.test.ts" name="slow one" time="1.5"></testcase>
+    <testcase classname="tests/slow.test.ts" name="fast one" time="0.05"></testcase>
+    <testcase classname="tests/slow.test.ts" name="exact one second" time="1.0"></testcase>
+  </testsuite>
+</testsuites>`;
+
+  it("解析 junit 单用例耗时并统计 >= 1s", () => {
+    const parsed = parseJunitReport(junit);
+    expect(parsed.totalTests).toBe(3);
+    expect(parsed.slowCount).toBe(2);
+    expect(parsed.slowest.map((item) => item.durationMs)).toEqual([1500, 1000, 50]);
+    expect(parsed.slowest[0]).toMatchObject({
+      file: "tests/slow.test.ts",
+      fullName: "tests/slow.test.ts > slow one",
+    });
+  });
+
+  it("parseSlowReport 可识别 xml/junit 路径", () => {
+    const parsed = parseSlowReport("G:/tmp/report.xml", junit);
+    expect(parsed.slowCount).toBe(2);
+  });
+
+  it("formatSlowReadout 输出计数与 Top 列表（不判红）", () => {
+    const lines = formatSlowReadout(parseJunitReport(junit), { top: 1 });
+    expect(lines[0]).toContain("≥ 1000ms 的 2 条");
+    expect(lines.join("\n")).toContain("slow one");
+    expect(lines.join("\n")).not.toContain("fast one");
   });
 });
 
