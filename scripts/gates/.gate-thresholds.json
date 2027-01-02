@@ -730,6 +730,16 @@
       "kind": "report",
       "strictness": "n/a",
       "why": "D0 总时长预算的观察窗口：取最近多少次带 D0 组读数的记录参与中位 / 最高判定（只决定统计窗口，不单独构成阈值）。"
+    },
+    {
+      "file": "scripts/gates/check-tracked-hygiene.cjs",
+      "const": "LARGE_BINARY_BYTES",
+      "value": 5242880,
+      "unit": "字节",
+      "kind": "threshold",
+      "strictness": "larger-is-looser",
+      "group": "tracked-hygiene",
+      "why": "提交物卫生硬闸：非资产路径超过 5MB 的二进制阻断入库。"
     }
   ],
   "$notCovered": {
