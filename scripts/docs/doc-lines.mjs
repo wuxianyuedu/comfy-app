@@ -2,7 +2,7 @@
 /**
  * doc-lines.mjs — 规范文档体量的读数 + 软预算判定（`pnpm doc:lines [--json] [--top N]`）
  *
- * 治的是哪一格：`docs/standards/README.md` 给规范正文定了**软预算**（单篇 800–1000 行，
+ * 治的是哪一格：`docs/standards/README.md` 给规范正文与产品规格定了**软预算**（单篇 800–1000 行，
  * 超限按主题拆），而这条预算此前没有任何读数 —— 一篇文档从 800 行长到 1800 行，
  * 只有人偶然翻到才发现。本入口把「每篇多少行、离预算多远」变成一条随时能敲的命令，
  * 复盘 / 评审 / 写单时贴得出来。
@@ -24,12 +24,12 @@
  * 这里就会对着一份没人维护的副本报数。
  *
  * 用法：
- *   pnpm doc:lines             # 规范正文（`docs/standards/**`），超线的排前面
+ *   pnpm doc:lines             # 预算适用面（规范正文 + 产品规格），超线的排前面
  *   pnpm doc:lines --top 10    # 只看最长的 N 篇
  *   pnpm doc:lines --json      # 机器读（含 rows 与 overBudget）
- *   pnpm doc:lines --all       # 连产品规格与指南一起读（预算不适用于它们，只出读数）
+ *   pnpm doc:lines --all       # 连指南等其余 SCOPED_DOCS 一起读（指南不受预算约束，只出读数）
  *   pnpm doc:lines 07 12       # 只看点名的几篇（认前缀 / basename，与 doc:toc 同口径）
- *   pnpm doc:lines --check     # 判定档：规范正文改动面不得越线（退 0/1/2）
+ *   pnpm doc:lines --check     # 判定档：预算适用面改动不得越线（退 0/1/2）
  *   pnpm doc:lines --check --staged  # 只判暂存面（pre-commit 用）
  */
 import fs from "node:fs";
@@ -66,17 +66,16 @@ function gitText(args, root) {
 /** 软预算线（行）—— 与 `docs/standards/README.md`「超大章拆分分篇」那条口径同一处。 */
 export const SOFT_BUDGET = { remind: 800, limit: 1000 };
 
-/**
- * 预算的适用范围：**规范正文**（`docs/standards/**`）。
- * 产品规格（`docs/product/**`）与长期台账（`docs/guides/**`）不在这条预算里 ——
- * 它们的体量由各自的内容边界决定（需求一条条列、缺陷逐条登记），拆开只会把
- * 「一份台账」变成「十几份台账」。要读数看它们，走 `--all`。 */
+/** 预算适用目录：规范正文 + 产品规格（都一条条列条款，单篇过长会压垮改动与评审）；
+ *  `docs/guides/**` 台账不在此档。 */
+export const BUDGET_SCOPE_DIRS = Object.freeze(["docs/standards", "docs/product"]);
+
 /**
  * @param {string} rel 仓库相对路径
  * @returns {boolean} true ⇒ 这条预算适用于它
  */
 export function inBudgetScope(rel) {
-  return rel.startsWith("docs/standards/");
+  return BUDGET_SCOPE_DIRS.some((dir) => rel.startsWith(`${dir}/`));
 }
 
 /**
@@ -164,7 +163,7 @@ function stagedChangedDocs(root) {
       "--no-renames",
       "--diff-filter=AM",
       "--",
-      "docs/standards",
+      ...BUDGET_SCOPE_DIRS,
     ],
     root,
   );
@@ -268,7 +267,7 @@ export function checkBudget(options = {}) {
       "--no-renames",
       ref,
       "--",
-      "docs/standards",
+      ...BUDGET_SCOPE_DIRS,
     ],
     root,
   );
@@ -283,7 +282,7 @@ export function checkBudget(options = {}) {
       "--others",
       "--exclude-standard",
       "--",
-      "docs/standards",
+      ...BUDGET_SCOPE_DIRS,
     ],
     root,
   );
@@ -420,7 +419,7 @@ function main(argv) {
   if (check) {
     if (argv.includes("--all") || top !== null || names.length > 0) {
       process.stderr.write(
-        "[doc:lines] --check 只判规范正文（docs/standards/**）的改动面，不接 --all / --top / 点名\n",
+        "[doc:lines] --check 只判预算适用面（规范正文 + 产品规格）的改动面，不接 --all / --top / 点名\n",
       );
       return 2;
     }
@@ -445,18 +444,18 @@ function main(argv) {
       return result.violations.length > 0 ? 1 : 0;
     }
     if (result.files.length === 0) {
-      console.log(`[doc:lines] --check：改动面没碰规范正文（docs/standards/**）—— 未触及，跳过`);
+      console.log(`[doc:lines] --check：改动面没碰预算适用面（规范 + 产品）—— 未触及，跳过`);
       return 0;
     }
     if (result.violations.length === 0) {
       console.log(
-        `[doc:lines] --check 通过：规范正文改动面 ${result.files.length} 篇（${result.via}），` +
+        `[doc:lines] --check 通过：预算适用面改动 ${result.files.length} 篇（${result.via}），` +
           `未越过软预算 ${SOFT_BUDGET.remind}–${SOFT_BUDGET.limit} 行`,
       );
       return 0;
     }
     console.log(
-      `[doc:lines] --check 越线：规范正文改动面 ${result.files.length} 篇（${result.via}）` +
+      `[doc:lines] --check 越线：预算适用面改动 ${result.files.length} 篇（${result.via}）` +
         `，${result.violations.length} 篇违规`,
     );
     for (const v of result.violations) {
@@ -501,9 +500,9 @@ function main(argv) {
     console.log(JSON.stringify({ budget: SOFT_BUDGET, rows, overBudget: over, remind }, null, 2));
     return 0;
   }
-  const allNote = argv.includes("--all") ? "（--all：含产品规格与指南）" : "";
+  const allNote = argv.includes("--all") ? "（--all：含指南等其余文档）" : "";
   console.log(
-    `[doc:lines] 规范正文体量（软预算 ${SOFT_BUDGET.remind}–${SOFT_BUDGET.limit} 行，口径见 docs/standards/README.md「超大章拆分分篇」）· 读数 ${rows.length} 篇${allNote}`,
+    `[doc:lines] 文档体量（规范正文 + 产品规格，软预算 ${SOFT_BUDGET.remind}–${SOFT_BUDGET.limit} 行，口径见 docs/standards/README.md「超大章拆分分篇」）· 读数 ${rows.length} 篇${allNote}`,
   );
   for (const r of rows) {
     const mark = r.state === "over" ? "✗ 超预算" : r.state === "remind" ? "· 提醒线" : "  ok";

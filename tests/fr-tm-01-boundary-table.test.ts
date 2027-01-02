@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const ROADMAP = readFileSync(path.join(ROOT, "docs/product/team-architecture-roadmap.md"), "utf8");
-const SPECS = readFileSync(path.join(ROOT, "docs/product/feature-specs.md"), "utf8");
+const SPECS = readFileSync(path.join(ROOT, "docs/product/feature-specs/specs-25-tm.md"), "utf8");
 
 function subsection(text: string, heading: string): string {
   const start = text.indexOf(heading);

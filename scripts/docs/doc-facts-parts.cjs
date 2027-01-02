@@ -1,3 +1,38 @@
+/** 产品规格分域详述目录与 26 篇分域篇（与 feature-catalog.md §2.1–2.26 一一对应）。
+ *  单一出处：SCOPED_DOCS、产品状态一致性判据与编号对账用例都从这里取，不各抄一份。 */
+const FEATURE_SPECS_DIR = "docs/product/feature-specs";
+const FEATURE_SPECS_PARTS = Object.freeze([
+  "specs-01-ws.md",
+  "specs-02-au.md",
+  "specs-03-cv.md",
+  "specs-04-wp.md",
+  "specs-05-wf.md",
+  "specs-06-gn.md",
+  "specs-07-qe.md",
+  "specs-08-op.md",
+  "specs-09-md.md",
+  "specs-10-cs.md",
+  "specs-11-cu.md",
+  "specs-12-lm.md",
+  "specs-13-st.md",
+  "specs-14-mc.md",
+  "specs-15-sr.md",
+  "specs-16-qa.md",
+  "specs-17-ag.md",
+  "specs-18-al.md",
+  "specs-19-cl.md",
+  "specs-20-sl.md",
+  "specs-21-fl.md",
+  "specs-22-co.md",
+  "specs-23-ac.md",
+  "specs-24-ef.md",
+  "specs-25-tm.md",
+  "specs-26-cf.md",
+]);
+const FEATURE_SPECS_FILES = Object.freeze(
+  FEATURE_SPECS_PARTS.map((name) => `${FEATURE_SPECS_DIR}/${name}`),
+);
+
 const SCOPED_DOCS = [
   // 试点：启动链路类（首批纳入）
   "docs/standards/launch-and-build.md",
@@ -147,6 +182,9 @@ const SCOPED_DOCS = [
   "docs/product/overview.md",
   "docs/product/feature-catalog.md",
   "docs/product/feature-specs.md",
+  /* 分域详述 26 篇（与 feature-catalog.md §2 同一分域边界）：逐条写状态 / 需求 /
+   * 行为与验收 / 代码落点，漂了就会指着一个不存在的实现说需求 —— 与总表同批纳入校验。 */
+  ...FEATURE_SPECS_FILES,
   /* 六阶段规格（相关记录）：创作主链路的验收基准。里面逐阶段写死代码落点与现状
    * 判断（角色/分镜是 JSON 列、工坊阶段⑥不产 MP4），漂了就会指着一个不存在的实现说需求。 */
   "docs/product/pipeline-stages.md",
@@ -155,4 +193,9 @@ const SCOPED_DOCS = [
   "docs/product/team-architecture-roadmap.md",
 ];
 
-module.exports = { SCOPED_DOCS };
+module.exports = {
+  SCOPED_DOCS,
+  FEATURE_SPECS_DIR,
+  FEATURE_SPECS_PARTS,
+  FEATURE_SPECS_FILES,
+};

@@ -147,7 +147,7 @@
 ## 8. 关联
 
 - 需求编号与状态：[feature-catalog.md](feature-catalog.md)（`FR-WP` / `FR-QA` / `FR-AG` / `FR-SR` / `FR-OP`）
-- 需求详述：[feature-specs.md](feature-specs.md)
+- 需求详述：[feature-specs.md](feature-specs.md)（主篇导航，分域篇在 `feature-specs/`）
 - 产品全局：[overview.md](overview.md)
 - 功能流程图（功能方向口径）：`docs/guides/feature-workshop-flow.md`
 - 术语（强制口径）：`docs/glossary.md`

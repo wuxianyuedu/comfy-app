@@ -230,8 +230,8 @@
 >   （与规范同样纳入：图里出现的路径 / 值若与源码脱钩，读者会照着**一张过期的图**
 >   把控方向，比没有这张图更糟）
 > - **product 产品需求文档**：`README.md`、`overview.md`、`feature-catalog.md`、
->   `feature-specs.md`（ISSUE #2421：与流程图同理由纳入 —— 需求条目大量引用代码落点，
->   漂了就会指着一个不存在的实现说「需求已上线」）
+>   `feature-specs.md`（主篇导航）与 `feature-specs/` 下 26 篇分域详述（按 catalog §2 分域；
+>   与流程图同理由纳入 —— 需求条目大量引用代码落点，漂了就会指着一个不存在的实现说「需求已上线」）
 >
 > **不纳入**：`docs/audits/`（过程文件 —— 它**不是**「没人管」：台账的引用漂移由
 > `tests/audits-doc-references.test.ts` 管，判的是「点名一份**已删的棘轮基线**时必须在
@@ -463,8 +463,8 @@ dev-only 测试基建」念成红。「散文 ⇄ 散文互斥」要真做成判
 >
 > 1. **状态词表封闭**：词表只在 `docs/product/feature-catalog.md` §1 那张表定义一次
 >    （`已上线` / `灰度` / `部分实现` / `计划中` / `已退役`，判据从文档现读、不写死）。
->    §2 状态列与 `docs/product/feature-specs.md` 每条 `- 状态：` 的首词都必须是这五个词之一。
-> 2. **同编号同状态**：`feature-catalog.md` §2 状态列 ⇄ `feature-specs.md` `- 状态：` 行；
+>    §2 状态列与 `docs/product/feature-specs/` 26 篇分域详述每条 `- 状态：` 的首词都必须是这五个词之一。
+> 2. **同编号同状态**：`feature-catalog.md` §2 状态列 ⇄ `feature-specs/` 分域详述 `- 状态：` 行；
 >    `team-architecture-roadmap.md` §4 登记表 ⇄ `feature-catalog.md` §2。
 > 3. **§3 与 §2 同源**：`feature-catalog.md` §3 的「灰度 / 部分实现 / 计划中」三组里点到的编号，
 >    其 §2 状态必须就是那个组；反过来 §2 里这三类的编号也必须都在 §3 出现。
