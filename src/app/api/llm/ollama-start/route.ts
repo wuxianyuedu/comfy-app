@@ -16,6 +16,7 @@ import { withTimeoutResult } from "~/lib/with-timeout";
 import { errorMessage } from "~/lib/error-message";
 import { isRecord } from "~/lib/is-record";
 import { rejectUnguardedWrite } from "~/server/lib/rest-write-guard";
+import { rejectUnguardedSideEffectRead } from "~/server/lib/read-side-effect-guard";
 import { safeFetch } from "~/lib/network/outbound-url.server";
 
 /** Ollama 默认端口；Base URL 可配置，但「点一下启动」的场景默认拉起的就是它。 */
@@ -257,9 +258,16 @@ async function spawnOllamaServe(
  * 端点：GET /api/llm/ollama-start
  * 就绪探测：检查 11434 端口是否开始接受连接。
  */
-export async function GET(_req: NextRequest) {
+export async function GET(req: NextRequest) {
   if (!(await requireRequestUser())) {
     return unauthorizedResponse();
+  }
+  /* 重副作用读端点的闸（跨站 / 非回环 → 限流）：这次 GET 会对配置的 Ollama 地址发
+   * 一次 safeFetch（2s 超时）。同一个「会被跨站页面反复触发」的问题，与
+   * `/api/llm/models` 等端点是同一档（10s / 20 次：就绪探测会被界面短间隔重问）。 */
+  const blocked = rejectUnguardedSideEffectRead(req, "ollama-ready", 20);
+  if (blocked !== null) {
+    return blocked;
   }
   const ready = await probeOllamaPort();
   return NextResponse.json({ ready });

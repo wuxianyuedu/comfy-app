@@ -6,17 +6,17 @@
 > 批次划分与验收口径是政策，住在 `scripts/lib/runtime-migration-batches.mjs`；
 > 份数一律现算，别在政策里抄一份会过期的数。
 
-待迁移面：`scripts/` 下 686 份 `.mjs` / `.cjs`（不含 `scripts/lib/**`）。
+待迁移面：`scripts/` 下 693 份 `.mjs` / `.cjs`（不含 `scripts/lib/**`）。
 
 ## 进度
 
-- 待迁移面：**686 份** = 仍待迁（命中至少一条形态）**268 份** + 干净（一条都不占）**418 份**
-- 其中已 import 公共层的脚本：**40 / 686 份**（与上一行的两类口径不同、可重叠，**不可相加**）
-- 三条形态命中合计：**405 份次**（较上一批 −27）
+- 待迁移面：**693 份** = 仍待迁（命中至少一条形态）**218 份** + 干净（一条都不占）**475 份**
+- 其中已 import 公共层的脚本：**86 / 693 份**（与上一行的两类口径不同、可重叠，**不可相加**）
+- 三条形态命中合计：**320 份次**（较上一批 −85）
 
-- `spawnDirect`（直连 child_process（spawnSync / execFileSync））：剩余 **73 份** · 上一批 81 份 · 较上批 −8 → `lib/proc.mjs 的 runCommand / runGateStep`
-- `stdoutWrite`（裸 process.stdout.write）：剩余 **140 份** · 上一批 148 份 · 较上批 −8 → `lib/gate.mjs 的 emitGateResult / formatGateJson / writeStdout`
-- `argvSlice`（自取 process.argv.slice(2)）：剩余 **192 份** · 上一批 203 份 · 较上批 −11 → `lib/cli.mjs 的 scriptArgs / hasFlag / getArgValue / parseCliArgs`
+- `spawnDirect`（直连 child_process（spawnSync / execFileSync））：剩余 **61 份** · 上一批 73 份 · 较上批 −12 → `lib/proc.mjs 的 runCommand / runGateStep`
+- `stdoutWrite`（裸 process.stdout.write）：剩余 **99 份** · 上一批 140 份 · 较上批 −41 → `lib/gate.mjs 的 emitGateResult / formatGateJson / writeStdout`
+- `argvSlice`（自取 process.argv.slice(2)）：剩余 **160 份** · 上一批 192 份 · 较上批 −32 → `lib/cli.mjs 的 scriptArgs / hasFlag / getArgValue / parseCliArgs`
 
 「上一批」= 上一次 `--update` **收紧前**记的读数（基线的 `previous` 字段）；`--update` 是「一批做完」唯一的落账动作，`previous` 只在真降了的时候才换。
 
@@ -33,8 +33,8 @@
 
 ### B2 · 中件域（运维 / 产物 / 交付 / 文档）（风险 中 · 目标第 2 周）
 
-- 剩余：**50 份**（argvSlice 32 / stdoutWrite 41 / spawnDirect 12）
-- 域：`db` 11 份 · `affected-tests` 10 份 · `build` 9 份 · `ship` 9 份 · `docs` 7 份 · `platform` 4 份
+- 剩余：**0 份**
+- 域：
 - 为什么这一批：都有人值守的运维与交付入口，改动能被各自的用例与 CI 当场兜住。
 
 ### B3 · 流水线与开发者工具（ci / devtools）（风险 中 · 目标第 3 周）
@@ -75,23 +75,17 @@
 
 ## 三条形态的读数
 
-- `spawnDirect` — 直连 child_process（spawnSync / execFileSync）：**73 份** → `lib/proc.mjs 的 runCommand / runGateStep`
-- `stdoutWrite` — 裸 process.stdout.write：**140 份** → `lib/gate.mjs 的 emitGateResult / formatGateJson / writeStdout`
-- `argvSlice` — 自取 process.argv.slice(2)：**192 份** → `lib/cli.mjs 的 scriptArgs / hasFlag / getArgValue / parseCliArgs`
+- `spawnDirect` — 直连 child_process（spawnSync / execFileSync）：**61 份** → `lib/proc.mjs 的 runCommand / runGateStep`
+- `stdoutWrite` — 裸 process.stdout.write：**99 份** → `lib/gate.mjs 的 emitGateResult / formatGateJson / writeStdout`
+- `argvSlice` — 自取 process.argv.slice(2)：**160 份** → `lib/cli.mjs 的 scriptArgs / hasFlag / getArgValue / parseCliArgs`
 
 ## 按域待迁移份数
 
 - `gates`（本地 / 平台门禁）：115 份
 - `ci`（CI 流水线机制）：44 份
 - `devtools`（开发者工具）：43 份
-- `db`（数据库运维）：11 份
-- `affected-tests`（受影响用例链）：10 份
-- `build`（打包与产物）：9 份
-- `ship`（交付链（pnpm ship））：9 份
 - `<top>`（顶层单件入口）：8 份
 - `launcher-core`（启动编排（壳 / 端口 / 进程））：8 份
-- `docs`（文档与 changelog 工具）：7 份
-- `platform`（CNB 平台协作）：4 份
 
 ## 逐文件（按域）
 
@@ -306,57 +300,6 @@
 - `scripts/devtools/worktree-add.mjs` — argvSlice / stdoutWrite
 - `scripts/devtools/worktree-remove.mjs` — argvSlice / stdoutWrite
 
-### db（数据库运维）— 11 份
-
-- `scripts/db/cas-gc.mjs` — argvSlice / stdoutWrite
-- `scripts/db/db-backup.mjs` — stdoutWrite
-- `scripts/db/db-inspect.mjs` — argvSlice / stdoutWrite
-- `scripts/db/db-legacy-sweep.mjs` — stdoutWrite
-- `scripts/db/db-migrate.mjs` — stdoutWrite
-- `scripts/db/db-push-core.mjs` — stdoutWrite
-- `scripts/db/db-push.mjs` — stdoutWrite
-- `scripts/db/db-schema-state.mjs` — stdoutWrite
-- `scripts/db/db-sync.mjs` — stdoutWrite
-- `scripts/db/db-unique-sweep.mjs` — stdoutWrite
-- `scripts/db/heal-db.cjs` — spawnDirect
-
-### affected-tests（受影响用例链）— 10 份
-
-- `scripts/affected-tests/affected-launch-full-run.mjs` — stdoutWrite
-- `scripts/affected-tests/affected-launch-spawn.mjs` — spawnDirect / stdoutWrite
-- `scripts/affected-tests/affected-tests.mjs` — argvSlice / spawnDirect / stdoutWrite
-- `scripts/affected-tests/daily-run.mjs` — stdoutWrite
-- `scripts/affected-tests/fixed-structural-tests.mjs` — spawnDirect
-- `scripts/affected-tests/full-suite-run.mjs` — stdoutWrite
-- `scripts/affected-tests/run-affected-tests.mjs` — argvSlice / spawnDirect / stdoutWrite
-- `scripts/affected-tests/run-tests.mjs` — argvSlice
-- `scripts/affected-tests/test-affected.mjs` — argvSlice / stdoutWrite
-- `scripts/affected-tests/test-budget.mjs` — argvSlice / stdoutWrite
-
-### build（打包与产物）— 9 份
-
-- `scripts/build/artifact-run.mjs` — argvSlice / stdoutWrite
-- `scripts/build/package-desktop-portable.mjs` — argvSlice / stdoutWrite
-- `scripts/build/publish-bundle-cli.mjs` — argvSlice / stdoutWrite
-- `scripts/build/publish-desktop-bundle.mjs` — argvSlice / stdoutWrite
-- `scripts/build/release-version.mjs` — argvSlice / stdoutWrite
-- `scripts/build/shell-input-stamp.mjs` — argvSlice / stdoutWrite
-- `scripts/build/target-prune.mjs` — argvSlice
-- `scripts/build/tauri-tools-cache.mjs` — argvSlice / spawnDirect / stdoutWrite
-- `scripts/build/update-manifest.mjs` — argvSlice / stdoutWrite
-
-### ship（交付链（pnpm ship））— 9 份
-
-- `scripts/ship/run-commit.mjs` — spawnDirect / stdoutWrite
-- `scripts/ship/ship-exec.mjs` — spawnDirect
-- `scripts/ship/ship-flow.mjs` — argvSlice / stdoutWrite
-- `scripts/ship/ship-merge-state.mjs` — argvSlice / spawnDirect
-- `scripts/ship/ship-mode.mjs` — stdoutWrite
-- `scripts/ship/ship-result.mjs` — argvSlice / stdoutWrite
-- `scripts/ship/ship-status.mjs` — argvSlice
-- `scripts/ship/ship.mjs` — stdoutWrite
-- `scripts/ship/wait-for-ship.mjs` — argvSlice / stdoutWrite
-
 ### <top>（顶层单件入口）— 8 份
 
 - `scripts/dev-launcher-facade.mjs` — argvSlice
@@ -378,20 +321,3 @@
 - `scripts/launcher-core/node-runner.mjs` — spawnDirect
 - `scripts/launcher-core/runtime-heal.mjs` — spawnDirect
 - `scripts/launcher-core/shell.mjs` — spawnDirect
-
-### docs（文档与 changelog 工具）— 7 份
-
-- `scripts/docs/changelog-entry.mjs` — argvSlice / stdoutWrite
-- `scripts/docs/doc-reading-table.mjs` — argvSlice / spawnDirect
-- `scripts/docs/doc-stale-scan.mjs` — argvSlice / stdoutWrite
-- `scripts/docs/doc-toc.mjs` — argvSlice / stdoutWrite
-- `scripts/docs/merge-changelog-fragments.mjs` — argvSlice / spawnDirect / stdoutWrite
-- `scripts/docs/qoder-ignore.mjs` — argvSlice / stdoutWrite
-- `scripts/docs/render-doc-placeholders.cjs` — argvSlice
-
-### platform（CNB 平台协作）— 4 份
-
-- `scripts/platform/agent-codefilm.mjs` — argvSlice / stdoutWrite
-- `scripts/platform/agent-film.mjs` — argvSlice / stdoutWrite
-- `scripts/platform/agent-index.mjs` — argvSlice / spawnDirect / stdoutWrite
-- `scripts/platform/session-report.mjs` — argvSlice / stdoutWrite

@@ -10,7 +10,6 @@
  * ⚠️ 实测口径（别再把 `outputFileTracingExcludes` 当防线）：整目录条目对「全项目 tracing」带进来的文件一条不减
  * （changelog.d 747 / src 测试 406 / src-tauri 4553），只有单文件条目（`./db.sqlite`）有效。
  * **减法在 `scripts/standalone-private-inputs.mjs`**，本脚本负责证明减法真的发生了（规范 §7.2 第三/第六件事）。
- *
  * 本脚本在**构建之后**真去数 `.next/standalone`：测试文件 / 变更碎片 / 文档绝不能出现在产物里。
  *
  * 用法：node scripts/gates/check-standalone-contents.cjs
@@ -170,6 +169,7 @@ const ALLOWED_SCRIPTS = new Set([
   // 与 `RUNTIME_SCRIPTS` 同源，缺一份即红。
   "lib/git-dir.mjs",
   "lib/proc/stats.cjs",
+  "lib/gate.mjs", // gate.mjs: db-schema-state.mjs 迁移后静态 import 它
   // 桌包 standalone 运行入口与 env 装配（ISSUE 1216）：缺这份 = 载荷退回直接起 server，
   // 首启建表与运行期 env 装配（硬规则 17 不含 .env）一起失效。
   "standalone-runtime.mjs",

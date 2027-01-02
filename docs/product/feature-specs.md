@@ -1726,13 +1726,16 @@
   空态主图 20px（#5944）。
 - 落点：`src/app/api/console/run/route.ts`
 
-#### FR-CS-03 三道安全闸与执行边界
+#### FR-CS-03 四道安全闸与执行边界
 
 - 状态：已上线
-- 需求：执行前三道闸：回环请求 / 会话 / 入参形态（不经过平台 shell）；
+- 需求：执行前四道闸：监听地址（本服务是否只绑回环）/ 请求头回环 / 会话 /
+  入参形态（不经过平台 shell）；
   执行有边界：命令长度上限、时长上限（10 分钟）、忙时拒绝、
   断开即回收整棵进程树。
-- 行为与验收：三道闸缺一不可；**刻意不做**危险命令黑名单
+- 行为与验收：四道闸缺一不可；**非回环监听下整条控制台路由关闭**（403 并说明
+  当前监听地址与恢复办法）—— `Host` / `Origin` 是客户端自报的，局域网内任何
+  客户端都能伪造成回环，请求头判据只挡浏览器那一族；**刻意不做**危险命令黑名单
   （黑名单是会静默失效的清单）；进程回收走
   `killProcessTree()`（整树，不单杀 leader）。
 - 落点：`src/app/api/console/run/route.ts`、`src/lib/console/console-guard.ts`、
@@ -2748,7 +2751,7 @@
   ④ 空端点时 2.14.1 插件抛 `EmptyEndpoints`，客户端显示「更新通道未配置」而非「已是最新版本」；
   ⑤ 发布管理员持 minisign 私钥（本地标准落点 `~/.tauri/comfyapp.key`，只进 GitHub Actions secret，
   不入库 / 不落日志）；轮换需用旧私钥签一版带新公钥的桥接包后再切新密钥；
-  ⑥ 自动回滚：安装更新前备份当前可执行文件并记录 pending；新版本启动后由前端健康标记清除 pending，连续启动未达健康阈值时自动回退到备份版本（Windows 桌面壳）；安装失败清除 pending；
+  ⑥ 自动回滚：安装更新前备份完整安装载荷（主可执行文件 + node sidecar + static/）并写带文件大小 / SHA-256 的备份清单与 pending；新版本在 `run()` 早期（`Builder::build` 之前）计入启动尝试，连续启动达到失败阈值时由 Windows helper 恢复整份载荷并逐文件校验，回执确认恢复成功后才清除 pending，失败时保留 pending 供下次重试；状态文件原子写入，损坏文件隔离并留下诊断；安装失败清除 pending；
   ⑦ 定期发布版本：`scripts/build/release-version.mjs` 首次用当前版本、之后基于上次 `latest.json` 递增 patch（人工按 D7 升 minor / major 时直接用新版本），发布前同步写入三处版本号。
 - 落点：`src/lib/shell/app-update-client.ts`、`src-tauri/tauri.conf.json`、
   `src-tauri/tauri.updater-off.conf.json`、`scripts/build/update-manifest.mjs`、`scripts/build/release-version.mjs`、

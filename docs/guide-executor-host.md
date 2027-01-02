@@ -221,7 +221,14 @@ dev 入口默认仍是 inline，需显式开启 host。
   所以那一格空、但现场不缺（读数与判据见 ADR §27）。「主模型」= 从 `execPayload` 现认（库里只有它是
   执行侧一定会写的，`workflowSnapshot` 要到成功收口才落）。comfy-cli 完整原文由执行侧
   在收口时整包写一次进 `rawCli` 列，所以 host 的任务也点得开。
-- **崩溃恢复**：host 被杀 → 监督者（`executor-host-supervisor.mjs`）退出即重启，新宿主
+- **崩溃恢复**：host 被杀 → 监督者（`executor-host-supervisor.mjs`）**先照账本把旧宿主
+  的在飞 comfy-cli 整树回收**（`log/current/services/executor-host-cli-procs.json`：宿主
+  每起一个子进程就记一笔；宿主崩溃后那批子进程已被 POSIX 的 init 收养 / Windows 上父
+  进程终止后存活，「按旧宿主 pid 收整棵树」抓不到它们），收完再拉新宿主，日志
+  `reap stale cli pid=…` / `stale cli procs reaped=N/M`——不收就同机双跑（旧的一轮仍在
+  吃显存，新宿主又领下一条，还会把旧任务判成 `FAILED`）。宿主自己收到 SIGTERM/SIGINT
+  也一样：先 `killProcessTree` 收自己的在飞子进程并发 `interrupt()`，再 `exit(0)`
+  （日志 `shutdown-reaped inFlight=… interrupt=…`）。随后新宿主
   拿到 `-rN` 的 boot id；旧宿主遗留的 `RUNNING` 行由 host 片 reaper **取消 60s 年龄门槛**
   （`runningStaleMs: 0`）立刻按 promptId 向 ComfyUI 对账：成功走 `complete()` 恢复产物，
   报错 / 查不到落 `FAILED`，仍在 `/queue` 则保持 `RUNNING` 逐拍复核；无 promptId 的行由

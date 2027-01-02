@@ -212,12 +212,28 @@ export async function reapStaleQueuedTasks(): Promise<void> {
 /* ── DB 侧的「死宿主排队行」兜底回收（ISSUE #4604）──────────────────────
  * #1204 把本片（claimedBy='host'）的排队行从死信判据里放出来（它们通常是健康
  * 等待），代价是「宿主死了行就永久挂着 + 旧提示误导用户去重启 ComfyUI」。本条
- * 把缺口补上：按**宿主心跳**判活——心跳文件（executor-host 每 5s 写一笔）在
- * 20s 内见过 = 宿主在，排队是健康等待，不碰；心跳停了（或压根没写过 = boot
- * 失败 / 没拉起）= 不会再有人领取，代宿主落一条用户可见的 FAILED（复用
+ * 把缺口补上：按**宿主心跳**判活——心跳文件（executor-host 每 5s 原子写一笔）在
+ * 20s 内见过 = 宿主在，排队是健康等待，不碰；连续两轮读到心跳缺失/损坏/过期
+ * （单轮读空可能只是瞬间 IO 抖动）才认定不会再有人领取，代宿主落一条用户可见的
+ * FAILED（复用
  * `finalizeHostQueuedFailure` 的窄守卫：只碰 QUEUED+host 的行），任务能被
  * 看见地重跑。与死信那条同一套一次性锁（claimTerminal / reaping / persistLogs），
  * 防止与执行路径写出两个互相矛盾的失败原因。 */
+/** 判死前要求的连续「心跳不可用」观察轮数（每轮 = 一个 reaper 周期 30s）。
+ *  心跳文件可能恰好被读在写入中途（空文件 / 半截 JSON），或单次 IO 抖动；
+ *  单轮读不到不等于宿主已停跳超过 maxAgeMs，必须连续两轮确认才落 FAILED，
+ *  过期心跳同样再给一轮宽限。 */
+const DEAD_HOST_CONFIRM_ROUNDS = 2;
+
+/** 连续观察到「宿主心跳缺失 / 损坏 / 过期」的轮数（进程内记忆，HMR 重置只会
+ *  多等一轮，方向安全）。心跳新鲜时清零。 */
+let deadHostUnhealthyRounds = 0;
+
+/** 只给用例用：清空连续观察计数，避免上一条用例的轮数串到下一条。 */
+export function resetDeadHostHeartbeatObservation(): void {
+  deadHostUnhealthyRounds = 0;
+}
+
 /** 导出以便判决被直接测试（与 reapStaleQueuedTasks 同款：规则是本模块的价值）。 */
 export async function reapDeadHostQueuedTasks(): Promise<void> {
   const taskRepository = await resolveTaskRepo();
@@ -231,11 +247,20 @@ export async function reapDeadHostQueuedTasks(): Promise<void> {
       return;
     }
     if (isHostHeartbeatFresh()) {
+      deadHostUnhealthyRounds = 0;
       logger.warn(
         `[comfyui] reaper: host 片有 ${stale.length} 行排队超 ${STALE_MS / 1000}s，但宿主心跳仍新鲜 —— 是健康等待，不回收`,
       );
       return;
     }
+    deadHostUnhealthyRounds += 1;
+    if (deadHostUnhealthyRounds < DEAD_HOST_CONFIRM_ROUNDS) {
+      logger.warn(
+        `[comfyui] reaper: host 心跳本轮缺失/损坏或已过期（第 ${deadHostUnhealthyRounds}/${DEAD_HOST_CONFIRM_ROUNDS} 轮确认）—— 暂不判死，保留 ${stale.length} 行排队任务等下一轮复核`,
+      );
+      return;
+    }
+    deadHostUnhealthyRounds = 0;
     for (const t of stale) {
       if (reaperState.reaping.has(t.id)) {
         continue;

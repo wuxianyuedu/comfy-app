@@ -53,7 +53,7 @@ const BINARY_MAX_BUFFER = 512 * 1024 * 1024;
  * （ENOENT）、`cnb.cmd` 在无 shell 下被 Node 直接拒（**EINVAL**，CVE-2021-22940
  * 那批修复的副作用）、没有 `cnb.exe`。而本仓刻意 `shell: false`
  * （`launcher-core/shell.mjs` 头注第 2 条：多一层 `cmd /C` 就多一层失败面）。
- * 所以「`spawnSync("cnb")` 失败」**不等于**「这台机器没有 cnb」——
+ * 所以「`spawnSync` 跑 `cnb` 失败」**不等于**「这台机器没有 cnb」——
  * 实测 `usableCommand("cnb").ok` 与 `commandInvocation("cnb")` 都会给出否，
  * 而同一时刻命令行里 `cnb` 好得很。
  *

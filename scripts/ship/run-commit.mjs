@@ -12,8 +12,10 @@
 // 输出：一行 JSON（stdout）。字段：outcome / status / headBefore / headAfter /
 // stdout / stderr / reaped / reapVia / timeoutMs。ship-exec 的 `makeRunner`
 // 解析它并映射回既有 ExecResult（`git commit` 的调用形状不变）。
-import { execFileSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import process from "node:process";
+import { runGateStep } from "../lib/proc.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const DEFAULT_TIMEOUT_MS = 600_000;
 const DEFAULT_KILL_GRACE_MS = 10_000;
@@ -65,12 +67,13 @@ const commitArgs = ["commit", ...extraCommitArgs(), `--message=${message}`];
 /** 读 HEAD（失败给空串，调用方按「没读到」处理）。 */
 function head() {
   try {
-    return execFileSync("git", ["rev-parse", "HEAD"], {
+    const res = runGateStep("git", ["rev-parse", "HEAD"], {
       cwd: process.cwd(),
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
-      windowsHide: true,
-    }).trim();
+      echo: false,
+    });
+    return res.ok ? res.stdout.trim() : "";
   } catch {
     return "";
   }
@@ -78,13 +81,13 @@ function head() {
 
 /** @param {Record<string, unknown>} payload */
 function emit(payload) {
-  process.stdout.write(`${JSON.stringify(payload)}\n`);
+  writeStdout(`${JSON.stringify(payload)}\n`);
 }
 
 /* 钩子输出可能很大（D0 全量日志）：先等 stdout 冲出去再退出，否则 Windows 上
  * `process.exit` 会把最后那行 JSON 截断，外层只能读成「没给出可读结果」。 */
 function flushAndExit() {
-  process.stdout.write("", () => {
+  writeStdout("", () => {
     process.exit(0);
   });
 }

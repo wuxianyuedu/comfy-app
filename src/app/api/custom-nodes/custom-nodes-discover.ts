@@ -44,12 +44,42 @@ function rememberDiscover(key: string, result: Array<DiscoveredSubpkg>): void {
   }
 }
 
+/* 在飞的探测任务（键 = 父目录）：同一父目录的并发请求**共享同一次扫描**，不各起
+ * 一组 Python 子进程。冷路径（缓存未命中）正是最贵的那一拍，而「缓存冷」的时刻
+ * 恰恰也是并发请求最容易撞在一起、各自都判成「冷」的时刻 —— 只靠 5s 缓存挡不住它。
+ * 与 RPC 单飞同一条纪律：只共享「时序与结果」，进程的取消仍由发起方的 signal 负责。 */
+const discoverInFlight = new Map<string, Promise<Array<DiscoveredSubpkg>>>();
+
+/** 同一 key 的在飞任务共享一次；落定后即摘除，下一拍该重建就重建（不缓存错误）。 */
+async function shareInFlight(
+  key: string,
+  run: () => Promise<Array<DiscoveredSubpkg>>,
+): Promise<Array<DiscoveredSubpkg>> {
+  const running = discoverInFlight.get(key);
+  if (running) {
+    return running;
+  }
+  const task = run().finally(() => {
+    discoverInFlight.delete(key);
+  });
+  discoverInFlight.set(key, task);
+  return task;
+}
+
 export async function runDiscover(parentDirs: ReadonlyArray<string>): Promise<Array<unknown>> {
   const key = parentDirs.join("|");
   const cached = discoverCache.get(key);
   if (cached && Date.now() - cached.at < 5000) {
     return cached.result;
   }
+  return await shareInFlight(key, () => runDiscoverUncached(key, parentDirs));
+}
+
+/** 真正起进程的那一半（不经单飞：`shareInFlight` 已经保证同 key 只有一个在跑）。 */
+async function runDiscoverUncached(
+  key: string,
+  parentDirs: ReadonlyArray<string>,
+): Promise<Array<DiscoveredSubpkg>> {
   // spawn 的 args 需要 string[];调用点已把父目录收敛为 string[],这里直接透传。
   const args = [
     "-u",
@@ -106,6 +136,30 @@ export async function runDiscoverStreaming(
     return Promise.resolve(cached.result);
   }
 
+  /* 已有同一父目录的探测量在跑 ⇒ 不再起第二组进程：等那次落定，把结果按正常
+   * 收尾事件发出去（流式事件只有发起方那一侧看得到，跟随方拿到的是结果本身）。 */
+  const running = discoverInFlight.get(parent);
+  if (running) {
+    const shared = await running;
+    send({ type: "discover_done", parent, packages: shared, cached: false });
+    return shared;
+  }
+
+  const task = spawnDiscoverStreaming(parent, send, signal);
+  discoverInFlight.set(parent, task);
+  try {
+    return await task;
+  } finally {
+    discoverInFlight.delete(parent);
+  }
+}
+
+/** 流式探测的正身（起进程 + 看门狗）；单飞由调用方包在外面。 */
+async function spawnDiscoverStreaming(
+  parent: string,
+  send: (ev: SettingsStreamEvent) => void,
+  signal?: AbortSignal,
+): Promise<Array<DiscoveredSubpkg>> {
   return new Promise((resolve) => {
     /* 退避链整体取自判据（台账 A14）：顺序按平台给，`py` 那一档自动带 `-3`。 */
     const attempts = pythonAttempts([

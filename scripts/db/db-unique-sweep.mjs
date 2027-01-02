@@ -32,6 +32,7 @@
 // push 失败提示，按提示跑一次 `pnpm db:push` 即完成清洗 + 建索引。
 import fs from "node:fs";
 import { DatabaseSync } from "node:sqlite";
+import { writeStdout } from "../lib/gate.mjs";
 
 /** 库里有没有这张表。
  *  @param {DatabaseSync} db
@@ -114,7 +115,7 @@ function renumberDuplicates(db, table, groupCol, numCol, forward) {
  */
 export function sweepDuplicateRowsForUniqueIndexes(
   dbPath,
-  forward = (/** @type {string} */ l) => process.stdout.write(l),
+  forward = (/** @type {string} */ l) => writeStdout(l),
 ) {
   /** @type {{ deleted: number, renumbered: number, cancelled: number }} */
   const summary = { deleted: 0, renumbered: 0, cancelled: 0 };

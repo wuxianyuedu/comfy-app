@@ -2488,6 +2488,10 @@
     "rm-tree.mjs": {
       "what": "Windows 整树删除重试（chmod 全树可写后重试、失败留声）的模块件",
       "why": "模块件：被 scripts/ship/ship-merge-state.mjs 与 scripts/devtools/temp-sweep.mjs import，本身没有命令行入口、不判退出码；删除失败的原因交回调用方在 stderr 留一行，不自行定义判据。"
+    },
+    "executor-heartbeat.mjs": {
+      "what": "执行宿主心跳文件的原子写入（临时文件 + rename，Windows 短暂占用重试）",
+      "why": "模块件：被 scripts/executor-host.mjs import，本身没有命令行入口、不判退出码；写失败的原因抛回宿主统一告警，不自行定义判据。"
     }
   }
 }

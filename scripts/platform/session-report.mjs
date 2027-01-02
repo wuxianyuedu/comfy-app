@@ -44,6 +44,8 @@ import { performance } from "node:perf_hooks";
 import { runGateStep } from "../launcher-core/shell.mjs";
 
 import { parseRange } from "../reformat/reformat-scan-core.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 /** 默认验证批 —— 每一步都是**既有执行者**，本工具只编排 + 计时（§12.20）。
  *  顺序按「便宜在前、最贵收尾」，读的人先看到快的都绿了。 */
@@ -342,10 +344,10 @@ export function main(argv, cwd = process.cwd()) {
   }
   const commits = collectCommits(cwd, range);
   const stepsRun = runSteps(steps, { cwd });
-  process.stdout.write(formatReport({ range, commits, steps: stepsRun }));
+  writeStdout(formatReport({ range, commits, steps: stepsRun }));
   return 0;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
-  process.exit(main(process.argv.slice(2)));
+  process.exit(main(scriptArgs()));
 }

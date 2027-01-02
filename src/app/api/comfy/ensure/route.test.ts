@@ -12,7 +12,10 @@ const AUTOSTART_TIMEOUT_MS = 120_000;
 
 /** 路由现在带同源闸与限流（#4723/#4725）：给一个本机形态的请求（无 Origin = 本机工具，放行）。 */
 const localReq = (): NextRequest =>
-  new NextRequest("http://127.0.0.1:3100/api/comfy/ensure", { method: "POST" });
+  new NextRequest("http://127.0.0.1:3100/api/comfy/ensure", {
+    method: "POST",
+    headers: { host: "127.0.0.1:3100" },
+  });
 
 /** `ensureComfyUiReady` 的入参形状（路由传的是短窗口 timeoutMs + onLog）。 */
 type EnsureOptions = { onLog: (msg: string) => void; timeoutMs: number };

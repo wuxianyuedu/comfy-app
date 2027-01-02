@@ -50,7 +50,6 @@
  *   node scripts/build/tauri-tools-cache.mjs --download  # 从被钉的公开资产直接建常驻根镜像（即弃机那一族）
  *   node scripts/build/tauri-tools-cache.mjs --dry-run   # 只打印会做什么
  */
-import { spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -60,9 +59,11 @@ import { extractZipTo } from "../ci/ci-toolchain-browser-fetch.mjs";
 import { TOOLS_ROOT_ENV, resolveToolRoot } from "../ci/ci-cache-slot.mjs";
 import { runPnpmSync } from "../launcher-core/shell.mjs";
 import { NSIS_PLAN } from "./tauri-tools-cache-parts.mjs";
+import { runGateStep } from "../lib/proc.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 export { NSIS_PLAN };
-
 const HERE = import.meta.dirname;
 const ROOT = path.resolve(HERE, "..", "..");
 
@@ -361,9 +362,8 @@ export function download({ mirror, dryRun, log, plan = NSIS_PLAN, run }) {
           ? { status: 2, stdout: "", stderr: `extractZipTo: ${failure}` }
           : { status: 0, stdout: "", stderr: "" };
       }
-      const r = spawnSync(cmd, args, { encoding: "utf8", timeout: 300_000 });
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-      return { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
+      const r = runGateStep(cmd, args, { encoding: "utf8", timeoutMs: 300_000, echo: false });
+      return { status: r.status, stdout: r.stdout, stderr: r.stderr };
     });
   log(`[工具缓存] 下载建镜像：${plan.name} ${plan.version} → ${mirror}`);
   if (readMirrorManifest(mirror)) {
@@ -512,8 +512,8 @@ export function download({ mirror, dryRun, log, plan = NSIS_PLAN, run }) {
  */
 export function main(io = {}) {
   const env = io.env ?? process.env;
-  const log = io.log ?? ((line) => process.stdout.write(`${line}\n`));
-  const argv = io.argv ?? process.argv.slice(2);
+  const log = io.log ?? ((line) => writeStdout(`${line}\n`));
+  const argv = io.argv ?? scriptArgs();
   const dryRun = argv.includes("--dry-run");
   const seeding = argv.includes("--seed");
   const downloading = argv.includes("--download");
