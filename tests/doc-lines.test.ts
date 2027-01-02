@@ -273,18 +273,18 @@ describe("doc-lines --check —— 软预算的判定档（8047）", () => {
 
 describe("doc-lines —— 字节与行宽预算（19 章 §19.3）", () => {
   test("VOLUME_BUDGET 与 judgeVolume：阈值边界、存量按基线挂账只降不升、删除放行", () => {
-    expect(VOLUME_BUDGET).toEqual({ bytes: 204800, maxLine: 300 });
-    // 新增文档：bytes ≤ 204800 且 maxLine ≤ 300，边界归绿
-    expect(judgeVolume("x.md", null, { bytes: 204800, maxLine: 300 }).ok).toBe(true);
-    expect(judgeVolume("x.md", null, { bytes: 204801, maxLine: 300 }).ok).toBe(false);
+    expect(VOLUME_BUDGET).toEqual({ bytes: 204_800, maxLine: 300 });
+    // 新增文档：bytes ≤ 204_800 且 maxLine ≤ 300，边界归绿
+    expect(judgeVolume("x.md", null, { bytes: 204_800, maxLine: 300 }).ok).toBe(true);
+    expect(judgeVolume("x.md", null, { bytes: 204_801, maxLine: 300 }).ok).toBe(false);
     expect(judgeVolume("x.md", null, { bytes: 100, maxLine: 301 }).ok).toBe(false);
     // 存量挂账：已超限的维度不得增长；未超限的维度仍以阈值为上限
-    const legacy = { bytes: 403927, maxLine: 2425 };
-    expect(judgeVolume("x.md", legacy, { bytes: 403927, maxLine: 2425 }).ok).toBe(true);
-    expect(judgeVolume("x.md", legacy, { bytes: 403928, maxLine: 2425 }).ok).toBe(false);
-    expect(judgeVolume("x.md", legacy, { bytes: 403927, maxLine: 2426 }).ok).toBe(false);
-    expect(judgeVolume("x.md", legacy, { bytes: 200000, maxLine: 280 }).ok).toBe(true);
-    const grown = judgeVolume("x.md", legacy, { bytes: 403928, maxLine: 2426 });
+    const legacy = { bytes: 403_927, maxLine: 2425 };
+    expect(judgeVolume("x.md", legacy, { bytes: 403_927, maxLine: 2425 }).ok).toBe(true);
+    expect(judgeVolume("x.md", legacy, { bytes: 403_928, maxLine: 2425 }).ok).toBe(false);
+    expect(judgeVolume("x.md", legacy, { bytes: 403_927, maxLine: 2426 }).ok).toBe(false);
+    expect(judgeVolume("x.md", legacy, { bytes: 200_000, maxLine: 280 }).ok).toBe(true);
+    const grown = judgeVolume("x.md", legacy, { bytes: 403_928, maxLine: 2426 });
     expect(grown.reason).toContain("存量挂账不得增长");
     // 存量未超限维度被改超限：仍按阈值判红
     expect(
@@ -308,11 +308,11 @@ describe("doc-lines —— 字节与行宽预算（19 章 §19.3）", () => {
     const root = makeDocRepo(10);
     try {
       const rel = "docs/standards/big.md";
-      writeFileSync(join(root, rel), `${"x".repeat(100)}\n`.repeat(2028), "utf8");
+      writeFileSync(join(root, rel), `${"x".repeat(100)}\n`.repeat(2_333), "utf8");
       execFileSync("git", ["-C", root, "add", rel]);
       const overBytes = run(["--check", "--staged"], { DOC_LINES_ROOT: root });
       expect(overBytes.code).toBe(1);
-      expect(overBytes.output).toContain("单篇上限 204800 字节");
+      expect(overBytes.output).toContain("单篇上限 204_800 字节");
 
       writeFileSync(join(root, rel), `${"x".repeat(301)}\n`, "utf8");
       execFileSync("git", ["-C", root, "add", rel]);
@@ -334,7 +334,7 @@ describe("doc-lines —— 字节与行宽预算（19 章 §19.3）", () => {
     try {
       mkdirSync(join(root, "docs/standards"), { recursive: true });
       const rel = "docs/standards/legacy.md";
-      const legacyText = `${"y".repeat(300)}\n`.repeat(700); // 210,700 字节 / 700 行 / 单行 300
+      const legacyText = `${"y".repeat(300)}\n`.repeat(700); // 210_700 字节 / 700 行 / 单行 300
       writeFileSync(join(root, rel), legacyText, "utf8");
       execFileSync("git", ["-C", root, "init", "-q", "-b", "master"]);
       execFileSync("git", ["-C", root, "config", "user.email", "doc-lines@example.invalid"]);
@@ -391,7 +391,7 @@ describe("doc-lines —— 字节与行宽预算（19 章 §19.3）", () => {
     if (!isRecord(parsed)) {
       throw new TypeError("doc:lines --json 的输出不是对象");
     }
-    expect(parsed["volumeBudget"]).toEqual({ bytes: 204800, maxLine: 300 });
+    expect(parsed["volumeBudget"]).toEqual({ bytes: 204_800, maxLine: 300 });
     const rows = parsed["rows"];
     expect(Array.isArray(rows)).toBe(true);
     for (const row of Array.isArray(rows) ? rows : []) {

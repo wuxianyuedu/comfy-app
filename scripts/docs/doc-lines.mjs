@@ -28,7 +28,7 @@
  *   pnpm doc:lines             # 预算适用面（规范正文 + 产品规格），超线的排前面
  *   pnpm doc:lines --top 10    # 只看最长的 N 篇
  *   pnpm doc:lines --json      # 机器读（含 rows 与 overBudget / overVolume）
- *   pnpm doc:lines --all       # 连指南等其余 SCOPED_DOCS 一起读（指南不受预算约束，只出读数）
+ *   pnpm doc:lines `--all`     # 连指南等其余清单一起读（指南不受预算约束，只出读数）
  *   pnpm doc:lines 07 12       # 只看点名的几篇（认前缀 / basename，与 doc:toc 同口径）
  *   pnpm doc:lines --check     # 判定档：预算适用面改动不得越线（退 0/1/2）
  *   pnpm doc:lines --check --staged  # 只判暂存面（pre-commit 用）
@@ -122,8 +122,8 @@ function baselineMetrics(ref, rel, root) {
  * 把一篇文档的行数 / 字节 / 行宽违规收进同一个列表（两类判定各自独立）。
  * @param {Array<{rel: string, ok: boolean, reason: string}>} out
  * @param {string} rel
- * @param {{lines: number, bytes: number, maxLine: number} | null} before
- * @param {{lines: number, bytes: number, maxLine: number} | null} after
+ * @param {{lines: number, bytes: number, maxLine: number} | null} before 基线体量（空 = 新增）
+ * @param {{lines: number, bytes: number, maxLine: number} | null} after 当前体量（空 = 删除）
  */
 function pushViolations(out, rel, before, after) {
   const lines = judgeBudget(rel, before?.lines ?? null, after?.lines ?? null);

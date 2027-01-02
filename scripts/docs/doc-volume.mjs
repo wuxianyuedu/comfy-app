@@ -92,7 +92,7 @@ export function volumeState(metrics) {
  *   · 新增文档（before = null）：不得超过 `limit`（1000 行）；
  *   · 存量文档：基线已过提醒线（`before > remind`）⇒ 不得增长；未过线 ⇒ 以 `limit` 为上限。
  * 删除（after = null）永远不算违规。
- * @param {string} rel @param {number | null} before @param {number | null} after
+ * @param {string} rel 文档相对路径 @param {number | null} before 基线读数（空 = 新增） @param {number | null} after 当前读数（空 = 删除）
  * @returns {{rel: string, before: number | null, after: number | null, ok: boolean, reason: string}}
  */
 export function judgeBudget(rel, before, after) {
@@ -112,13 +112,13 @@ export function judgeBudget(rel, before, after) {
 
 /**
  * 判一篇规范文档的字节与单行宽度是否越界（19 章 §19.3）。
- *   · 新增文档（before = null）：bytes ≤ 200 KB 且 maxLine ≤ 300 字符；
+ *   · 新增文档（基线为空）：单篇 ≤ 200 KB（204_800 字节）且单行 ≤ 300 字符；
  *   · 存量文档：按改动前实测值逐维挂账 —— 基线已超限的维度不得增长（只降不升），
  *     未超限的维度仍以阈值为上限；
  *   · 删除（after = null）永远不算违规。
  * @param {string} rel
- * @param {{bytes: number, maxLine: number} | null} before
- * @param {{bytes: number, maxLine: number} | null} after
+ * @param {{bytes: number, maxLine: number} | null} before 基线体量（空 = 新增）
+ * @param {{bytes: number, maxLine: number} | null} after 当前体量（空 = 删除）
  * @returns {{rel: string, ok: boolean, reason: string}}
  */
 export function judgeVolume(rel, before, after) {

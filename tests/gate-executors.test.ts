@@ -326,8 +326,8 @@ describe("扫描面 = 门禁链事实 ∪ 名字族（ISSUE #1444 残活 A）", 
     });
 
   /**
-   * 门禁链「步骤位置」里出现的 `scripts/<x>` basename（三个来源，与判据同口径）。
-   * 只读步骤位置、不读全文 —— 全文会把散文里的 `x.cjs` 占位符也带进来。
+   * 门禁链「步骤位置」里出现的 `scripts/<x>` basename（两个来源，与判据同口径）；只读步骤位置、不读全文。
+   * Windows 薄入口 `quality-gate.ps1` 只转发 `--mode` 没有读取位；`args` 表项收脚本字面量（`./x.mjs`）。
    */
   const chainScripts = (): Array<string> => {
     const out = new Set<string>();
@@ -337,6 +337,11 @@ describe("扫描面 = 门禁链事实 ∪ 名字族（ISSUE #1444 残活 A）", 
         out.add((mm.groups?.["name"] ?? "").split(/[\\/]/).pop() ?? "");
       }
     };
+    const collectScript = (text: string): void => {
+      for (const mm of text.matchAll(/"(?<script>[^"]*\.(?:cjs|mjs))"/g)) {
+        out.add((mm.groups?.["script"] ?? "").split(/[\\/]/).pop() ?? "");
+      }
+    };
     const read = (rel: string): string => readFileSync(join(REPO_ROOT, rel), "utf8");
     for (const m of read(".githooks/pre-commit").matchAll(/^ {2}run "[^"]+" (?<cmd>.+)$/gm)) {
       collect(m.groups?.["cmd"] ?? "");
@@ -344,12 +349,7 @@ describe("扫描面 = 门禁链事实 ∪ 名字族（ISSUE #1444 残活 A）", 
     for (const m of read("scripts/gates/quality-gate.mjs").matchAll(
       /args:\s*\[(?<body>[^\]]*)\]/g,
     )) {
-      collect(m.groups?.["body"] ?? "");
-    }
-    for (const m of read("scripts/gates/quality-gate.ps1").matchAll(
-      /Args\s*=\s*@\((?<body>[^)]*)\)/g,
-    )) {
-      collect(m.groups?.["body"] ?? "");
+      collectScript(m.groups?.["body"] ?? "");
     }
     return [...out];
   };
