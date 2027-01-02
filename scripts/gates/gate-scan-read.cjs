@@ -40,7 +40,7 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
-const { spawnSync } = require("node:child_process");
+const { runCommand } = require("../lib/proc.mjs");
 
 const procStats = require("../lib/proc/stats.cjs");
 const repoContext = require("../lib/repo-context.cjs");
@@ -276,21 +276,21 @@ function readStagedPaths(root = process.cwd()) {
  */
 function gitNameOnly(root, args) {
   const startedAt = Date.now();
-  const res = spawnSync("git", ["-c", "core.quotePath=false", ...args, "--name-only"], {
+  const res = runCommand("git", ["-c", "core.quotePath=false", ...args, "--name-only"], {
     cwd: root,
-    encoding: "utf8",
-    timeout: 30_000,
+    timeoutMs: 30_000,
     maxBuffer: 64 * 1024 * 1024,
+    echo: false,
   });
   procStats.noteSpawn("git", args, {
     ms: Date.now() - startedAt,
-    status: res.status ?? null,
-    timedOut: /** @type {{ code?: string }} */ (res.error ?? {}).code === "ETIMEDOUT",
+    status: res.status,
+    timedOut: res.timedOut,
   });
   if (res.status !== 0) {
     return null;
   }
-  return String(res.stdout || "")
+  return res.stdout
     .split(/\r?\n/)
     .filter(Boolean)
     .map((f) => f.split("\\").join("/"));
@@ -322,14 +322,14 @@ function readCommitFace(root = process.cwd()) {
     return null;
   }
   const startedAt = Date.now();
-  const mergeHead = spawnSync("git", ["rev-parse", "--verify", "--quiet", "MERGE_HEAD"], {
+  const mergeHead = runCommand("git", ["rev-parse", "--verify", "--quiet", "MERGE_HEAD"], {
     cwd: root,
-    encoding: "utf8",
-    timeout: 15_000,
+    timeoutMs: 15_000,
+    echo: false,
   });
   procStats.noteSpawn("git", ["rev-parse", "--verify", "--quiet", "MERGE_HEAD"], {
     ms: Date.now() - startedAt,
-    status: mergeHead.status ?? null,
+    status: mergeHead.status,
   });
   if (mergeHead.status !== 0) {
     return { files: raw, rawCount: raw.length, mergeNarrowed: false };
@@ -364,20 +364,20 @@ function stagedAddedLinesByFile(root = process.cwd()) {
     mergeHeadValue = "";
   } else {
     const startedAt = Date.now();
-    const mergeHead = spawnSync("git", ["rev-parse", "--verify", "MERGE_HEAD"], {
+    const mergeHead = runCommand("git", ["rev-parse", "--verify", "MERGE_HEAD"], {
       cwd: root,
-      encoding: "utf8",
-      timeout: 15_000,
+      timeoutMs: 15_000,
+      echo: false,
     });
     procStats.noteSpawn("git", ["rev-parse", "--verify", "MERGE_HEAD"], {
       ms: Date.now() - startedAt,
-      status: mergeHead.status ?? null,
+      status: mergeHead.status,
     });
-    mergeHeadValue = mergeHead.status === 0 ? String(mergeHead.stdout || "").trim() : "";
+    mergeHeadValue = mergeHead.status === 0 ? mergeHead.stdout.trim() : "";
   }
   const mergeArgs = mergeHeadValue === "" ? [] : [mergeHeadValue];
   const startedAt = Date.now();
-  const res = spawnSync(
+  const res = runCommand(
     "git",
     [
       "-c",
@@ -389,12 +389,12 @@ function stagedAddedLinesByFile(root = process.cwd()) {
       "--no-color",
       "--diff-filter=ACMR",
     ],
-    { cwd: root, encoding: "utf8", timeout: 30_000, maxBuffer: 64 * 1024 * 1024 },
+    { cwd: root, timeoutMs: 30_000, maxBuffer: 64 * 1024 * 1024, echo: false },
   );
   procStats.noteSpawn("git", ["diff", "--cached", ...mergeArgs, "-U0"], {
     ms: Date.now() - startedAt,
-    status: res.status ?? null,
-    timedOut: /** @type {{ code?: string }} */ (res.error ?? {}).code === "ETIMEDOUT",
+    status: res.status,
+    timedOut: res.timedOut,
   });
   if (res.status !== 0) {
     return null;

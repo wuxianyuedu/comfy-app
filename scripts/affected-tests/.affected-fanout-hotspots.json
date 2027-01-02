@@ -1,0 +1,77 @@
+{
+  "why": "受影响用例的『扇出热点』登记（规范 §11.31）：单文件单独改动会拉动全量用例 1/3 以上的源码文件必须在这里写清「为什么躲不开 / 下一步怎么收」。判据 tests/affected-fanout-budget.test.ts 双向对账（现算上了热点线却没登记 ⇒ 红；登记了却已不到热点线 ⇒ 也红）。门槛随全量用例数现算（脚本 affected-fanout.mjs 的 FANOUT_HOT_RATIO / FANOUT_NEAR_ALL_RATIO），这里不抄会过期的份数。",
+  "hotspots": [
+    {
+      "file": "src/lib/is-record.ts",
+      "reason": "类型守卫唯一出口（`unknown` 收窄），被 342 个源码模块 + 245 份用例直接 import，一跳即 245 份测试。躲不开：收窄语义必须一处定义，否则九处实现各自漂。下一步：`asRecord` 那一组『宽松视图』语义可考虑独立成模块；再往下只能靠把消费方的 barrel 转发拆掉（实测无 barrel 放大，是真实的直接扇入）。改动按近全量对待。"
+    },
+    {
+      "file": "src/lib/clamp.ts",
+      "reason": "数值夹取唯一出口（参数顺序在类型上不可分辨，所以只能收口到一份）。直接消费 72 个模块，但走 3–5 跳到测试（不直接 import，全部经视图层传递），所以收窄杠杆不在本文件：拆它救不回多少。处置：按近全量对待，改它时本机只点名跑相关几份用例。"
+    },
+    {
+      "file": "src/lib/text-clamp.ts",
+      "reason": "截断/省略号与各档长度常量（日志、报错、标题共用一份口径）。直接消费 33 个模块，其余是传递闭包。躲不开：这些上限常量的语义就是『全库同一份』。处置：新增常量优先落在消费方域内，不再往这份公共表上加；改动按近全量对待。"
+    },
+    {
+      "file": "scripts/launcher-core/command-echo.mjs",
+      "reason": "启动编排器（dev-launcher / build-desktop / 门禁脚本 / ship 一大家）共享的命令回显工具，一跳 12 个模块却经编排链路传递到 798 份用例 —— 是『脚本族闭包』的枢纽，不是 barrel 放大。躲不开：命令回显口径一旦两份就会在 Windows 上分叉。下一步：把『只被 scripts/** 消费的编排件』与『门禁脚本』的下游耦合继续拆开（脚本族用例拉进来的量远大于业务侧）。"
+    },
+    {
+      "file": "src/lib/error-message.ts",
+      "reason": "错误文案归一（unknown → 可读文案）的唯一出口，185 个源码模块直接消费（studio 70 / lib 52 / server 49 / app 13）。躲不开：错误文案口径必须一份，否则同一条错在不同界面说法不同。下一步：把 `rawErrorDetail` / `errorCode` 这类『调试面』导出与用户面文案拆开，可减少 server 侧传递。"
+    },
+    {
+      "file": "src/lib/upper-token.ts",
+      "reason": "token 大写归一（启动令牌 / 环境变量名比较）的唯一出口，直接消费 34 个模块、多为任务/工作流域，经 3–4 跳传到 144 份用例。躲不开：大小写口径两处实现会让令牌比对静默失效。处置：改动按近全量对待。"
+    },
+    {
+      "file": "src/lib/time-format.ts",
+      "reason": "时间显示格式的唯一出口（时长 / 时钟 / 紧凑时间戳），直接消费 48 个模块（含 app/api 路由与 ship 脚本）。躲不开：时间显示口径一份是既有规范。下一步：按用途（时钟 / 时长 / 紧凑戳）继续拆导出面，让只用一个格式的消费方不必拉整份。"
+    },
+    {
+      "file": "src/lib/media/size-presets.ts",
+      "reason": "尺寸预设表的**入口 barrel**：`export *` 转发 core / spec / clarity 三份，于是这三个文件与它扇出相同（689 份）。这是登记在册的 barrel 放大形态，不是真实直接扇入。下一步：消费方按需直连 `size-presets-core` / `size-presets-spec`，barrel 只留向后兼容；拆不动就在这份登记里认账。"
+    },
+    {
+      "file": "src/lib/media/size-presets-clarity.ts",
+      "reason": "被 `size-presets.ts` 的 `export *` 桶式转发（一跳只有 3 个模块），扇出全部来自 barrel。它是『barrel 放大』那条根因的成员：收窄 barrel 后这一行的份数会一起掉。"
+    },
+    {
+      "file": "src/lib/media/size-presets-core.ts",
+      "reason": "被 `size-presets.ts` 的 `export *` 桶式转发（一跳只有 2 个模块），扇出全部来自 barrel。与 size-presets / clarity / spec 是同一列，改 barrel 时四个一起动。"
+    },
+    {
+      "file": "src/lib/media/size-presets-spec.ts",
+      "reason": "被 `size-presets.ts` 的 `export *` 桶式转发（一跳只有 1 个模块），扇出全部来自 barrel。收窄入口 barrel 是这一列的唯一杠杆。"
+    },
+    {
+      "file": "src/lib/core/json-parse.ts",
+      "reason": "JSON 解析（容错 / 收窄 unknown）唯一出口，直接消费只有 9 个模块（shell / api / comfyui / llm），传递到 668 份里的 312 份在 4 跳上 —— 是『服务端核心链』的传递扇出。躲不开：JSON 边界解析必须一份。处置：新增容错口径不要再往这份加可选参数。"
+    },
+    {
+      "file": "src/lib/number-format.ts",
+      "reason": "数字显示（定长 / 去尾零 / alpha）唯一出口，直接消费 39 个模块、多是 studio / workshop 视图，传递到 4 跳 171 份。躲不开：数字显示口径一份是规范（避免各组件自拼 toFixed）。处置：改动按近全量对待。"
+    },
+    {
+      "file": "src/lib/process/platform.ts",
+      "reason": "脚本公共运行时 `scripts/lib/proc.mjs` → `launcher-core/shell.mjs` 依赖的平台判定唯一出口；B3 把 87 份 ci/devtools 脚本迁到公共运行时后，脚本族用例经这条链把本文件扇出推到全量三分之一以上。躲不开：跨平台判定口径必须一份，否则 Windows 宿主的命令启动形态会分叉。下一步：评估把脚本侧 shell 依赖与业务侧进程平台模块解耦，减少纯脚本用例对其传递导入。"
+    },
+    {
+      "file": "src/lib/process/pnpm-resolve.ts",
+      "reason": "脚本公共运行时 `scripts/lib/proc.mjs` → `launcher-core/shell.mjs` 的 pnpm 启动解析依赖；B4 把 115 份 gates 判据迁到公共运行时后，判据自测经这条链把本文件扇出推到全量三分之一以上（与 platform.ts 同族）。躲不开：pnpm 可执行入口的跨平台解析口径必须一份。下一步：让纯脚本侧只经 shell.mjs 的窄入口消费 pnpm 解析，减少判据自测的传递闭包。"
+    },
+    {
+      "file": "src/lib/process/version-compare.ts",
+      "reason": "`pnpm-resolve.ts` 的版本比较叶子模块，随 shell.mjs 被脚本公共运行时整条闭包带入；B4 迁移判据存量后与 pnpm-resolve.ts 同批越过热点线。躲不开：版本比较口径与 pnpm 解析共用一份。下一步：与 pnpm-resolve 一并评估把脚本侧依赖收窄为 shell.mjs 内部懒加载。"
+    },
+    {
+      "file": "src/lib/process/executable-resolve.ts",
+      "reason": "进程可执行文件解析唯一出口（resolveExecutable）；B4 把 115 份 gates 判据迁到公共运行时后，脚本族用例经 shell.mjs 传递把本文件扇出推回全量三分之一以上（主干单独已摘掉，B4 合并态重新越线）。躲不开：Windows/POSIX 解析口径必须一份。处置：改动按近全量对待，本机点名跑相关用例。"
+    },
+    {
+      "file": "scripts/lib/gate.mjs",
+      "reason": "脚本公共运行时的标准输出写入出口（writeStdout）；B5 把 command-echo 的默认回显迁到它之后，command-echo 这个脚本族枢纽的直接依赖把本文件扇出推到全量三分之一以上（单独改它拉 860 份用例）。躲不开：回显与判据输出必须共用同一标准输出口径。下一步：评估让 command-echo 保持本地默认 sink、只在需要共享写入口的调用方显式注入，避免把 gate.mjs 带入全脚本闭包。"
+    }
+  ]
+}

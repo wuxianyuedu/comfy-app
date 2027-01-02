@@ -20,10 +20,10 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
-const { spawnSync } = require("node:child_process");
 
 const { ROOT, SCOPED_DOCS, readText, exists } = require("../docs/doc-facts.cjs");
 const { resolveBaseRef } = require("./file-size-ratchet.cjs");
+const { runCommand } = require("../lib/proc.mjs");
 
 /** 「仅评审」清单的落点（与判据同目录）。 */
 const LEDGER_REL = "scripts/gates/.review-only-clauses.json";
@@ -165,10 +165,10 @@ function judgeLedgerGrowth({ baseCount, currentCount }) {
 
 /** 合并基线上那本清单的条数；取不到 / 没这份文件（本仓还没立账）⇒ null（不误伤）。 */
 function baseLedgerCount(/** @type {string} */ root, /** @type {string} */ baseRef) {
-  const res = spawnSync("git", ["show", `${baseRef}:${LEDGER_REL}`], {
+  const res = runCommand("git", ["show", `${baseRef}:${LEDGER_REL}`], {
     cwd: root,
-    encoding: "utf8",
-    timeout: 15_000,
+    timeoutMs: 15_000,
+    echo: false,
   });
   if (res.status !== 0) {
     return null;

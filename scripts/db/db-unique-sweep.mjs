@@ -32,6 +32,7 @@
 // push 失败提示，按提示跑一次 `pnpm db:push` 即完成清洗 + 建索引。
 import fs from "node:fs";
 import { DatabaseSync } from "node:sqlite";
+import { writeStdout } from "../lib/gate.mjs";
 
 /** 库里有没有这张表。
  *  @param {DatabaseSync} db
@@ -114,7 +115,7 @@ function renumberDuplicates(db, table, groupCol, numCol, forward) {
  */
 export function sweepDuplicateRowsForUniqueIndexes(
   dbPath,
-  forward = (/** @type {string} */ l) => process.stdout.write(l),
+  forward = (/** @type {string} */ l) => writeStdout(l),
 ) {
   /** @type {{ deleted: number, renumbered: number, cancelled: number }} */
   const summary = { deleted: 0, renumbered: 0, cancelled: 0 };
@@ -233,6 +234,25 @@ export function sweepDuplicateRowsForUniqueIndexes(
         .run();
       if (r.changes > 0) {
         forward(`[db:unique-sweep] ✓ account：删 ${r.changes} 行重复外部身份（各保留最早一行）\n`);
+      }
+      summary.deleted += Number(r.changes);
+    }
+
+    // ⑧ 同一用户同一作用域的角色授权：保留最早一行，删后到的重复行。
+    if (hasTable(db, "teamRoleAssignment")) {
+      const r = db
+        .prepare(
+          `DELETE FROM teamRoleAssignment
+           WHERE rowid > (
+             SELECT MIN(a2.rowid) FROM teamRoleAssignment AS a2
+             WHERE a2.userId = teamRoleAssignment.userId
+               AND a2.scopeType = teamRoleAssignment.scopeType
+               AND a2.scopeId = teamRoleAssignment.scopeId
+           )`,
+        )
+        .run();
+      if (r.changes > 0) {
+        forward(`[db:unique-sweep] ✓ 角色授权：删 ${r.changes} 行重复作用域（各保留最早一行）\n`);
       }
       summary.deleted += Number(r.changes);
     }

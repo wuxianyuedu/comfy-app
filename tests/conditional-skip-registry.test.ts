@@ -127,16 +127,6 @@ const REGISTERED: Array<Registration> = [
       "读数三形 / `--root` 缺值退 2 / 红不短路）不分平台，始终在判",
   },
   {
-    file: "tests/ship-preflight-merge-state.test.ts",
-    guard: 'process.platform === "win32"',
-    count: 3,
-    tier: "platform",
-    why:
-      "三条依赖 tar 解包接线的用例（ISSUE #5611）：`withTarStub()` 建的是无扩展名 sh shim，" +
-      "Windows 上 `spawnSync` 按 PATHEXT 解析不到它、落到系统 tar.exe 解出空树；" +
-      "同文件其余 4 条（树造不出来 / 冲突 / --dry-run / 基线取不到）不分平台，始终在判",
-  },
-  {
     file: "tests/ship-merge-state.test.ts",
     guard: "!hasBase || !hasBranchDiff",
     count: 1,
@@ -194,6 +184,15 @@ const REGISTERED: Array<Registration> = [
     count: 1,
     tier: "artifact",
     why: "同上 —— 产物级探针（测试文件/变更碎片/文档计数）只在有产物时执行；没跑过 pnpm build 的检出上整块不判",
+  },
+  {
+    file: "tests/share-watermark-ffmpeg.test.ts",
+    guard: "!ready",
+    count: 1,
+    tier: "env",
+    why:
+      "真实 drawtext 中文冒烟需要本机 ffmpeg 与至少一个系统 CJK 字体；缺任一件时如实跳过，" +
+      "本机具备时执行真实渲染，不把未跑读成绿",
   },
 ];
 

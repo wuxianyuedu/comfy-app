@@ -27,6 +27,8 @@ import { pathToFileURL } from "node:url";
 import { resolveRepoRoot } from "../app-port.mjs";
 import { inspectInstances } from "../launcher-core/dev-instances.mjs";
 import { ProbeUnavailableError } from "../launcher-core/procs.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const TAG = "[dev:status]";
 
@@ -108,7 +110,7 @@ export function describeInstance(instance) {
  */
 export async function devStatus({
   json = false,
-  log = (s) => process.stdout.write(`${s}\n`),
+  log = (s) => writeStdout(`${s}\n`),
   root = resolveRepoRoot(),
 } = {}) {
   /** @type {import("../launcher-core/dev-instances.mjs").InstancesReading} */
@@ -173,5 +175,5 @@ export async function main(argv) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = await main(process.argv.slice(2));
+  process.exitCode = await main(scriptArgs());
 }

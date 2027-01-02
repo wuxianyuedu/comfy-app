@@ -23,7 +23,8 @@
  * 用法（钩子调用）：node scripts/gates/check-exemption-growth.cjs <消息文件> [source]
  * 退出码：0 放行；1 净增无单号；2 输入面取不到（不构成结论，按未通过处理）。
  */
-const { execFileSync } = require("node:child_process");
+const { scriptArgs } = require("../lib/cli.mjs");
+const { runCommand } = require("../lib/proc.mjs");
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -57,23 +58,22 @@ function judgeExemptionGrowth({ diffText, message }) {
 }
 
 /** @param {string[]} [argv] @returns {number} */
-function main(argv = process.argv.slice(2)) {
+function main(argv = scriptArgs()) {
   const msgFile = argv[0];
   const source = argv[1] ?? "";
   if (["commit", "merge", "squash"].includes(source)) {
     return 0;
   }
-  let diffText;
-  try {
-    diffText = execFileSync("git", ["diff", "--cached", "--unified=0", "--no-color"], {
-      cwd: ROOT,
-      encoding: "utf8",
-      maxBuffer: 64 * 1024 * 1024,
-    });
-  } catch {
+  const diffRes = runCommand("git", ["diff", "--cached", "--unified=0", "--no-color"], {
+    cwd: ROOT,
+    maxBuffer: 64 * 1024 * 1024,
+    echo: false,
+  });
+  if (diffRes.status !== 0) {
     console.error("[exemption-growth] 取不到 `git diff --cached` ⇒ 不构成结论（按未通过处理）。");
     return 2;
   }
+  const diffText = diffRes.stdout;
   let message = "";
   if (msgFile) {
     try {

@@ -14,6 +14,7 @@
 // 的收尾）：这些调用点在 `process.exit()` 前只留得下几十毫秒，而 `wait: true`
 // 要等 taskkill 跑完。加上它改为「派发完就返回」——回收命令已经落地，宿主随后
 // 退出不会把它带走。默认仍是等待（结果可核对，见 kill-process-tree 的 wait 注释）。
+import { writeStdout } from "./lib/gate.mjs";
 
 const arg = process.argv[2] ?? "";
 const pid = Number.parseInt(arg, 10);
@@ -43,7 +44,7 @@ try {
     // 等到它结束，stdout 里的 via 也带上退出码，宿主日志能看出这一刀落没落。
     wait: !detach,
   });
-  process.stdout.write(`${result.via}\n`);
+  writeStdout(`${result.via}\n`);
   process.exit(result.ok ? 0 : 1);
 } catch (error) {
   // 动态加载失败时给出可行动的报错（不静默成功）：调用方据此走自己的兜底提示。

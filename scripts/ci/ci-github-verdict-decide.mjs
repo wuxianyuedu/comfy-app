@@ -35,6 +35,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 /** 本仓检出根（`scripts/` 的上一层）。 */
 const ROOT = path.resolve(import.meta.dirname, "../..");
@@ -123,8 +125,8 @@ export function parseArgs(argv) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
-  const { file } = parseArgs(process.argv.slice(2));
+  const { file } = parseArgs(scriptArgs());
   const { exitCode, text } = decide(file);
-  process.stdout.write(`${text}\n`);
+  writeStdout(`${text}\n`);
   process.exit(exitCode);
 }

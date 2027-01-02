@@ -37,6 +37,7 @@ import path from "node:path";
 
 import { parseLockfile } from "../lockfile/lock-diff.mjs";
 import { dirSize, humanSize, unknownDetail as detail } from "../lib/dir-size.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const LOCKFILE = path.join(ROOT, "pnpm-lock.yaml");
@@ -372,5 +373,5 @@ function main(argv) {
 
 const invoked = process.argv[1];
 if (invoked && path.resolve(invoked) === import.meta.filename) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = main(scriptArgs());
 }

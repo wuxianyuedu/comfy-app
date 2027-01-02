@@ -6,9 +6,11 @@
  * 比 `<ref>...HEAD` 的基线树与 HEAD；`--report` 只读存量趋势（恒退 0）；退 2 = 没跑成。
  * 只认静态字符串字面量的 `vi.mock` / `vi.doMock`，动态目标不猜；注释与字符串先被掩码。
  */
-const { spawnSync } = require("node:child_process");
 const path = require("node:path");
 const { resolveBaseRef } = require("../lib/changed-scope.mjs");
+const { scriptArgs } = require("../lib/cli.mjs");
+const { writeStdout } = require("../lib/gate.mjs");
+const { runCommand } = require("../lib/proc.mjs");
 
 const ROOT = process.cwd();
 const TAG = "[test-boundary-mocks]";
@@ -259,17 +261,17 @@ function countSites(sites) {
  * @returns {{ok: boolean, stdout: string, stderr: string}}
  */
 function git(args, input) {
-  const res = spawnSync("git", args, {
+  const res = runCommand("git", args, {
     cwd: ROOT,
-    encoding: "utf8",
     input,
     maxBuffer: 64 * 1024 * 1024,
     stdio: ["pipe", "pipe", "pipe"],
+    echo: false,
   });
   return {
     ok: res.status === 0,
-    stdout: typeof res.stdout === "string" ? res.stdout : "",
-    stderr: typeof res.stderr === "string" ? res.stderr : "",
+    stdout: res.stdout,
+    stderr: res.stderr,
   };
 }
 
@@ -461,7 +463,7 @@ function runReport(log) {
  * @param {(line: string) => void} [log]
  * @returns {number}
  */
-function main(argv, log = (line) => process.stdout.write(`${line}\n`)) {
+function main(argv, log = (line) => writeStdout(`${line}\n`)) {
   if (!git(["rev-parse", "--is-inside-work-tree"]).ok) {
     log(`${TAG} 不在 git 检出内，无法读取改动面`);
     return 2;
@@ -485,7 +487,7 @@ function main(argv, log = (line) => process.stdout.write(`${line}\n`)) {
 }
 
 if (require.main === module) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = main(scriptArgs());
 }
 module.exports = {
   ALLOWED_BOUNDARY_PREFIXES,

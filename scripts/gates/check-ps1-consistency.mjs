@@ -17,10 +17,10 @@
  *
  * 用法：node scripts/gates/check-ps1-consistency.mjs；退出码：0 通过；1 违规。
  */
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { runCommand } from "../lib/proc.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 /** 逐条累积的违规文案（空 = 绿）。
@@ -472,9 +472,9 @@ function checkToolsRegistry() {
   if (!fs.existsSync(script)) {
     return;
   }
-  const result = spawnSync(process.execPath, [script, "--check"], {
+  const result = runCommand(process.execPath, [script, "--check"], {
     cwd: ROOT,
-    encoding: "utf8",
+    echo: false,
   });
   if (result.status !== 0) {
     const out = `${result.stdout}${result.stderr}`.split("\n")[0];

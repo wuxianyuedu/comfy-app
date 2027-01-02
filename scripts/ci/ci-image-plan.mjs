@@ -68,7 +68,8 @@ import {
 } from "node:fs";
 import crypto from "node:crypto";
 import path from "node:path";
-import process from "node:process";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 /** 仓库根 —— 本脚本住在 `scripts/` 下。 */
 export const ROOT = path.resolve(import.meta.dirname, "../..");
@@ -718,11 +719,11 @@ const invokedDirectly =
 
 if (invokedDirectly) {
   try {
-    const args = new Set(process.argv.slice(2));
+    const args = new Set(scriptArgs());
     if (args.has("--dockerfile")) {
       /* 只打 Dockerfile 正文：`docker build -f -` 与「人先看一眼」两个用法都要它干净。 */
       const nodeVersion = argValue("--node-version");
-      process.stdout.write(
+      writeStdout(
         imagePlan({
           nodeVersion: nodeVersion ?? (await onlineNodeVersion()),
           pnpmVersion: diskFacts().pnpmVersion,
@@ -744,7 +745,7 @@ if (invokedDirectly) {
 
 /** 取 `--flag value` 形态的值（没有就 `undefined`）。 */
 function argValue(/** @type {string} */ flag) {
-  const argv = process.argv.slice(2);
+  const argv = scriptArgs();
   const i = argv.indexOf(flag);
   const value = argv[i + 1];
   return i !== -1 && value && !value.startsWith("--") ? value : undefined;
@@ -752,6 +753,5 @@ function argValue(/** @type {string} */ flag) {
 
 /** 联网取一版本（`--dockerfile` 没给 `--node-version` 时唯一的来路）。 */
 async function onlineNodeVersion() {
-  const { version } = await fetchNodePlan({ enginesRange: diskFacts().enginesRange });
-  return version;
+  return (await fetchNodePlan({ enginesRange: diskFacts().enginesRange })).version;
 }

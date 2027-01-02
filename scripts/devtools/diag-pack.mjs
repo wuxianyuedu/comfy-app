@@ -14,12 +14,14 @@
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
 import { latestLog, LOG_ROOT, PARTITIONS, tailLines } from "./logs.mjs";
 import { inspectRuntime } from "./inspect-runtime.mjs";
 import { redactSecrets } from "../ci/ci-github-verdict-logs.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
+import { runCommand } from "../lib/proc.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const DIAG_DIR = path.join(ROOT, "log", "diag");
@@ -145,10 +147,16 @@ export function buildManifest({
   let commit = "没量到";
   let appVersion = "没量到";
   try {
-    commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], {
+    const res = runCommand("git", ["rev-parse", "--short", "HEAD"], {
       cwd: ROOT,
       encoding: "utf8",
-    }).trim();
+      timeoutMs: 0,
+      echo: false,
+    });
+    if (res.error || res.status !== 0) {
+      throw res.error ?? new Error(res.stderr);
+    }
+    commit = res.stdout.trim();
   } catch {
     /* 不是 git 检出（桌包副本）时如实留「没量到」。 */
   }
@@ -226,9 +234,9 @@ function rotate(keep) {
 }
 
 async function main() {
-  const opts = parseDiagArgs(process.argv.slice(2));
+  const opts = parseDiagArgs(scriptArgs());
   if (opts.help) {
-    process.stdout.write(
+    writeStdout(
       "用法：pnpm diag:pack [--since <ISO>] [--tail N] [--out <path>] [--json]\n只在本机导出，不上传。\n",
     );
     return;
@@ -248,12 +256,12 @@ async function main() {
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, bundle, "utf8");
   rotate(KEEP_FILES);
-  process.stdout.write(
+  writeStdout(
     `[diag-pack] 已导出 ${out}（${logs.length} 个分区 · ${Buffer.byteLength(bundle, "utf8")} 字节）\n` +
       `  上传（需要你显式执行）：pnpm exec cnb issues upload-file --repo moon-read/comfy-app-t3 --file "${out}" --number <单号>\n`,
   );
   if (opts.json) {
-    process.stdout.write(
+    writeStdout(
       `${JSON.stringify({ logs: logs.map((l) => l.partition), manifest, out }, null, 2)}\n`,
     );
   }

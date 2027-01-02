@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 /**
  * check-deps-freshness.mjs —— 「远端改了库的版本，本地还在旧的上面干活」判据（ISSUE #1569）。
- *
  * 补的是这样一条**没有执行者**的纪律：远端 master 上别人升过依赖
  * （`package.json` 的版本声明 / `pnpm-lock.yaml` 的解析结果 / `pnpm-workspace.yaml`
  * 的 install 配置），而本地检出还停在旧的那一套上 —— 于是 AI（或人）在旧依赖树上
@@ -89,9 +88,10 @@ import { diffLockfiles, isEmptyDiff } from "../lockfile/lock-diff.mjs";
 import { renderLockDiff } from "../lockfile/render-lock-diff.mjs";
 import { lockfileDrift, unresolvableDeclaredDeps } from "../launcher-core/worktree.mjs";
 import { getArgValue, hasFlag, isMainModule, scriptArgs } from "../lib/cli.mjs";
-import { DEPENDENCY_FILES } from "../lib/dependency-face.mjs";
+import { DEPENDENCY_DECLARATION_FILES } from "../lib/dependency-face.mjs";
 import { gitText } from "../lib/git.mjs";
 import { resolveGitDir, hasInProgressMerge } from "../lib/git-dir.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 /**
  * 「远端引用还算新鲜」的宽限期（毫秒）。
@@ -146,7 +146,7 @@ export const REMOTE_REF_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
  * @returns {string[]} 命中的文件（空数组 = 不触发）
  */
 export function matchedDependencyFiles(files) {
-  const set = new Set(DEPENDENCY_FILES);
+  const set = new Set(DEPENDENCY_DECLARATION_FILES);
   return files.filter((f) => set.has(f));
 }
 
@@ -364,7 +364,7 @@ export function forkPoint(root, remoteRev = DEFAULT_REMOTE_REV) {
 export function detectRemoteDrift(root, baseRev, remoteRev = DEFAULT_REMOTE_REV) {
   /** @type {Drift[]} */
   const drifts = [];
-  for (const rel of DEPENDENCY_FILES) {
+  for (const rel of DEPENDENCY_DECLARATION_FILES) {
     const baseText = readAtRev(baseRev, rel, root);
     const remoteText = readAtRev(remoteRev, rel, root);
     if (baseText === null && remoteText === null) {
@@ -684,14 +684,14 @@ function main() {
     if (hit.length === 0) {
       return 0;
     }
-    process.stdout.write(`本次提交动了依赖面（${hit.join(" / ")}）—— 判定你的基线是不是旧的：\n`);
+    writeStdout(`本次提交动了依赖面（${hit.join(" / ")}）—— 判定你的基线是不是旧的：\n`);
   }
 
   const result = runFreshnessCheck(root, {
     offline: hasFlag(argv, "--offline"),
   });
   if (hasFlag(argv, "--json")) {
-    process.stdout.write(
+    writeStdout(
       `${JSON.stringify(
         {
           code: result.code,
@@ -728,11 +728,11 @@ function main() {
     result.code === 1 &&
     result.remoteDrifts.length === 0 &&
     result.installDrift?.state === "no-install";
-  process.stdout.write(
+  writeStdout(
     `${result.code === 0 ? "[deps-freshness] OK" : result.code === 2 ? "[deps-freshness] 没跑起来" : noInstallOnly ? "[deps-freshness] 依赖还没装（出口：pnpm install）" : "[deps-freshness] 有漂移"}\n`,
   );
   for (const l of result.lines) {
-    process.stdout.write(`${l}\n`);
+    writeStdout(`${l}\n`);
   }
   return result.code;
 }

@@ -5,12 +5,14 @@
  * 重入判据必须走 `useReentrancyLock`（§16.2.4.69）：同一事件循环里读 `busy` state 判不出并发（setState 异步落状态）。
  * 返回形状与主 hook 的 `appUpdate` 逐字段一致（§12.18 复用优先，拆包不动契约）。
  */
-import { useCallback, useState } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import { useReentrancyLock } from "~/components/ui/use-reentrancy-lock";
 import { isDesktopShell } from "~/lib/shell/desktop-shell-client";
 import {
   checkAppUpdate as checkAppUpdateClient,
+  clearAppUpdateRollbackWarning,
   downloadAndInstallUpdate,
+  readAppUpdateRollbackWarning,
   relaunchApp as relaunchAppClient,
 } from "~/lib/shell/app-update-client";
 
@@ -30,6 +32,10 @@ export type AppUpdateView = {
   message: string | null;
   /** 下载进度（bytes，total 可能为空），installing 时非空。 */
   progress: { downloaded: number; total?: number | undefined } | null;
+  /** 无回滚点确认弹窗是否打开（回滚点准备失败，等待用户明确确认）。 */
+  rollbackConfirmationOpen: boolean;
+  /** 最近一次或上次启动遗留的无回滚点警告（null = 无警告）。 */
+  rollbackWarning: string | null;
   /** 可用的远端版本号（available 时非空）。 */
   version: string | null;
 };
@@ -37,14 +43,25 @@ export type AppUpdateView = {
 export type UseSettingsAppUpdate = {
   appUpdate: AppUpdateView;
   checkAppUpdate: () => Promise<void>;
+  /** 用户确认在无回滚点的情况下继续安装。 */
+  confirmInstallWithoutRollback: () => Promise<void>;
+  /** 关闭无回滚点确认弹窗（取消继续）。 */
+  dismissRollbackConfirmation: () => void;
+  /** 关闭并清除持久化的无回滚点警告。 */
+  dismissRollbackWarning: () => void;
   installAppUpdate: () => Promise<void>;
   relaunchApp: () => Promise<void>;
 };
 
+/* 持久警告是 localStorage 里的一件小事：用 useSyncExternalStore 读客户端快照，
+ * SSR 一律 null，避免 effect + setState（会被 react/set-state-in-effect 拦下）。 */
+const subscribeNoop = () => () => undefined;
+const serverRollbackWarning = (): string | null => null;
+
 export function useSettingsAppUpdate(): UseSettingsAppUpdate {
   const [busy, setBusy] = useState<"idle" | "checking" | "installing">("idle");
-  /* 检测 / 下载安装共用一把锁：两者都读同一份 busy 判据，分开锁会留「检测中
-   * 点安装」并发发出去的窗口（读 busy 是同一次事件循环里判不出的）。 */
+  /* 检测 / 下载安装 / 重启共用一把锁：三者都要读同一份 busy 判据，分开锁会留
+   * 「检测中点安装」「连点重启」并发发出去的窗口（读 busy 是同一次事件循环里判不出的）。 */
   const lock = useReentrancyLock();
   const [available, setAvailable] = useState(false);
   const [installedPendingRestart, setInstalledPendingRestart] = useState(false);
@@ -55,6 +72,15 @@ export function useSettingsAppUpdate(): UseSettingsAppUpdate {
     downloaded: number;
     total?: number | undefined;
   } | null>(null);
+  const [rollbackConfirmation, setRollbackConfirmation] = useState<string | null>(null);
+  const [sessionWarning, setSessionWarning] = useState<string | null>(null);
+  const [dismissedPersistedWarning, setDismissedPersistedWarning] = useState(false);
+  const persistedWarning = useSyncExternalStore(
+    subscribeNoop,
+    readAppUpdateRollbackWarning,
+    serverRollbackWarning,
+  );
+  const rollbackWarning = sessionWarning ?? (dismissedPersistedWarning ? null : persistedWarning);
 
   const checkAppUpdate = useCallback(async () => {
     /* 重入判据走唯一出口（规范 16 §16.2.4.69）：读 `busy` 是同一次事件循环里
@@ -74,30 +100,79 @@ export function useSettingsAppUpdate(): UseSettingsAppUpdate {
     lock.exit();
   }, [lock]);
 
+  const runInstall = useCallback(
+    async (allowWithoutRollback: boolean) => {
+      if (!lock.tryEnter()) {
+        return;
+      }
+      setBusy("installing");
+      setMessage(null);
+      setProgress({ downloaded: 0 });
+      try {
+        const result = await downloadAndInstallUpdate(
+          (downloaded, total) => {
+            setProgress({ downloaded, total });
+          },
+          allowWithoutRollback ? { allowWithoutRollback: true } : undefined,
+        );
+        const warning = result.rollbackWarning ?? null;
+        if (warning !== null) {
+          setSessionWarning(warning);
+        }
+        if (result.requiresRollbackConfirmation === true) {
+          setRollbackConfirmation(warning ?? result.detail);
+          setMessage(result.detail);
+          return;
+        }
+        setRollbackConfirmation(null);
+        if (result.ok && warning === null) {
+          setSessionWarning(null);
+          setDismissedPersistedWarning(true);
+        }
+        setInstalledPendingRestart(result.triggered);
+        // 始终展示客户端返回的完整结果（包含无回滚点警告），不用固定文案覆盖。
+        setMessage(result.detail);
+      } finally {
+        setBusy("idle");
+        setProgress(null);
+        lock.exit();
+      }
+    },
+    [lock],
+  );
+
   const installAppUpdate = useCallback(async () => {
+    await runInstall(false);
+  }, [runInstall]);
+
+  const confirmInstallWithoutRollback = useCallback(async () => {
+    setRollbackConfirmation(null);
+    await runInstall(true);
+  }, [runInstall]);
+
+  const dismissRollbackConfirmation = useCallback(() => {
+    setRollbackConfirmation(null);
+  }, []);
+
+  const dismissRollbackWarning = useCallback(() => {
+    clearAppUpdateRollbackWarning();
+    setSessionWarning(null);
+    setDismissedPersistedWarning(true);
+  }, []);
+
+  const relaunchApp = useCallback(async () => {
     if (!lock.tryEnter()) {
       return;
     }
-    setBusy("installing");
-    setMessage(null);
-    setProgress({ downloaded: 0 });
-    const result = await downloadAndInstallUpdate((downloaded, total) => {
-      setProgress({ downloaded, total });
-    });
-    setBusy("idle");
-    setProgress(null);
-    setInstalledPendingRestart(result.triggered);
-    // 安装成功后应用通常会退出重启；失败时把可读错误透给用户。
-    setMessage(result.triggered ? "更新已安装，应用即将重启…" : result.detail);
-    lock.exit();
-  }, [lock]);
-
-  const relaunchApp = useCallback(async () => {
-    const result = await relaunchAppClient();
-    if (!result.ok) {
-      setMessage(result.detail);
+    try {
+      const result = await relaunchAppClient();
+      if (!result.ok) {
+        setMessage(result.detail);
+      }
+    } finally {
+      lock.exit();
     }
-  }, []);
+  }, [lock]);
 
   return {
     appUpdate: {
@@ -109,8 +184,13 @@ export function useSettingsAppUpdate(): UseSettingsAppUpdate {
       currentVersion,
       message,
       progress,
+      rollbackConfirmationOpen: rollbackConfirmation !== null,
+      rollbackWarning,
     },
     checkAppUpdate,
+    confirmInstallWithoutRollback,
+    dismissRollbackConfirmation,
+    dismissRollbackWarning,
     installAppUpdate,
     relaunchApp,
   };

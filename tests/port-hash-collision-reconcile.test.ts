@@ -173,7 +173,7 @@ describe("启动链路接线：撞槽判据必须在起服务之前快速失败�
       const probe = src.indexOf("await portCollisionNotice(");
       expect(probe, `${rel}: 必须调 portCollisionNotice`).toBeGreaterThan(-1);
       expect(probe, `${rel}: 撞槽预检必须在起 Next 之前`).toBeLessThan(
-        src.indexOf("spawnSync(process.execPath, [nextBin"),
+        src.indexOf("runCommand(process.execPath, [nextBin"),
       );
       const out = src.slice(probe, probe + 400);
       expect(out).toContain("process.exit(1)");

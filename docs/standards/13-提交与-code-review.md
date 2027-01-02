@@ -196,6 +196,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 ✅ node scripts/gates/check-ui-logic-separation.cjs   # 视图层 IO 硬闸（命中即阻断，见 17）
 ✅ node scripts/gates/check-passive-view-io.cjs --staged # 视图层「组件体自己取数」硬闸：众视图共用的提示级组件（徽标 / 图标 / 小标签）里调 `useTRPC()` / `useQuery(` / `use<X>Format()` / 裸 `fetch(` 即红（#5472；规范 17 §17.3.1）。`check-ui-logic-separation` 判的是「视图文件里出现取数」，判不到「组件体自己另开一条通道」
 ✅ node scripts/gates/check-write-origin-gate.cjs   # 写端点同源闸覆盖硬闸：带 POST/PUT/DELETE/PATCH 的 REST 路由必须过 `~/server/lib/same-origin` 的统一同源出口（#4723；跨站「简单请求」不经 preflight，鉴权在单用户模式不构成边界）
+✅ node scripts/gates/check-read-side-effect-guard.cjs   # 重副作用 GET 闸门覆盖硬闸：会起子进程 / 对外发请求 / 全仓扫描的 `GET` 路由必须过 `~/server/lib/read-side-effect-guard` 的闸（跨站与「无 Origin 的 `<img>` / 导航」也拒、非回环拒、按端点限流）。写端点那两道闸按 HTTP 方法归类，GET 这一族是它们的盲区
 ✅ node scripts/gates/check-write-rate-limit.cjs   # 写端点限流覆盖硬闸：带 POST/PUT/DELETE/PATCH 的 REST 路由必须挂 `~/server/lib/rest-rate-limit` 的滑动窗口（或直接 `checkRateLimit`），或经同目录委托模块挂上；确实不该挂的在 `scripts/gates/.write-rate-limit-exempt.json` 登记带理由的豁免，台账双向对账（漏挂红、豁免留着不撤也红）。tRPC 侧的全量档挂在 `authedProcedure` 的 mutation 分支上，敏感操作另有更严的 `rateLimitedProcedure`
 ✅ node scripts/gates/check-server-bare-fetch.cjs   # 服务端出网收口硬闸：src/server、src/app/api 与声明服务端身份的 src/lib 模块内出现绕过 safeFetch 的裸 `fetch(` 即红（#4724；safeFetch 本体不在扫描面）
 ✅ node scripts/gates/check-changelog-fragments.cjs
@@ -300,7 +301,8 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
    # `allowBuilds` 里有一条显式条目 —— `true`（批准）与 `false`（显式拒绝）都算回答过，
    # 漏答才红。反向（名单里有无脚本的条目）刻意不判。读不到扫描面判红、不静默放行。
    # `--staged` = 只在本次提交动了**依赖面**（`package.json` / `pnpm-lock.yaml` /
-   # `pnpm-workspace.yaml`，清单 import 自 `dependency-face.mjs` 的导出）时才扫全树，
+   # `pnpm-workspace.yaml`，取的是唯一出处 `scripts/lib/dependency-face.mjs` 的**声明子集**
+   # `DEPENDENCY_DECLARATION_FILES`；整面含 `next.config.js` 的那份是 `DEPENDENCY_FACE_FILES`）时才扫全树，
    # 未命中打印「未触及依赖面」而不是冒充结论（见下 13.5.15）
 ✅ node scripts/gates/check-tsc-diagnostic-executors.cjs # 类型层声明 ⇄ 执行者（见下 13.5.14）：19 条 tsc 错
    # 落进 master 的共同根因是「声明（JSDoc / 类型注解）落后于实现」，而 tsc 那条判据缺的是
@@ -440,7 +442,11 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
   `--report` 与 `pnpm gates:roi` 也会显示该读数。超出预算时优先把慢步骤移回 D 组或做增量，不放宽预算。
 - pre-push 本地只跑轻档（`COMFY_PREMERGE_LIGHT=1`），重档在平台 PR 流水线与每日档；手动跑全套用 `pnpm check:premerge --full`，手动轻档用 `pnpm check:premerge --light`。
 - 降档必须被逐组念出来，跳过 ≠ 通过；本地全量单测、覆盖率、E2E、构建整档不作为本机凭证。
-- 本地只跑 D0 不等于 tsc / lint / 用例过了；本地可信增量入口是 `pnpm verify:changed`（按改动面串跑 format / docs / doc-table / lint / typecheck / 受影响用例，不替代平台全套），可用 `pnpm ship --verify` 显式接在阶段 0 提交前（默认只念提示、不与 D0 叠加）。
+- 本地只跑 D0 不等于 tsc / lint / 用例过了；本地可信增量入口是 `pnpm verify:changed`（按改动面串跑 format / docs / doc-lines / doc-table / lint / typecheck / 受影响用例，不替代平台全套），可用 `pnpm ship --verify` 显式接在阶段 0 提交前（默认只念提示、不与 D0 叠加）。
+
+##### 13.5.25.1 verify:changed 预算超时口径
+
+- `pnpm verify:changed` 每档有墙钟预算（默认 180s，`COMFY_VERIFY_BUDGET_MS` 可调）；到点按「没跑起来」（退 2）收，不把超时读成通过。预算值非法同样退 2 并点名。
 
 ### 13.6 分支与合并策略
 

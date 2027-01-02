@@ -61,7 +61,15 @@ export function useSettingsPage(options?: {
    * `./use-settings-page-app-update` sub-hook 里；主 hook 只调一次、把
    * 返回值直接接进 controller 的 `appUpdate / checkAppUpdate /
    * installAppUpdate / relaunchApp` 四个字段。 */
-  const { appUpdate, checkAppUpdate, installAppUpdate, relaunchApp } = useSettingsAppUpdate();
+  const {
+    appUpdate,
+    checkAppUpdate,
+    confirmInstallWithoutRollback,
+    dismissRollbackConfirmation,
+    dismissRollbackWarning,
+    installAppUpdate,
+    relaunchApp,
+  } = useSettingsAppUpdate();
 
   /* ComfyUI / Drizzle Studio 状态探测延后到首屏两份配置就绪后再发：
    * comfyStatus 在 ComfyUI 未运行时要对连续端口段做超时探测（秒级），
@@ -150,6 +158,7 @@ export function useSettingsPage(options?: {
     errorText,
     retry,
     serveState,
+    settingsCorruptNotice: settingsQ.data?.settingsCorruptNotice ?? null,
     drafts,
     patchLlm,
     patchSettings,
@@ -172,6 +181,9 @@ export function useSettingsPage(options?: {
     setTaskTemperature,
     appUpdate,
     checkAppUpdate,
+    confirmInstallWithoutRollback,
+    dismissRollbackConfirmation,
+    dismissRollbackWarning,
     installAppUpdate,
     relaunchApp,
   };

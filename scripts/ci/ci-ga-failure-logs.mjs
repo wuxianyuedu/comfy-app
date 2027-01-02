@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 /**
  * `ci-ga-failure-logs.mjs` —— GA 每日档失败立案的「红的那部分日志」取数与渲染层。
- *
  * ## 补的是哪一格
  *
  * `ci-ga-daily-failure-issue.mjs` 此前只把 jobs API 的 `steps[].conclusion` 变成一句
@@ -64,6 +63,7 @@ import {
   playwrightFailureReadout,
 } from "./ci-ga-failure-log-shape.mjs";
 import { PULL_BODY_LIMIT } from "../ship/ship-pull-body.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
 
 export {
   extractKeyLines,
@@ -484,7 +484,7 @@ export async function main(io = {}) {
     log("[ga-failure-logs] 缺 GITHUB_TOKEN / GITHUB_RUN_ID ⇒ 没有读数。");
     return 2;
   }
-  if ((io.argv ?? process.argv.slice(2)).includes("--dry-run")) {
+  if ((io.argv ?? scriptArgs()).includes("--dry-run")) {
     log(`[ga-failure-logs] DRY-RUN：run ${runId} · ${ghRepo}（一条网络都不发）`);
     return 0;
   }

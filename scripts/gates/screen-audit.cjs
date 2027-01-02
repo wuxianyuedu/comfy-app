@@ -62,6 +62,7 @@ const { buildInventory } = require("./screen-inventory.cjs");
 const copyAudit = require("./screen-audit-copy.cjs");
 const probes = require("./screen-audit-probes.cjs");
 const { readMachineFacts } = require("./screen-audit-facts.cjs");
+const { scriptArgs } = require("../lib/cli.mjs");
 
 const { PROBES, stripCommentsKeepLines } = probes;
 
@@ -458,5 +459,5 @@ module.exports = {
 };
 
 if (require.main === module) {
-  process.exit(main(process.argv.slice(2)));
+  process.exit(main(scriptArgs()));
 }

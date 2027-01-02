@@ -290,6 +290,13 @@ run_group D0 "形态前置档（这次提交自身的形态）" sh -c '
   # 委托模块挂上；确实不该挂的要在 `scripts/gates/.write-rate-limit-exempt.json`
   # 登记带理由的豁免（台账双向对账：漏挂红、豁免留着不撤也红）。硬闸，无基线。
   run "写端点限流覆盖" node scripts/gates/check-write-rate-limit.cjs
+  # 重副作用 GET 闸门覆盖（安全收口族）：写端点那两道闸按 HTTP 方法归类，只保护
+  # POST/PUT/DELETE/PATCH —— 而「查询类接口」不等于无副作用：有若干 GET 会拉起子进程
+  # 扫 AST、spawn `cnb status` 等最多 30s、对整棵 `src-tauri/` 做内容指纹扫描、拿已存的
+  # API Key 对外发请求。浏览器用 `<img>` / 导航 / no-cors fetch 打的 GET 可以不带 Origin
+  # ⇒ 写端点那套「无 Origin = 本机工具」的判据在这里恒放行。这条判据把「凡重副作用的
+  # GET 必须过 `~/server/lib/read-side-effect-guard` 的闸」机器化。硬闸，无基线、无豁免。
+  run "重副作用 GET 闸门覆盖" node scripts/gates/check-read-side-effect-guard.cjs
   # 服务端出网收口（#4724，#3904 子项）：src/server、src/app/api 与声明服务端身份
   # 的 src/lib 模块内出现绕过 safeFetch 的裸 fetch( 即阻断（safeFetch 本体不在扫描面）
   # —— 出网必须走 scheme / 内网与元数据 / 逐跳重定向的统一判据。硬闸，无基线、无豁免。

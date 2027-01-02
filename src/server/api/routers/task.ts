@@ -1,8 +1,8 @@
-/* oxlint-disable max-lines -- 存量超限路由待拆分，本次只收门禁不扩范围 sequential-await: 顺序依赖每条各自收口串行避免与派发循环抢同一个槽 */
+/* sequential-await: 顺序依赖：每条各自收口串行，避免与派发循环抢同一个槽 */
 import { upperToken } from "~/lib/upper-token";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { createTRPCRouter, authedProcedure, rateLimitedProcedure } from "~/server/api/trpc";
+import { createTRPCRouter, authedProcedure } from "~/server/api/trpc";
 import {
   taskRepository,
   workflowModelTagRepository,
@@ -10,7 +10,7 @@ import {
 } from "~/lib/core/repository";
 import type { TaskImage } from "~/server/db/schema";
 import { logger } from "~/lib/core/logger";
-import { errorMessage, errorText } from "~/lib/error-message";
+import { errorText } from "~/lib/error-message";
 import { asRecord } from "~/lib/is-record";
 import {
   deriveDurationText,
@@ -19,7 +19,9 @@ import {
 } from "~/lib/history/task-card-meta";
 import { taskDirFromLocalPath } from "~/lib/media/output-paths";
 import { cancelTask as cancelExecutorTask } from "~/lib/comfyui/enqueue";
+import { taskDeleteProcedures } from "./task-procedures-delete";
 import { isVideo, kindOf } from "~/lib/media/media-kind";
+import { retryTaskForUser } from "./task-retry";
 
 /* 扩展名判据已收敛到 `media-kind.ts`（ISSUE #571）。此前这里自带一份清单，
  * 且与 `lib/media.ts` 的注释**直接矛盾**——那边明确写「gif 不是视频，`<video>`
@@ -105,6 +107,10 @@ function buildTaskCard(
   const durationText = deriveDurationText(task.params);
   const checkpoint = typeof p["checkpoint"] === "string" ? p["checkpoint"] : null;
   const templateId = typeof p["workflow"] === "string" ? p["workflow"] : null;
+  const retriedTaskId =
+    typeof p["retriedTaskId"] === "string" && p["retriedTaskId"] !== "" ? p["retriedTaskId"] : null;
+  const retriedAt =
+    typeof p["retriedAt"] === "string" && p["retriedAt"] !== "" ? p["retriedAt"] : null;
   const media = resolveTaskCardMedia(task.images);
   return {
     id: task.id,
@@ -133,6 +139,8 @@ function buildTaskCard(
     projectId: task.projectId ?? null,
     progress: task.progress,
     error: task.error ?? null,
+    retriedTaskId,
+    retriedAt,
   };
 }
 
@@ -404,30 +412,7 @@ export const taskRouter = createTRPCRouter({
 
   /** #5780：失败任务重试 —— 复制原任务参数新建排队任务，并标记原任务已重试。 */
   retry: authedProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
-    const task = await taskRepository.findByIdWithImages(input.id);
-    if (task?.userId !== ctx.user.id) {
-      throw new TRPCError({ code: "NOT_FOUND", message: "任务不存在" });
-    }
-    if (task.status !== "FAILED" && task.status !== "TIMEOUT") {
-      throw new TRPCError({ code: "BAD_REQUEST", message: "只有失败或超时任务可以重试" });
-    }
-    const params = asRecord(task.params) ?? {};
-    const created = await taskRepository.createQueued({
-      userId: ctx.user.id,
-      type: task.type,
-      prompt: task.prompt,
-      negativePrompt: task.negativePrompt,
-      params,
-      workflowName: task.workflowName,
-      workflowSnapshot: task.workflowSnapshot ?? undefined,
-      projectId: task.projectId ?? null,
-      shotId: task.shotId ?? null,
-      referenceImages: task.referenceImages ?? undefined,
-      parentId: task.id,
-      priority: task.priority,
-    });
-    await taskRepository.markRetriedForUser(ctx.user.id, task.id, created.id);
-    return { ok: true, newTaskId: created.id };
+    return retryTaskForUser({ userId: ctx.user.id, id: input.id });
   }),
   /** 打开产物目录：返回 comfyapp:// 深链（协议未注册时的引导见 openTaskFolder）。 */
   openFolder: authedProcedure
@@ -487,35 +472,5 @@ export const taskRouter = createTRPCRouter({
     };
   }),
 
-  /* DELETE /api/tasks/[id] —— 删除：delete task + its generated files on disk */
-  delete: rateLimitedProcedure
-    .input(z.object({ id: z.string() }))
-    .mutation(async ({ ctx, input }) => {
-      const task = await taskRepository.findByIdWithImages(input.id);
-      if (task?.userId !== ctx.user.id) {
-        throw new TRPCError({ code: "NOT_FOUND", message: "任务不存在" });
-      }
-      const fsPromises = await import("node:fs/promises");
-      /* 产物目录从库里的 `localPath` 反推，与落盘侧同源（旧写法两处各拼一遍，
-       * 一条漏掉项目子层、一条把 `/api/generated` 解析成 `public/api/generated`，
-       * 都被 `.catch(() => undefined)` 吞掉 → 磁盘只涨不删、日志空白）。解析不出
-       * 或越界时只删库行并记原因，不把根外路径交给 rm。 */
-      const dir = taskDirFromLocalPath(task.images[0]?.localPath);
-      /* 先删库行、后清磁盘（ISSUE #3872）：原先先 rm（fire-and-forget）再删行，
-       * 一旦删行失败，行还指向已不存在的目录（封面/视频 404 且不可恢复）。
-       * 先删行则失败即止、文件保留；行删掉之后磁盘清理失败最多留孤儿文件，可再清。 */
-      await taskRepository.delete(input.id);
-      if (dir === null) {
-        logger.warn(
-          `[task.delete] 产物目录越界，只删库行不动磁盘：taskId=${input.id} projectId=${task.projectId}`,
-        );
-      } else {
-        fsPromises.rm(dir, { recursive: true, force: true }).catch((error: unknown) => {
-          logger.warn(
-            `[task.delete] 产物目录没删掉（库行已删）：${dir} — ${errorMessage(error, String(error))}`,
-          );
-        });
-      }
-      return { ok: true };
-    }),
+  ...taskDeleteProcedures,
 });

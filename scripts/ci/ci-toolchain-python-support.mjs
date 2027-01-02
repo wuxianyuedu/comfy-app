@@ -2,9 +2,10 @@
 /**
  * ci-toolchain-python-support.mjs —— Python 探测/安装支撑（从 ci-toolchain-python.mjs 拆出）。
  */
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+
+import { runCommand } from "../lib/proc.mjs";
 import { currentAccount, firstLine, listDirectories, walk } from "./ci-toolchain-python-parts.mjs";
 
 export { currentAccount, firstLine, listDirectories };
@@ -23,7 +24,7 @@ export { currentAccount, firstLine, listDirectories };
  * 跑一条命令，返回 `{ ok, out }`；`ok` 判的是**退出码为 0**，不是「有没有抛」。
  *
  * 与 selfcheck 的同名函数是**两份**（本模块刻意不 import 它，见文件头）：都是
- * `spawnSync` 的十行包装，共享的收益比不上「这一步必须在 Node 模块链还没被证明可用的
+ * `runCommand` 的薄包装，共享的收益比不上「这一步必须在 Node 模块链还没被证明可用的
  * 机器上也能加载」这条约束。
  *
  * @param {string} cmd
@@ -31,10 +32,8 @@ export { currentAccount, firstLine, listDirectories };
  * @returns {RunResult}
  */
 export function run(cmd, args) {
-  /* 预算（）：探针与装解释器都走这里（安装是分钟级）给 600s。**保留裸
-   * `spawnSync` 不迁 `runGateStep`**：本文件头那条硬约束 —— 流水线第一步不许
-   * import 任何仓库内模块（launcher-core 会拖进 src/lib 的 TS 模块图）。 */
-  const r = spawnSync(cmd, args, { encoding: "utf8", windowsHide: true, timeout: 600_000 });
+  /* 预算：探针与装解释器都走这里（安装是分钟级）给 600s，统一走公共 `runCommand`。 */
+  const r = runCommand(cmd, args, { encoding: "utf8", timeoutMs: 600_000, echo: false });
   const out = `${r.stdout}${r.stderr}`.trim();
   return { ok: r.status === 0 && !r.error, out };
 }

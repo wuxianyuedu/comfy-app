@@ -38,6 +38,10 @@ tauri-build = { version = "2.6.3", features = [] }
 
 [dependencies]
 serde_json = "1.0"
+# 回滚状态目录与 Tauri 的 app_config_dir 同口径（config_dir()/identifier）；备份清单的
+# 逐文件 SHA-256 校验。两者都已在 Cargo.lock 的传递依赖里，声明为直接依赖不新增 crate。
+dirs = "7"
+sha2 = "0.11"
 serde = { version = "1.0", features = ["derive"] }
 log = "0.4"
 # 本地时刻：壳自持日志（shell_launch.rs 的 local_timestamp）与 tauri-plugin-log
@@ -73,8 +77,8 @@ tauri-plugin-shell = "2"
 # 失败（windows-future 子 crate 在非 Windows 上没有该 COM 接口实现），跨平台
 # 构建因此根本走不到链接阶段。POSIX 侧的单实例由 same-path 锁文件 + PID 存活
 # 探测承担（见 single_instance.rs 的 `#[cfg(not(windows))]` 实现）。
-# POSIX 侧的单实例保护需要 kill(2) / sigaction(2)。
-# 只有这两个调用，且都不在任何热路径上——因此直接用 libc 的薄封装，
+# POSIX 侧的单实例保护需要 flock(2)（原子互斥锁），且都不在任何热路径上——
+# 因此直接用 libc 的薄封装，
 # 不引入 nix（几十个 feature 的完整 Unix 抽象，对本用途过重）。
 [target.'cfg(not(windows))'.dependencies]
 libc = "0.2"

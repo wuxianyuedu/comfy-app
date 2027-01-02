@@ -69,6 +69,7 @@ function evaluateCandidate(
   candidate: ArtifactCandidate,
   action: RbacAction,
   userId: string,
+  resourceOverride?: RbacResource,
 ): { allowed: boolean; role: RbacRole | null } {
   if (candidate.ownerUserId === userId) {
     return { allowed: true, role: "director" };
@@ -77,7 +78,7 @@ function evaluateCandidate(
     return { allowed: false, role: null };
   }
   const scopes = scopesForCandidate(ctx, candidate);
-  const resource = resourceForAction(action);
+  const resource = resourceOverride ?? resourceForAction(action);
   if (scopes.length === 0) {
     const global = ctx.assignments.find(
       (assignment) =>
@@ -213,6 +214,7 @@ function evaluateProject(
   projectId: string,
   action: RbacAction,
   userId: string,
+  resource?: RbacResource,
 ): ProjectAccessDecision {
   const projectRow = ctx.projectById.get(projectId);
   const productionRow = ctx.productions.find((row) => row.id === projectId);
@@ -236,7 +238,7 @@ function evaluateProject(
     seriesId,
     sourceId: projectId,
   };
-  const evaluated = evaluateCandidate(ctx, candidate, action, userId);
+  const evaluated = evaluateCandidate(ctx, candidate, action, userId, resource);
   return {
     allowed: evaluated.allowed,
     exists: true,
@@ -259,7 +261,8 @@ export async function createStorageAuthzContext(userId: string): Promise<Storage
   return {
     checkArtifact: (url, target, action = "view") =>
       evaluateArtifact(ctx, url, target, action, userId),
-    checkProject: (projectId, action = "view") => evaluateProject(ctx, projectId, action, userId),
+    checkProject: (projectId, action = "view", resource) =>
+      evaluateProject(ctx, projectId, action, userId, resource),
     seriesIdForProject: (projectId) => ctx.projectSeries.get(projectId) ?? null,
   };
 }

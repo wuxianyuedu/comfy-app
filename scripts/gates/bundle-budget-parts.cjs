@@ -1,6 +1,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { runGateStep } = require("../launcher-core/shell.mjs");
+const { scriptArgs } = require("../lib/cli.mjs");
 const zlib = require("node:zlib");
 const crypto = require("node:crypto");
 
@@ -9,7 +10,7 @@ const GIT_READ_BUDGET_MS = 30_000;
 
 const ROOT = path.resolve(__dirname, "../..");
 
-const ARGS = new Set(process.argv.slice(2));
+const ARGS = new Set(scriptArgs());
 
 const REPORT_ONLY = ARGS.has("--report");
 

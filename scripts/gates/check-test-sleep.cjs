@@ -101,9 +101,10 @@
 const path = require("node:path");
 const { maskNonCode } = require("./check-test-concurrency.cjs");
 const { readForScan, walkForScan, vanishedNote } = require("./gate-scan-read.cjs");
+const { scriptArgs } = require("../lib/cli.mjs");
 
 const ROOT = path.resolve(__dirname, "../..");
-const ARGS = new Set(process.argv.slice(2));
+const ARGS = new Set(scriptArgs());
 const REPORT_ONLY = ARGS.has("--report");
 
 /** 扫描范围：与 `vitest.config.ts` 的 `include` 同口径。 */

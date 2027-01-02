@@ -15,7 +15,6 @@
 // `pnpm start` 已因同类问题修过（scripts/start.mjs），这里补齐 dev 一侧。
 // 监听地址缺省显式绑回环（`-H 127.0.0.1`）；`/api/mcp` 等写端点无鉴权，
 // 仅显式传非回环 `-H/--hostname` 时放行并打印风险提示。
-import { spawnSync } from "node:child_process";
 import { APP_PORT_ENV_KEY, resolveAppPortWithSource, resolveRepoRoot } from "./app-port.mjs";
 import { applyPendingRestoreAtBoot } from "./db/db-backup-core.mjs";
 import { spawnSchemaSync, SKIP_SCHEMA_SYNC_ENV } from "./db/db-schema-state.mjs";
@@ -25,11 +24,17 @@ import { maybeSpawnExecutorHost } from "./launcher-core/executor-host-spawn.mjs"
 import { runStamp } from "./launcher-core/log.mjs";
 import { resolveNextBin } from "./launcher-core/next-bin.mjs";
 import {
+  ALLOWED_HOSTS_ENV,
+  allowedHostsEnvValue,
   buildNextListenArgs,
+  LISTEN_HOST_ENV_KEY,
   nextListenWarning,
   resolveNextListenHost,
 } from "./launcher-core/next-listen-host.mjs";
 import { portCollisionNotice } from "./launcher-core/port-collision.mjs";
+import { scriptArgs } from "./lib/cli.mjs";
+import { writeStdout } from "./lib/gate.mjs";
+import { runCommand } from "./lib/proc.mjs";
 
 const root = resolveRepoRoot();
 
@@ -64,7 +69,7 @@ function parseArgs(argv) {
   return { port };
 }
 
-const argv = process.argv.slice(2);
+const argv = scriptArgs();
 const { port: portArg } = parseArgs(argv);
 const { hostname } = resolveNextListenHost(argv);
 // 命令行显式端口优先（启动器已经算好）；否则走 .env → 路径推导 → 兜底。
@@ -76,7 +81,11 @@ const port = explicit ? parsed : resolved.port;
 // 只给数字的日志在「dev server 在 3100、壳在等 3809」时归不了因 —— 一眼看不出
 // 是 .env 写的还是路径推出来的，而这两种情况的修法完全不同。
 const sourceLabel = explicit ? "命令行 -p/--port" : PORT_SOURCE_LABEL[resolved.source];
-process.stdout.write(`[dev.mjs] COMFYAPP_PORT=${port} host=${hostname}（来源：${sourceLabel}）\n`);
+writeStdout(`[dev.mjs] COMFYAPP_PORT=${port} host=${hostname}（来源：${sourceLabel}）\n`);
+/* 显式非回环监听 ⇒ 把该 host 交给入口 Host 白名单（`COMFYAPP_ALLOWED_HOSTS`）：
+ * 否则「用户自己指定要绑的地址」会被自家入口闸 403。通配地址不写（不是一个可判等的
+ * Host 名，那种形态由使用者在 .env 里列真正的地址）。 */
+const allowedHost = allowedHostsEnvValue(hostname);
 const hostWarning = nextListenWarning("[dev.mjs]", hostname);
 if (hostWarning) {
   process.stderr.write(`${hostWarning}\n`);
@@ -144,13 +153,13 @@ applyPendingRestoreAtBoot(root);
  * 再跑一次就是两份 15~30s 的 drizzle 并发写同一个 db.sqlite。独立 `pnpm dev`
  * （没有编排器）时该变量不存在，仍走自己的同步。 */
 if (process.env[SKIP_SCHEMA_SYNC_ENV] === "1") {
-  process.stdout.write(
+  writeStdout(
     "[dev.mjs] 数据库结构同步由启动编排器负责，这里跳过（避免两份 drizzle 并发写同一个库）。\n",
   );
 } else {
   const schema = spawnSchemaSync(root);
   if (!schema.started) {
-    process.stdout.write(
+    writeStdout(
       // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       `[dev.mjs] ⚠ 无法后台核对数据库结构（${schema.reason ?? "原因未知"}）——` +
         "必要时手动跑：pnpm db:push\n",
@@ -175,7 +184,7 @@ if (process.env[SKIP_SCHEMA_SYNC_ENV] === "1") {
 maybeSpawnExecutorHost({
   root,
   runTimestamp: runStamp(),
-  logLine: (message) => process.stdout.write(`[dev.mjs] ${message}\n`),
+  logLine: (message) => writeStdout(`[dev.mjs] ${message}\n`),
 });
 
 // next bin 直启（ISSUE #4155）：server 链不经 pnpm —— `pnpm exec` 那一跳是 Windows
@@ -201,10 +210,22 @@ echoCommandLine(process.execPath, [nextBin, ...nextArgs]);
 
 // Next.js dev 读取 PORT 环境变量；显式透传给 next dev 子进程
 // **刻意不给 timeout（#4679 唯一豁免档之一）**：这里起的就是长驻 dev server 本体，
-// 本进程的生命周期 = 服务的生命周期；任何有限预算都会在到点时砍掉正在服务的 Next。
-const result = spawnSync(process.execPath, [nextBin, ...nextArgs], {
+// 本进程的生命周期 = 服务的生命周期；`runCommand` 显式传 `timeoutMs: 0` 即不设墙钟，
+// 任何有限预算都会在到点时砍掉正在服务的 Next。
+const result = runCommand(process.execPath, [nextBin, ...nextArgs], {
   stdio: "inherit",
-  env: { ...process.env, PORT: String(port) },
+  timeoutMs: 0,
+  echo: false,
+  env: {
+    ...process.env,
+    PORT: String(port),
+    /* 实际监听地址随进程环境交给 Next：应用内控制台的准入判据是「是不是只绑在回环上」，
+     * 而这个事实只有启动链路知道（`Host` / `Origin` 是客户端自报的，可被伪造）。 */
+    [LISTEN_HOST_ENV_KEY]: hostname,
+    /* 显式非回环监听的 host 同时交给入口 Host 白名单（回环与通配地址不写，见
+     * `allowedHostsEnvValue`）：否则「自己指定的监听地址」会被自家入口闸 403。 */
+    ...(allowedHost === null ? {} : { [ALLOWED_HOSTS_ENV]: allowedHost }),
+  },
 });
 // 命令**没起来**（EACCES / EINVAL / ENOENT）时 status 为 null，必须与「跑完但
 // 非零退出」分开报：前者 stderr 通常是空的，只给退出码等于没说原因。

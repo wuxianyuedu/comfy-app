@@ -52,6 +52,8 @@ import process from "node:process";
 
 import { defaultShellExe } from "../launcher-core/shell-ops.mjs";
 import { zipDirectory } from "../launcher-core/run.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const HERE = import.meta.dirname;
 const ROOT = path.resolve(HERE, "..", "..");
@@ -131,7 +133,7 @@ function readAppVersion(cwd, read = fs.readFileSync) {
  */
 export function resolvePlan(io = {}) {
   const {
-    argv = process.argv.slice(2),
+    argv = scriptArgs(),
     cwd = ROOT,
     platform = process.platform,
     existsSync: exists = fs.existsSync,
@@ -188,7 +190,7 @@ export function missingParts(plan) {
  *   （zip 一步异步化后整体变 async，见 launcher-core/run.mjs `zipDirectory` 的 ISSUE #3369 注）
  */
 export async function main(io = {}) {
-  const log = io.log ?? ((line) => process.stdout.write(`${line}\n`));
+  const log = io.log ?? ((line) => writeStdout(`${line}\n`));
   const plan = resolvePlan(io);
   log(`[免安装版] 版本 ${plan.appVersion} · 输出 ${plan.outFile}`);
   if (plan.sidecarCount > 1) {

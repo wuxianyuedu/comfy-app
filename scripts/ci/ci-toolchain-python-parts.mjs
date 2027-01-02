@@ -1,6 +1,7 @@
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+
+import { runCommand } from "../lib/proc.mjs";
 
 /**
  * 跑一条命令的**注入面**（形状与 selfcheck 的 `run()` 逐字相同，但不共享 —— 两端都要
@@ -51,14 +52,13 @@ export function currentAccount() {
   if (process.platform !== "win32") {
     return `${process.env["USER"] ?? process.env["USERNAME"] ?? "?"} (uid ${process.getuid?.() ?? "?"})`;
   }
-  const r = spawnSync(
+  const r = runCommand(
     "powershell",
     ["-NoProfile", "-Command", "[System.Security.Principal.WindowsIdentity]::GetCurrent().Name"],
-    // 预算（相关记录）：单条 PowerShell 查询，30s 挂死兜底（同上：不迁 runGateStep）。
-    { encoding: "utf8", windowsHide: true, timeout: 30_000 },
+    // 预算：单条 PowerShell 查询，30s 挂死兜底（走公共 runCommand）。
+    { encoding: "utf8", timeoutMs: 30_000, echo: false },
   );
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  return (r.stdout ?? "").trim() || "(取不到)";
+  return r.stdout.trim() || "(取不到)";
 }
 
 /**

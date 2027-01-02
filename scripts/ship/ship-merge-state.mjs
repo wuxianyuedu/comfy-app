@@ -36,10 +36,13 @@
  *
  * @module scripts/ship/ship-merge-state — 合并态复算（取清单 + 跑判据 + 读数排版）
  */
-import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+
+import { runGateStep } from "../lib/proc.mjs";
+import { removeTreeWithRetry } from "../lib/rm-tree.mjs";
+import { mergeStateVerdict } from "./ship-preflight-parts.mjs";
 
 /**
  * 一次外部命令的最小形状（与 `ship-exec.mjs` 的 `ExecResult` / 装配层那把 `run` 同一形）。
@@ -144,33 +147,36 @@ export function mergeStateTree(run, { baseRef }) {
  * 在基线上成立，而在 HEAD 上与合并态上本就该一样 —— 拿基线当底再把这一簇清单换成
  * 合并态的版本，判的就是「合并之后这份清单对不对」。
  *
- * 快照落在系统临时目录（自动化探针的一次性快照，AGENTS 硬规则 30 允许这一类），跑完即删；
- * **不链 `node_modules`** —— 这一簇判据不碰依赖。任何一步取不到（`git archive` /
- * `tar` / `git cat-file`）都落 `ok: false`：**快照不完整时不许跑判据** —— 那种跑法
- * 最典型的失效形态是「扫到 0 份 ⇒ 判据自己退 2」，读数与「真的没违规」很像。
+ * 快照落在系统临时目录（自动化探针的一次性快照，AGENTS 硬规则 30 允许这一类），跑完即删
+ * （Windows 上 `git add` 会把 `.git/objects` 落成只读文件，删除走 {@link removeSnapshotDir}
+ * 的 chmod 重试，删不动在 stderr 留一行）；**不链 `node_modules`** —— 这一簇判据不碰依赖。
+ * 任何一步取不到（`git archive` / `tar` / `git cat-file`）都落 `ok: false`：**快照不完整时
+ * 不许跑判据** —— 那种跑法最典型的失效形态是「扫到 0 份 ⇒ 判据自己退 2」，读数与「真的
+ * 没违规」很像。
  *
  * @param {RunLike} run
- * @param {{baseRef: string, tree: string, gates: ReadonlyArray<{reads: string[]}>}} input
+ * @param {{baseRef: string, tree: string, gates: ReadonlyArray<{reads: string[]}>, tar?: TarInvocation}} input
  * @returns {{ok: true, dir: string, why?: undefined} | {ok: false, dir?: undefined, why: string}}
  */
-export function materializeMergeSnapshot(run, { baseRef, tree, gates }) {
+export function materializeMergeSnapshot(run, { baseRef, tree, gates, tar = null }) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "comfy-ship-merge-state-"));
   /* `encoding: "buffer"`：tar 是二进制，`stdout` 那一路是 utf8 解过的副本（回不去了）。 */
   const archive = run("git", ["archive", "--format=tar", baseRef], { encoding: "buffer" });
   if (archive.status !== 0) {
-    rmSync(dir, { recursive: true, force: true });
+    removeSnapshotDir(dir);
     return {
       ok: false,
       // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       why: `取不出基线树 \`git archive ${baseRef}\`（exit ${archive.status ?? "?"}）`,
     };
   }
-  const untar = spawnSync("tar", ["-x", "-C", dir], {
+  const untar = runGateStep(tar?.command ?? "tar", [...(tar?.prefixArgs ?? []), "-x", "-C", dir], {
     input: archive.stdoutBytes,
     maxBuffer: 256 * 1024 * 1024,
+    echo: false,
   });
   if (untar.status !== 0) {
-    rmSync(dir, { recursive: true, force: true });
+    removeSnapshotDir(dir);
     return {
       ok: false,
       why: `解基线树失败（tar exit ${untar.status ?? "?"}）—— 这一格没有结论`,
@@ -180,7 +186,7 @@ export function materializeMergeSnapshot(run, { baseRef, tree, gates }) {
     const file = run("git", ["cat-file", "blob", `${tree}:${rel}`], { encoding: "buffer" });
     if (file.status !== 0) {
       /* 合并态里这份文件不存在：那不是「清单是空的」，是这一格判不出 —— 原样念出来。 */
-      rmSync(dir, { recursive: true, force: true });
+      removeSnapshotDir(dir);
       // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
       return { ok: false, why: `合并态里取不到 ${rel}（git cat-file exit ${file.status ?? "?"}）` };
     }
@@ -225,26 +231,122 @@ export function materializeMergeSnapshot(run, { baseRef, tree, gates }) {
    * 文件 `git add` 进去：之后 `git ls-files` 回答的就是「快照里此刻有什么」。
    * 只写索引、不提交（无用户身份要求，`git add` 也不需要）。 */
   try {
-    const init = spawnSync("git", ["init", "--quiet"], { cwd: dir, encoding: "utf8" });
+    const init = runGateStep("git", ["init", "--quiet"], {
+      cwd: dir,
+      encoding: "utf8",
+      echo: false,
+    });
     if (init.status !== 0) {
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-      throw new Error((init.stderr ?? "").trim().split("\n")[0] || "git init 失败");
+      throw new Error(init.stderr.trim().split("\n")[0] || "git init 失败");
     }
-    const addAll = spawnSync("git", ["add", "--all"], { cwd: dir, encoding: "utf8" });
+    const addAll = runGateStep("git", ["add", "--all"], {
+      cwd: dir,
+      encoding: "utf8",
+      echo: false,
+    });
     if (addAll.status !== 0) {
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-      throw new Error((addAll.stderr ?? "").trim().split("\n")[0] || "git add 失败");
+      throw new Error(addAll.stderr.trim().split("\n")[0] || "git add 失败");
     }
   } catch (error) {
     /* 建不出仓库身份 ⇒ 这份快照不构成判决（判据会在那两条上回落成「照判陈旧」，
      * 读数看起来像红、其实指向的是环境）。按「快照不完整」收口，与上面几步同一口径。 */
-    rmSync(dir, { recursive: true, force: true });
+    removeSnapshotDir(dir);
     return {
       ok: false,
       why: `快照目录建不出仓库身份（${error instanceof Error ? error.message : String(error)}）—— 这一格没有结论`,
     };
   }
   return { ok: true, dir };
+}
+
+/**
+ * 合并态复算的**整段执行**（树 → 快照 → 判据 → 读数行 → 快照清理）。
+ *
+ * 快照清理在本函数 `finally` 收口（Windows 只读 `.git` 走 {@link removeSnapshotDir}
+ * 的 chmod 重试，删不动在 stderr 留声）；调用方只按返回的 `action` 压码：
+ * `red` ⇒ 阶段 0 落红停手（判据在合并态上真的红了）；`green` ⇒ 记绿；
+ * `unmeasurable` ⇒ 不压码（量不出来不改变这一轮的结论，读数行已由本函数念出）。
+ *
+ * @param {{
+ *   run: RunLike,
+ *   log: (s: string) => void,
+ *   relay: (r: {stdout: string, stderr?: string}) => void,
+ *   baseRef: string,
+ *   gates?: ReadonlyArray<{script: string, label: string, reads: string[]}>,
+ *   tar?: TarInvocation,
+ * }} ctx
+ * @returns {{ action: "red" | "green" | "unmeasurable" }}
+ */
+export function runMergeStateRecheck({
+  run,
+  log,
+  relay,
+  baseRef,
+  gates = MERGE_STATE_GATES,
+  tar = null,
+}) {
+  const tree = mergeStateTree(run, { baseRef });
+  const snapshot = tree.ok
+    ? materializeMergeSnapshot(run, { baseRef, tree: tree.tree, gates, tar })
+    : { ok: /** @type {const} */ (false), why: tree.why };
+  if (!snapshot.ok) {
+    log(
+      formatMergeStateLine({
+        failures: 0,
+        total: 0,
+        ms: 0,
+        skippedLine: null,
+        why: snapshot.why,
+        base: baseRef,
+      }),
+    );
+    return { action: "unmeasurable" };
+  }
+  try {
+    const merged = runMergeStateGates({ gates, dir: snapshot.dir, run, relay, log });
+    log(
+      formatMergeStateLine({
+        failures: merged.failures.length,
+        total: gates.length,
+        ms: merged.ms,
+        skippedLine: null,
+        why: null,
+        base: baseRef,
+      }),
+    );
+    const verdict = mergeStateVerdict(merged.failures);
+    return { action: verdict === null ? "unmeasurable" : verdict };
+  } finally {
+    removeSnapshotDir(snapshot.dir);
+  }
+}
+
+/**
+ * tar 调用形态（可注入：Windows 的 `spawnSync` 按 PATHEXT 解析不到无扩展名的
+ * sh shim，用例注入 `node <stub>` 形态；缺省 = 系统栈上的 `tar`）。
+ *
+ * @typedef {{ command: string, prefixArgs?: string[] } | null} TarInvocation
+ */
+
+/**
+ * 快照目录删除的唯一出口：Windows 上 `git add` 落的只读 `.git` 对象会让裸
+ * `rmSync` 退 EPERM 半途而废 ⇒ 改走 `removeTreeWithRetry` 的 chmod 重试；
+ * 仍删不动时在 stderr 留一行（不静默 —— 那个目录就是一次泄漏），并把
+ * 「怎么扫残留」指给使用者。
+ *
+ * @param {string} dir
+ * @param {{ stderr?: { write(s: string): void } }} [options]
+ * @returns {boolean} `true` = 删干净
+ */
+export function removeSnapshotDir(dir, { stderr = process.stderr } = {}) {
+  const result = removeTreeWithRetry(dir);
+  if (!result.ok) {
+    stderr.write(
+      `[ship] ⚠ 合并态快照清理失败：${dir}（${result.error ?? "unknown"}）—— ` +
+        "残留目录可手动删除，或跑 `pnpm temp:sweep` 扫描本仓临时前缀\n",
+    );
+  }
+  return result.ok;
 }
 
 /**
@@ -325,7 +427,7 @@ export function formatMergeStateLine({ failures, total, ms, skippedLine, why, ba
  * 而路径解析散在七八份脚本里必然漂。`undefined` = 没给，判据按本检出跑（钩子 / CI
  * 那一跑逐字不变）。
  *
- * @param {string[]} argv `process.argv.slice(2)`
+ * @param {string[]} argv 本进程收到的脚本参数
  * @returns {string | null} 显式点名的仓库根；没给 ⇒ `null`
  */
 export function parseRootArg(argv) {

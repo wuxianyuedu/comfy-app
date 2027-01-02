@@ -76,7 +76,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
-
 import { readHookSteps, runGate } from "../base-check/hook-steps.mjs";
 import { getArgValue, hasFlag, isMainModule, scriptArgs } from "../lib/cli.mjs";
 import { resolveChangedFiles } from "../lib/changed-scope.mjs";
@@ -103,6 +102,7 @@ import {
   heavyGateRegistryProblems,
   lastLine,
 } from "./ci-heavy-gates-output.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 export { clipOutput, compact, heavyGateRegistryProblems, lastLine };
 export { HEAVY_GATES };
@@ -260,7 +260,7 @@ export function main(io = {}) {
    *
    * 三条边界：注入 `io.log`（用例、抓文本的调用方）拿到的仍是干净行；`--json` 那一路
    * 走 `writeLine`，一个字节都不许多；`NO_COLOR` / 非 TTY 不着色由 `colorEnabled()` 判。 */
-  const writeLine = io.log ?? ((line) => process.stdout.write(`${line}\n`));
+  const writeLine = io.log ?? ((line) => writeStdout(`${line}\n`));
   /* `--json` 那一档**整屏**都是机器可读的：前面那几行 `[重档]` 叙述与 JSON 走同一个
    * stdout，所以叙述行也不许多色号 —— 上色与这一档无关。 */
   const paintOn = io.log === undefined && !hasFlag(argv, "--json") && colorEnabled({ env: io.env });

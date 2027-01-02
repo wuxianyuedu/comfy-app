@@ -85,6 +85,8 @@ import {
   probeBlankState,
   envProblemHint,
 } from "./screenshot-parts.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 export { usage, renderViewNameRejection, isAppUp, probeBlankState, envProblemHint };
 
@@ -522,10 +524,10 @@ export async function captureOne(input) {
  * @returns {Promise<number>} 退出码
  */
 export async function main(io = {}) {
-  const argv = io.argv ?? process.argv.slice(2);
+  const argv = io.argv ?? scriptArgs();
   const args = parseArgs(argv);
   if (args.help) {
-    process.stdout.write(`${usage()}\n`);
+    writeStdout(`${usage()}\n`);
     return 0;
   }
   /* MSYS 改写恢复不了时（安装根不叫 Git），不猜 —— 给指向 MSYS_NO_PATHCONV 的
@@ -577,7 +579,7 @@ export async function main(io = {}) {
   /** @type {string[]} */
   const browserErrors = [];
   if (await isAppUp(origin, { fetchImpl: io.fetchImpl })) {
-    process.stdout.write(`[screenshot] 复用已在跑的应用：${origin}\n`);
+    writeStdout(`[screenshot] 复用已在跑的应用：${origin}\n`);
   } else {
     if (!args.startServer) {
       process.stderr.write(
@@ -586,7 +588,7 @@ export async function main(io = {}) {
       );
       return 2;
     }
-    process.stdout.write(`[screenshot] 应用没在跑，正在起（scripts/dev.mjs，端口 ${port}）…\n`);
+    writeStdout(`[screenshot] 应用没在跑，正在起（scripts/dev.mjs，端口 ${port}）…\n`);
     try {
       const started = await startDevServer({
         root,
@@ -596,7 +598,7 @@ export async function main(io = {}) {
       });
       startedPid = started.pid;
       serverLog = started.log;
-      process.stdout.write(`[screenshot] 应用已就绪：${origin}\n`);
+      writeStdout(`[screenshot] 应用已就绪：${origin}\n`);
     } catch (error) {
       process.stderr.write(
         `[screenshot] ✗ 起应用失败：${error instanceof Error ? error.message : String(error)}\n`,
@@ -609,7 +611,7 @@ export async function main(io = {}) {
   /* 一个文件放两态没有意义（第二张会把第一张盖掉）⇒ 给了 --out 就只截一张。 */
   const effectiveThemes = args.out ? themes.slice(0, 1) : themes;
   if (args.out && themes.length > 1) {
-    process.stdout.write(
+    writeStdout(
       `[screenshot] 给了 --out ⇒ 只截 ${effectiveThemes[0]} 一张（一个文件放两态会互相盖掉）。\n`,
     );
   }
@@ -622,7 +624,7 @@ export async function main(io = {}) {
   try {
     for (const theme of effectiveThemes) {
       const out = outputPathFor({ root, route: args.route, theme, out: args.out });
-      process.stdout.write(`[screenshot] 截 ${args.route}（${theme}）…\n`);
+      writeStdout(`[screenshot] 截 ${args.route}（${theme}）…\n`);
       const shot = await captureOne({
         origin,
         route: args.route,
@@ -644,14 +646,14 @@ export async function main(io = {}) {
         waitFor: args.waitFor,
       });
       if (gate.text !== null) {
-        process.stdout.write(`${gate.text}\n`);
+        writeStdout(`${gate.text}\n`);
       }
       if (gate.fail) {
         suspicious.push(shot.path);
         continue;
       }
       written.push(out);
-      process.stdout.write(`[screenshot] ✓ ${out}\n`);
+      writeStdout(`[screenshot] ✓ ${out}\n`);
     }
   } catch (error) {
     /* 失败时把**已经抓到的现场**一起念出来（#6470）：dev server 日志 + 浏览器 error 级。
@@ -670,9 +672,7 @@ export async function main(io = {}) {
     return 1;
   } finally {
     if (startedPid !== null) {
-      process.stdout.write(
-        `[screenshot] 收掉自己起的应用：${reapDevServer({ root, pid: startedPid })}\n`,
-      );
+      writeStdout(`[screenshot] 收掉自己起的应用：${reapDevServer({ root, pid: startedPid })}\n`);
     }
   }
 
@@ -686,7 +686,7 @@ export async function main(io = {}) {
     return 1;
   }
 
-  process.stdout.write(
+  writeStdout(
     `\n[screenshot] 上传到诉求单（把 <单号> 与 <路径> 换掉）：\n${written
       .map(
         (file) =>

@@ -59,6 +59,11 @@ export const env = createEnv({
     BETTER_AUTH_SECRET:
       process.env["NODE_ENV"] === "production" ? z.string().min(32) : z.string().min(32).optional(),
     BETTER_AUTH_URL: z.url().optional(),
+    /* 分享链接的独立公共基址：空或被显式置空时按可信请求来源生成，
+     * 不能复用固定环回的 BETTER_AUTH_URL。 */
+    SHARE_PUBLIC_BASE_URL: z.url().optional(),
+    /* 分享预览水印的中文字体文件：不设时按平台已知 CJK 字体路径查找。 */
+    COMFYAPP_WATERMARK_FONT: z.string().optional(),
     BETTER_AUTH_GITHUB_CLIENT_ID: z.string(),
     BETTER_AUTH_GITHUB_CLIENT_SECRET: z.string(),
     DATABASE_URL: z.url(),
@@ -68,6 +73,11 @@ export const env = createEnv({
     /* 运行时性能采集的服务端接收开关（ISSUE #5195）：默认关，生产置 "1" 才接收
      * 客户端批次；与客户端那枚 `NEXT_PUBLIC_PERF_COLLECT` 必须成对打开。 */
     COMFYAPP_PERF_COLLECT: z.enum(["0", "1"]).optional(),
+    /* 入口 Host 白名单（逗号分隔）：显式非回环监听时由启动链写入（`scripts/dev.mjs` /
+     * `scripts/start.mjs` 的 `allowedHostsEnvValue`），也可由使用者在 `.env` 里自己列。
+     * 回环一族永远放行，不必写在这里；不在名单里的 `Host` 一律 403
+     * （判据 `src/lib/network/request-host-allowlist.ts`）。 */
+    COMFYAPP_ALLOWED_HOSTS: z.string().optional(),
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
     // 可观测性：日志级别（pino）；SENTRY_DSN 仅生产接入错误追踪时配置
     LOG_LEVEL: z.enum(["debug", "info", "warn", "error", "fatal"]).default("info"),
@@ -102,11 +112,14 @@ export const env = createEnv({
   runtimeEnv: {
     BETTER_AUTH_SECRET: process.env["BETTER_AUTH_SECRET"],
     BETTER_AUTH_URL: process.env["BETTER_AUTH_URL"],
+    SHARE_PUBLIC_BASE_URL: process.env["SHARE_PUBLIC_BASE_URL"],
+    COMFYAPP_WATERMARK_FONT: process.env["COMFYAPP_WATERMARK_FONT"],
     BETTER_AUTH_GITHUB_CLIENT_ID: process.env["BETTER_AUTH_GITHUB_CLIENT_ID"],
     BETTER_AUTH_GITHUB_CLIENT_SECRET: process.env["BETTER_AUTH_GITHUB_CLIENT_SECRET"],
     DATABASE_URL: process.env["DATABASE_URL"],
     COMFYAPP_ACTIVITY_SOURCE: process.env["COMFYAPP_ACTIVITY_SOURCE"],
     COMFYAPP_PERF_COLLECT: process.env["COMFYAPP_PERF_COLLECT"],
+    COMFYAPP_ALLOWED_HOSTS: process.env["COMFYAPP_ALLOWED_HOSTS"],
     NEXT_PUBLIC_PERF_COLLECT: process.env["NEXT_PUBLIC_PERF_COLLECT"],
     NEXT_PUBLIC_COMFYAPP_UI_PREVIEW_CANDIDATES:
       process.env["NEXT_PUBLIC_COMFYAPP_UI_PREVIEW_CANDIDATES"],

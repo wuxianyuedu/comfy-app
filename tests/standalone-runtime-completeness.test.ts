@@ -161,7 +161,8 @@ describe("随包 CLI：agent-film.mjs 必须进 standalone 产物", () => {
   const CLI_REL = "platform/agent-film.mjs";
   const CLI_FORMAT_REL = "platform/agent-film-lib.mjs";
   const stripSource = readCode("scripts/standalone-private-inputs.mjs");
-  const checkerSource = readCode("scripts/gates/check-standalone-contents.cjs");
+  // oxfmt-ignore
+  const checkerSource = [readCode("scripts/gates/check-standalone-contents.cjs"), readCode("scripts/gates/check-standalone-contents-parts.cjs")].join("\n");
   const buildSource = readCode("scripts/build-desktop.mjs");
 
   it("剔除侧 RUNTIME_SCRIPTS 登记了 CLI（与它 import 的 app-port.mjs 并列）", () => {
@@ -220,7 +221,7 @@ describe("`pnpm start` 的入口：仓库检出里必须走 `next start`（不�
     const args = buildNextListenArgs({ mode: "start", port: 3100, hostname: "127.0.0.1" });
     expect(args[0]).toBe("start");
     expect(args).toContain("-p");
-    expect(source).toMatch(/spawnSync\(process\.execPath, \[nextBin/);
+    expect(source).toMatch(/runCommand\(process\.execPath, \[nextBin/);
   });
 
   it("**不许**出现「盘上有 server.js 就走 standalone 入口」那套决策", () => {

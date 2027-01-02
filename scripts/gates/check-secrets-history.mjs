@@ -28,11 +28,13 @@
  *   node scripts/gates/check-secrets-history.mjs
  *   node scripts/gates/check-secrets-history.mjs --limit 50   # 命中最多列 N 条（默认 20）
  */
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import process from "node:process";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
+import { runCommand } from "../lib/proc.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const CONFIG = path.join(ROOT, ".gitleaks.toml");
@@ -50,14 +52,13 @@ const DEFAULT_LIMIT = 20;
  * }} Runner
  */
 
-/** @param {string} bin @param {string[]} args @param {import("node:child_process").SpawnSyncOptions} [options] */
+/** @param {string} bin @param {string[]} args @param {{ cwd?: string }} [options] */
 function defaultRun(bin, args, options = {}) {
-  return spawnSync(bin, args, {
-    encoding: "utf8",
-    windowsHide: true,
-    timeout: 600_000,
+  return runCommand(bin, args, {
+    cwd: options.cwd,
+    timeoutMs: 600_000,
     maxBuffer: 64 * 1024 * 1024,
-    ...options,
+    echo: false,
   });
 }
 
@@ -171,9 +172,9 @@ function parseLimit(argv) {
 }
 
 function main() {
-  const argv = process.argv.slice(2);
+  const argv = scriptArgs();
   if (argv.includes("--help") || argv.includes("-h")) {
-    process.stdout.write(
+    writeStdout(
       "用法：node scripts/gates/check-secrets-history.mjs [--limit N]\n" +
         "  需要 gitleaks（GITLEAKS_BIN 或 PATH）；配置在 .gitleaks.toml\n",
     );

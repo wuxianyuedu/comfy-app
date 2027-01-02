@@ -66,7 +66,8 @@
  * 平台侧流水线删除后核对方随之消失(见规范 13.5.3),重启时按这条口径补上核对。
  */
 const GUARD_VERSION = "3";
-const { execFileSync } = require("node:child_process");
+const { scriptArgs } = require("../lib/cli.mjs");
+const { runCommand } = require("../lib/proc.mjs");
 
 /**
  * 受保护的主分支名 —— 与规范 §13.6 一致。
@@ -80,20 +81,18 @@ const PROTECTED_BRANCH = "master";
 /** 在仓库内跑一条 git 命令;失败时回 ""(钩子在裸仓库/浅克隆里可能取不到值)。 */
 /** @param {string[]} args */
 function git(args) {
-  try {
-    return execFileSync("git", args, {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-  } catch {
-    return "";
-  }
+  const res = runCommand("git", args, {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+    echo: false,
+  });
+  return res.status === 0 ? res.stdout.trim() : "";
 }
 
 /** 取 `--key value` / `--key=value` 形态的入参;缺省返回 ""。 */
 /** @param {string} key */
 function argValue(key) {
-  const argv = process.argv.slice(2);
+  const argv = scriptArgs();
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] ?? "";
     if (a === key) {

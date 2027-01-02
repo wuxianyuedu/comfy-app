@@ -25,6 +25,8 @@ import process from "node:process";
 
 import { resolveChangedFiles } from "../lib/changed-scope.mjs";
 import { faceMatches } from "./fixed-gate-input-faces.mjs";
+import { isMainModule, scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 /** 每条 e2e spec 判的是哪块行为（路径写全，不靠同名猜测）。 */
 export const SPEC_FACES = Object.freeze({
@@ -193,10 +195,10 @@ export function parseArgs(argv) {
 }
 
 /** @param {string[]} [argv] @returns {number} */
-export function main(argv = process.argv.slice(2)) {
+export function main(argv = scriptArgs()) {
   const { changed, json, help, unknown } = parseArgs(argv);
   if (help) {
-    process.stdout.write(
+    writeStdout(
       "用法：\n" +
         "  pnpm e2e:which                         按当前分支相对基线的改动面给出相关 e2e spec\n" +
         "  pnpm e2e:which --changed <路径>…       用显式名单\n" +
@@ -234,17 +236,16 @@ export function main(argv = process.argv.slice(2)) {
   }
   const sel = mapE2eSelection(files);
   if (json) {
-    process.stdout.write(`${JSON.stringify({ files, ...sel }, null, 2)}\n`);
+    writeStdout(`${JSON.stringify({ files, ...sel }, null, 2)}\n`);
   } else {
-    process.stdout.write(`[e2e:which] 改动面：${files.length} 个路径\n`);
+    writeStdout(`[e2e:which] 改动面：${files.length} 个路径\n`);
     for (const line of e2eSection(files, sel)) {
-      process.stdout.write(`${line}\n`);
+      writeStdout(`${line}\n`);
     }
   }
   return 0;
 }
 
-// oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
-if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.meta.filename) {
+if (isMainModule(import.meta.url)) {
   process.exit(main());
 }

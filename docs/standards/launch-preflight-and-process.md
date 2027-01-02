@@ -450,7 +450,7 @@ Windows 上 corepack 那三个垫片里**只有 `.ps1` 起得来**，于是「�
    指纹戳记（`.comfy-shell-inputs.json`，与 exe 同目录、`target/` 下不入库）由
    `scripts/build/shell-input-stamp.mjs` 在编壳成功后写入（`build-tauri-release.ps1`
    / `build-standalone.ps1` / `build-all.ps1` 三处收尾步）；从 nightly 取回的壳由
-   `fetch-daily-shell.mjs` 按构建信息附件里的 `inputs_hash` 写入。**没有戳记**（手动
+   `fetch-daily-shell.mjs` 先校验构建信息大小与 sha256 才覆盖并写入 `inputs_hash` 戳记，失败退 1 并保留旧壳与旧标记。**没有戳记**（手动
    `cargo build`、功能上线前的旧 nightly 包）或**戳记描述的已不是这只 exe**（exe 的
    mtime/size 对不上）时退回 mtime 比较 —— 降级而不是失效。
    为什么不用 mtime 做判据：`touch` 一个没改过的文件、`git checkout` 换回旧版本、

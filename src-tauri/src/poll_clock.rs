@@ -12,8 +12,8 @@
 //! 两种等待都装得下（#2192 的收敛约束，缺一就是把某一处的理由改掉）：
 //!   · 等**外部状态就绪**（端口通 / 窗口 URL 就位 / 首帧）—— 有墙钟预算，
 //!     预算用尽 [`PollClock::expired`] 转 true，循环里打一句超时日志收场；
-//!   · 常驻消费**进程内标记**（POSIX focus waiter：SIGUSR1 处理器只置位、
-//!     线程轮询落地）—— [`PollClock::forever`] 无预算，永不过期。
+//!   · 常驻消费**进程内标记**（POSIX focus waiter：socket 监听线程只置位、
+//!     等待线程轮询落地）—— [`PollClock::forever`] 无预算，永不过期。
 //!
 //! 退避语义与 Node 侧同一套（`scripts/launcher-core/ready-wait.mjs` 的
 //! 「轮询退避」）：前几拍用快间隔（就绪大多发生在前几秒，别让用户多等），

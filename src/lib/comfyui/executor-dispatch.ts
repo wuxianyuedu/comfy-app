@@ -231,14 +231,14 @@ async function hintPausedTasks(repo: DispatchRepo, owner: TaskClaimMode) {
  *  互斥对象是纯 TS 的 `AsyncMutex`（无 Node 内建依赖），不破坏本模块的纯宿主形态。 */
 const claimMutex = new AsyncMutex();
 
-/** 领取前的门控（就绪 / 槽位 / 生图暂停闸）；返回 false 表示本轮不领。
+/** 领取前门控（就绪 / 槽位 / 生图暂停闸）；返回本轮是否放行与是否处于暂停态。
  *  与领取互斥锁内的记账分开，避免把分支堆进同一条长函数。 */
 async function gateBeforeClaim(
   s: ReturnType<typeof state>,
   repo: DispatchRepo,
   owner: TaskClaimMode,
   skipReadyGate: boolean | undefined,
-): Promise<boolean> {
+): Promise<{ allowed: boolean; paused: boolean }> {
   if (skipReadyGate !== true && s.ws?.readyState !== WebSocket.OPEN) {
     // 就绪前不领行；顺手把拉起 ComfyUI 的触发点带起来（原来挂在入队动作上）。
     // 用 fireAndForget 而不是 `void connect()`：连接内部自己会重试，但「兜底通道
@@ -247,16 +247,15 @@ async function gateBeforeClaim(
       logger.warn(`[comfyui] ${errorText(err, "就绪探测（连接 ComfyUI）失败")}`);
     });
     await hintWaitingTasks(repo, owner);
-    return false;
+    return { allowed: false, paused: false };
   }
   if (s.pendingDispatch.size >= MAX_CONCURRENCY) {
-    return false;
+    return { allowed: false, paused: false };
   }
 
-  /* 生图暂停闸（ISSUE #5055）：暂停期间不领生图类排队任务——正在跑的那条
-   * 照常收尾（本闸只挡「领新行」），恢复后由常驻循环按队列序继续。状态落库，
-   * 重启后仍是库里那份。视频 / 音频任务不受影响；队首是生图任务时整拍不领
-   * （FIFO 不跳发，队首让位给后面任务的那种「插队」不在本闸的语义里）。 */
+  /* 生图暂停闸：暂停期间不养生图类排队任务——正在跑的那条照常收尾，恢复后由常驻
+   * 循环按队列序继续；状态落库重启仍有效。非生图任务不受影响，但队首是生图时整拍
+   * 不领（不跳发）；农场挑选也会在暂停期间排除生图候选。 */
   const pauseState = await repo.getGenerationPauseState();
   if (!pauseState.paused && s.pauseWaitLogged.size > 0) {
     /* 恢复后清表：下一轮再卡住时提示要能重新出现（ISSUE #5143）。 */
@@ -266,10 +265,10 @@ async function gateBeforeClaim(
     const next = await repo.peekNextQueued(owner);
     if (next !== null && isImageTaskType(next.type)) {
       await hintPausedTasks(repo, owner);
-      return false;
+      return { allowed: false, paused: true };
     }
   }
-  return true;
+  return { allowed: true, paused: pauseState.paused };
 }
 
 type ExecJobRow = {
@@ -375,13 +374,14 @@ async function claimAndDispatchOnceInner(options?: {
   }
   const { repo, owner } = resolved;
 
-  if (!(await gateBeforeClaim(s, repo, owner, options?.skipReadyGate))) {
+  const gate = await gateBeforeClaim(s, repo, owner, options?.skipReadyGate);
+  if (!gate.allowed) {
     return null;
   }
 
   let claimed: Array<string>;
   try {
-    claimed = await claimNextForDispatch(repo, owner);
+    claimed = await claimNextForDispatch(repo, owner, new Date(), { paused: gate.paused });
   } catch (error) {
     logger.warn(`[comfyui] ${sqliteAwareErrorText(error, "领取队列任务失败")}`);
     return null;

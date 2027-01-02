@@ -37,10 +37,11 @@
  *   node scripts/gates/check-merge-parents.mjs <消息文件> [source]   # 由 .githooks/prepare-commit-msg 调用
  *   node scripts/gates/check-merge-parents.mjs --status              # 只体检，不阻断（调试用）
  */
-import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { scriptArgs } from "../lib/cli.mjs";
+import { runCommand } from "../lib/proc.mjs";
 
 /**
  * git 自己会写下的合并信息形态（首行）。
@@ -59,14 +60,12 @@ const MERGE_MESSAGE_RE = /^Merge (?:branch|remote-tracking|tag|commit|pull reque
  * @returns {string}
  */
 function git(args) {
-  try {
-    return execFileSync("git", args, {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-  } catch {
-    return "";
-  }
+  const res = runCommand("git", args, {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+    echo: false,
+  });
+  return res.status === 0 ? res.stdout.trim() : "";
 }
 
 /** 本次提交将要落在几个父上：`HEAD` 一个，加上 `MERGE_HEAD` 的每一行（一个被合并的父）。 */
@@ -170,7 +169,7 @@ function printBlockedTip() {
 }
 
 function main() {
-  const argv = process.argv.slice(2);
+  const argv = scriptArgs();
   const statusOnly = argv.includes("--status");
   const positional = argv.filter((a) => !a.startsWith("--"));
   const messageFile = positional[0] || ".git/COMMIT_EDITMSG";

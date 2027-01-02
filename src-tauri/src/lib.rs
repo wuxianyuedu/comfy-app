@@ -16,7 +16,7 @@ mod detached_spawn;
 // 循环的收敛点 —— 每拍先 tick 再探测，`continue` 不可能再跳过 sleep。
 mod poll_clock;
 // 按检出隔离的单实例保护与端口推导（launch-and-build.md §1.4 多检出并行）。
-// 该模块自带平台实现（Windows 具名内核对象 / POSIX 锁文件 + SIGUSR1），
+// 该模块自带平台实现（Windows 具名内核对象 / POSIX flock 锁文件 + Unix socket），
 // 因此**不需要**在模块声明上做 cfg —— 调用点因此不用按平台分叉。
 mod single_instance;
 // 壳自编排（「只启动一个 exe」，ISSUE #784）：双击 app.exe 时由壳自己起
@@ -330,11 +330,23 @@ fn default_dev_url(host: &str) -> String {
     format!("http://{}:{}/", host, single_instance::resolve_app_port())
 }
 
+/// 判断主机名是否为回环地址（本机来源）。允许 `localhost` / `127.0.0.1` / `::1`。
+fn is_loopback_host(host: &str) -> bool {
+    let normalized = host
+        .trim()
+        .trim_start_matches('[')
+        .trim_end_matches(']')
+        .to_ascii_lowercase();
+    matches!(normalized.as_str(), "localhost" | "127.0.0.1" | "::1")
+}
+
 /// 从实际要导航到的应用 URL 推导远程 capability 的精确来源模式。
 ///
 /// 只取 URL 的 origin（scheme + host + port），并补一个 `/` 让 Tauri 的
 /// `RemoteUrlPattern` 把 pathname 当作 `*`（同一 origin 下的任意路由都匹配），
 /// 但端口与主机名必须逐字一致 —— 不生成 `127.0.0.1:*` / `localhost:*` 通配。
+/// 同时强制回环主机：远程 capability 授予 updater/process/窗口控制等高权限，
+/// 只允许本机应用来源持有；非回环地址必须被拒绝（如需远程源，另走显式白名单能力）。
 fn remote_capability_url(app_url: &str) -> Result<String, String> {
     let parsed: tauri::Url = app_url
         .parse()
@@ -342,8 +354,14 @@ fn remote_capability_url(app_url: &str) -> Result<String, String> {
     if !matches!(parsed.scheme(), "http" | "https") {
         return Err(format!("应用 URL 仅支持 http/https：{app_url}"));
     }
-    if parsed.host_str().unwrap_or_default().is_empty() {
+    let host = parsed.host_str().unwrap_or_default();
+    if host.is_empty() {
         return Err(format!("应用 URL 缺少主机名：{app_url}"));
+    }
+    if !is_loopback_host(host) {
+        return Err(format!(
+            "应用 URL 必须是回环地址（localhost/127.0.0.1/::1），拒绝非本机来源：{app_url}"
+        ));
     }
     let origin = parsed.origin().ascii_serialization();
     if origin.contains('*') {
@@ -910,13 +928,8 @@ fn show_main_window_without_focus(app: &tauri::AppHandle, request_focus: bool) {
     // 不抢前台这一档不再请求任务栏闪烁（ISSUE #3562）：窗口安静地留在任务栏。
 }
 
-/// 桌面壳内打开 ComfyUI：把运行中的 ComfyUI 网页界面放进 Tauri 壳的独立
-/// 窗口（label="comfyui"）里打开，而不是拉起系统浏览器——相当于一个常驻的
-/// 「壳内子页签」。已有该窗口则聚焦，地址变化（重启后端口偏移）时重新导航；
-/// 否则新建。仅当检测到运行在 Tauri 壳内时前端才调用本命令；浏览器 / dev
-/// 模式继续走 Node 端 openUrlInBrowser（见 open-in-browser.ts）。
-#[tauri::command]
-fn open_comfyui_window(app: tauri::AppHandle, url: String) -> Result<String, ShellCommandError> {
+/// 校验 ComfyUI 窗口目标地址：只允许回环 http(s) 地址，避免可信壳内打开任意外站。
+fn allowed_comfyui_url(url: &str) -> Result<tauri::Url, ShellCommandError> {
     let parsed: tauri::Url = url
         .parse()
         .map_err(|_| ShellCommandError::invalid_url(format!("非法 ComfyUI 地址：{}", url)))?;
@@ -926,14 +939,35 @@ fn open_comfyui_window(app: tauri::AppHandle, url: String) -> Result<String, She
             url
         )));
     }
+    let host = parsed.host_str().unwrap_or_default();
+    if !is_loopback_host(host) {
+        return Err(ShellCommandError::invalid_url(format!(
+            "仅允许打开回环地址的 ComfyUI 页面：{}",
+            url
+        )));
+    }
+    Ok(parsed)
+}
+
+/// 桌面壳内打开 ComfyUI：把运行中的 ComfyUI 网页界面放进 Tauri 壳的独立
+/// 窗口（label="comfyui"）里打开，而不是拉起系统浏览器——相当于一个常驻的
+/// 「壳内子页签」。已有该窗口则聚焦，地址变化（重启后端口偏移）时重新导航；
+/// 否则新建。仅当检测到运行在 Tauri 壳内时前端才调用本命令；浏览器 / dev
+/// 模式继续走 Node 端 openUrlInBrowser（见 open-in-browser.ts）。
+#[tauri::command]
+fn open_comfyui_window(app: tauri::AppHandle, url: String) -> Result<String, ShellCommandError> {
+    let parsed = allowed_comfyui_url(&url)?;
     // 已有窗口：聚焦；目标地址变化则重新导航（重启可能换端口）。
     if let Some(win) = app.get_webview_window("comfyui") {
         let current = win.url().map(|u| u.to_string()).unwrap_or_default();
         if current != url {
-            // 重新导航失败原先被 `let _` 吞掉：用户停在旧页且无任何提示（ISSUE #4348）。
-            if let Err(e) = win.navigate(parsed.clone()) {
-                log::warn!("[ComfyAPP] ComfyUI 窗口重新导航失败（仍停在旧页 {current}）：{e:?}");
-            }
+            // 导航失败必须返回错误，不能让前端/用户误以为已切到新地址。
+            win.navigate(parsed.clone()).map_err(|e| {
+                ShellCommandError::navigate_failed(format!(
+                    "ComfyUI 窗口导航失败（仍停在旧页 {}，目标 {}）：{:?}",
+                    current, url, e
+                ))
+            })?;
         }
         // 同主窗：最小化时 show() 不还原，先 unminimize 再显示/聚焦。
         if win.is_minimized().unwrap_or(false) {
@@ -1241,7 +1275,7 @@ fn project_root_search_hint() -> String {
         parts.push(format!("exe 位置：{}", exe.display()));
     }
     if let Ok(cwd) = std::env::current_dir() {
-        parts.push(format!("当前目录：{}", cwd.display()));
+        parts.push(format!("当前目录（仅诊断，不参与判定）：{}", cwd.display()));
     }
     parts
         .push("检出的标志是两个文件同时存在：package.json 与 scripts/dev-launcher.mjs".to_string());
@@ -2922,31 +2956,41 @@ fn find_project_root_from(start: &std::path::Path) -> Option<std::path::PathBuf>
     None
 }
 
-/// 尝试从 launcher 传入的环境变量读取项目根目录；
-/// 失败则回退到**从 exe 所在目录逐级上溯**，再退到当前工作目录。
+/// 解析项目根：先看 exe 是否处于安装态 standalone 布局（有内嵌 `static/server.js`
+/// 载荷就固定没有源码检出根，忽略外部环境变量与 cwd），否则从 launcher 传入的
+/// `COMFYAPP_PROJECT_ROOT` 读取已校验的检出根，再由 exe 所在目录逐级上溯。
 ///
-/// cwd 作为候选的意义：`tools/start/start-tauri.ps1` 用
-/// `Start-Process -WorkingDirectory $root` 拉起壳，因此「双击 .ps1 能进、双击 exe 卡住」
-/// 这类差异里 cwd 是一条**真实**的项目根来源（双击 exe 时 cwd 通常是
-/// `C:\Windows\System32`，命中不了）。环境的候选顺序刻意是
-/// 「注入 → exe 位置 → cwd」：注入最权威，exe 位置与本检出绑定最紧（同一份 exe
-/// 不论从哪儿双击都认得出自己的检出），cwd 则是「壳被谁在哪儿拉起」的旁证。
+/// **不再把 cwd 当候选**：安装版从另一个代码检出目录作为工作目录启动时，cwd 上溯
+/// 会把那个无关检出误判成本次壳的项目根，进而把启动模式劫持成 `prebuilt` 去拉
+/// 别的仓库的编排器。cwd 只保留在诊断提示里，不参与任何身份 / 模式判定。
 fn resolve_project_root() -> String {
-    if let Ok(root) = std::env::var("COMFYAPP_PROJECT_ROOT") {
-        if looks_like_project_root(std::path::Path::new(&root)) {
-            return root;
+    let env_root = std::env::var("COMFYAPP_PROJECT_ROOT").ok();
+    let exe = std::env::current_exe().ok();
+    find_project_root_from_env_and_exe(env_root.as_deref(), exe.as_deref())
+}
+
+/// 项目根推导的纯判据（可注入 env / exe 路径做安装目录布局回归）。
+fn find_project_root_from_env_and_exe(
+    env_root: Option<&str>,
+    exe_path: Option<&std::path::Path>,
+) -> String {
+    if let Some(exe) = exe_path {
+        if let Some(dir) = exe.parent() {
+            if crate::single_instance::installed_standalone_layout(dir) {
+                return String::new();
+            }
         }
     }
-    if let Ok(exe) = std::env::current_exe() {
+    if let Some(root) = env_root {
+        if looks_like_project_root(std::path::Path::new(root)) {
+            return root.to_string();
+        }
+    }
+    if let Some(exe) = exe_path {
         if let Some(dir) = exe.parent() {
             if let Some(found) = find_project_root_from(dir) {
                 return found.to_string_lossy().to_string();
             }
-        }
-    }
-    if let Ok(cwd) = std::env::current_dir() {
-        if let Some(found) = find_project_root_from(&cwd) {
-            return found.to_string_lossy().to_string();
         }
     }
     String::new()
@@ -3717,6 +3761,11 @@ pub fn run() {
     if another_instance_owns_this_checkout() {
         return;
     }
+    // 更新回滚的启动计数与触发前移到 Builder::build 之前：新版本若在建窗前就失败
+    // （配置/WebView2/插件初始化等），同样会累计启动尝试并在达到阈值时回滚。
+    if run_early_boot_guard(&resolved_root) {
+        return;
+    }
     let LaunchContext {
         project_root,
         app_url,
@@ -3729,9 +3778,45 @@ pub fn run() {
     // 必须在 build_log_plugin 之前：该函数不依赖日志插件，直接写 shell-launch.log。
     shell_launch::log_session_start(&project_root);
 
-    let log_plugin = build_log_plugin(&project_root);
+    let app = match build_shell_app(
+        &project_root,
+        app_url,
+        foreground,
+        launch_mode,
+        expect_slow_first_paint,
+        self_launch,
+    ) {
+        Ok(app) => app,
+        Err(e) => {
+            let message = format!(
+                "Tauri 应用装配失败：{e}\n\
+             常见原因是 WebView2 运行时缺失/损坏或应用配置异常：请安装/修复 WebView2 Runtime \
+             （https://developer.microsoft.com/microsoft-edge/webview2/）后重试；\
+             详见 log/current/shell/shell.log。"
+            );
+            eprintln!("[ComfyAPP] tauri build failed: {e}");
+            shell_launch::mark_launch_failed(&project_root, &message);
+            // 本次启动尝试已在 run() 开头计入；这里退出后下次启动继续累计并在
+            // 达到阈值时由早期守卫触发回滚，不再依赖进入 setup 才开始计数。
+            std::process::exit(1);
+        }
+    };
 
-    let app = tauri::Builder::default()
+    app.run(handle_run_event);
+}
+
+/// 装配 Tauri 应用（Builder 链与 setup 闭包）。抽成命名步骤是 `run()` 的
+/// 120 行硬闸要求；启动守卫仍在 `run()` 里、调用本函数之前。
+fn build_shell_app(
+    project_root: &str,
+    app_url: String,
+    foreground: bool,
+    launch_mode: String,
+    expect_slow_first_paint: bool,
+    self_launch: bool,
+) -> Result<tauri::App, tauri::Error> {
+    let log_plugin = build_log_plugin(project_root);
+    tauri::Builder::default()
         .plugin(build_window_state_plugin())
         .plugin(log_plugin)
         // 应用自更新：设置页「检测更新 / 更新并重启」入口（见 app-update-client.ts）。
@@ -3750,7 +3835,7 @@ pub fn run() {
         // 上面那条 `let LaunchContext { project_root, .. } = ...` 把所有权拆出来了，
         // 而 manage 会把它移进状态里，闭包再引用就是 use-after-move。
         .manage(AppState::new(
-            project_root.clone(),
+            project_root.to_string(),
             app_url,
             foreground,
             launch_mode == "standalone",
@@ -3785,7 +3870,7 @@ pub fn run() {
         // 所有权**（`move`），否则 `expect_slow_first_paint` 这类按值传入的局部量会在
         // 闭包借用检查时直接编译不过（`closure may outlive the current function`）。
         .setup({
-            let project_root = project_root.clone();
+            let project_root = project_root.to_string();
             move |app| {
                 startup_setup(
                     app,
@@ -3799,24 +3884,22 @@ pub fn run() {
                 Ok(())
             }
         })
-        .build(tauri::generate_context!());
+        .build(tauri::generate_context!())
+}
 
-    let app = match app {
-        Ok(app) => app,
-        Err(e) => {
-            let message = format!(
-                "Tauri 应用装配失败：{e}\n\
-             常见原因是 WebView2 运行时缺失/损坏或应用配置异常：请安装/修复 WebView2 Runtime \
-             （https://developer.microsoft.com/microsoft-edge/webview2/）后重试；\
-             详见 log/current/shell/shell.log。"
-            );
-            eprintln!("[ComfyAPP] tauri build failed: {e}");
-            shell_launch::mark_launch_failed(&project_root, &message);
+/// 早期启动守卫：返回 true 表示本次进程应停止（回滚已触发或回滚失败已报出）。
+fn run_early_boot_guard(project_root: &str) -> bool {
+    match updater_rollback::early_boot_guard(project_root) {
+        updater_rollback::BootGuard::Continue => false,
+        updater_rollback::BootGuard::RollbackTriggered => {
+            log::warn!("[ComfyAPP] updater rollback triggered, exiting current process");
+            true
+        }
+        updater_rollback::BootGuard::RollbackFailed(message) => {
+            shell_launch::mark_launch_failed(project_root, &message);
             std::process::exit(1);
         }
-    };
-
-    app.run(handle_run_event);
+    }
 }
 
 /// setup 闭包捕获的运行期量（`move` 语义需要所有权，收成一个传递面）。
@@ -3836,23 +3919,6 @@ struct SetupParts {
 /// 线程（#4416）：setup 在事件循环线程上执行，同步重活期间启动页的 IPC
 /// 轮询被同一阻塞消耗。
 fn startup_setup(app: &mut tauri::App, parts: &SetupParts) {
-    // 更新回滚（F9/7188）：新版本连续启动失败 N 次时，恢复上一个可执行文件并退出。
-    let current_version = app.package_info().version.to_string();
-    let rollback_state = updater_rollback::mark_boot_started(app.handle(), &current_version);
-    if updater_rollback::should_rollback(&rollback_state, &current_version) {
-        match updater_rollback::try_rollback(app.handle(), &current_version) {
-            Ok(true) => {
-                log::warn!("[ComfyAPP] updater rollback triggered, exiting current process");
-                app.handle().exit(0);
-                return;
-            }
-            Ok(false) => {}
-            Err(e) => {
-                log::error!("[ComfyAPP] updater rollback failed: {e}");
-            }
-        }
-    }
-
     // 模式在 `run()` 里就定了（必须早于启动页存在），但那一刻 **log 插件还没装上**：
     // 插件是 Builder 链上 `.plugin(log_plugin)` 之后才生效的，`setup` 是最早的
     // 安全点。这一行是「本次启动按哪种形态跑」在日志里唯一的落点，别删。
@@ -4656,6 +4722,55 @@ mod panic_hook_tests {
     }
 }
 
+/// 更新回滚启动守卫的接线判据：启动计数必须在 `run()` 早期、`Builder::build`
+/// 之前发生，否则建窗前失败永远触发不了回滚。
+#[cfg(test)]
+mod updater_rollback_wiring_tests {
+    fn fn_body(marker: &str) -> String {
+        let src = include_str!("lib.rs");
+        let start = src
+            .find(marker)
+            .unwrap_or_else(|| panic!("找不到 {marker}"));
+        let rest = &src[start..];
+        rest[..rest.find("\n}\n").unwrap()].to_string()
+    }
+
+    #[test]
+    fn boot_guard_runs_before_builder_build_and_setup_no_longer_counts() {
+        let run = fn_body("pub fn run()");
+        let single_instance = run
+            .find("another_instance_owns_this_checkout()")
+            .expect("run() 里应有单实例判定");
+        let guard = run
+            .find("run_early_boot_guard(&resolved_root)")
+            .expect("run() 里应调用早期启动守卫");
+        let build = run
+            .find("build_shell_app(")
+            .expect("run() 里应调用 build_shell_app");
+        assert!(
+            single_instance < guard && guard < build,
+            "启动守卫必须在单实例判定之后、装配 Builder 之前"
+        );
+        let build_body = fn_body("fn build_shell_app(");
+        assert!(
+            build_body.contains(".build(tauri::generate_context!())"),
+            "Builder::build 应在装配函数里：{build_body}"
+        );
+        let setup = fn_body("fn startup_setup(");
+        assert!(
+            !setup.contains("mark_boot_started"),
+            "启动计数只能在早期守卫里做一次，setup 不得重复计数：{setup}"
+        );
+        let guard_body = fn_body("fn run_early_boot_guard(");
+        assert!(
+            guard_body.contains("BootGuard::RollbackTriggered")
+                && guard_body.contains("BootGuard::RollbackFailed")
+                && guard_body.contains("mark_launch_failed"),
+            "早期守卫必须处理回滚已触发与回滚失败两种出口：{guard_body}"
+        );
+    }
+}
+
 /// `close_keep_tray_enabled` 的读数判据（ISSUE #4680）：只有设置里显式
 /// `closeKeepTray: true` 才保留托盘；缺字段 / 坏 JSON / 文件缺失一律回落
 /// 「关窗即退出」——一份坏设置不许把「关窗」变成「关不掉」。
@@ -4910,6 +5025,61 @@ mod project_root_tests {
             !body.contains("looks_like_project_root(dir)"),
             "不得退回「只查 exe 同级目录」的写法：{body}"
         );
+    }
+
+    #[test]
+    fn installed_standalone_layout_never_resolves_checkout_root_from_env_or_nesting() {
+        let tmp = temp_root("installed");
+        let checkout = tmp.join("checkout");
+        make_checkout(&checkout);
+        // 安装目录甚至嵌在某个检出目录里：也不得把外层检出当项目根。
+        let install = checkout.join("portable-install");
+        std::fs::create_dir_all(install.join("static")).unwrap();
+        std::fs::write(install.join("static").join("server.js"), "").unwrap();
+        let exe = install.join("app.exe");
+
+        assert!(crate::single_instance::installed_standalone_layout(
+            &install
+        ));
+        assert_eq!(
+            find_project_root_from_env_and_exe(None, Some(&exe)),
+            "",
+            "安装态不得用 cwd / 上溯检出根当项目根"
+        );
+        assert_eq!(
+            find_project_root_from_env_and_exe(Some(&checkout.to_string_lossy()), Some(&exe)),
+            "",
+            "安装态也不得被外部注入的检出根劫持"
+        );
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn installed_standalone_identity_is_anchored_to_exe_directory() {
+        let tmp = temp_root("identity");
+        let checkout = tmp.join("checkout");
+        make_checkout(&checkout);
+        let install_a = tmp.join("install-a");
+        let install_b = tmp.join("install-b");
+        for dir in [&install_a, &install_b] {
+            std::fs::create_dir_all(dir.join("static")).unwrap();
+            std::fs::write(dir.join("static").join("server.js"), "").unwrap();
+        }
+        let exe_a = install_a.join("app.exe");
+        let exe_b = install_b.join("app.exe");
+        let identity_a = crate::single_instance::identity_root_from_for_tests(None, Some(&exe_a));
+        let identity_a_from_checkout = crate::single_instance::identity_root_from_for_tests(
+            Some(&checkout.to_string_lossy()),
+            Some(&exe_a),
+        );
+        let identity_b = crate::single_instance::identity_root_from_for_tests(None, Some(&exe_b));
+        assert_eq!(identity_a, install_a.to_string_lossy());
+        assert_eq!(
+            identity_a_from_checkout, identity_a,
+            "安装态身份不得被 cwd / 外部检出根改写"
+        );
+        assert_ne!(identity_a, identity_b, "不同安装目录仍按各自目录隔离");
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }
 
@@ -5986,6 +6156,26 @@ mod remote_capability_tests {
         assert!(remote_capability_url("file:///tmp/index.html").is_err());
         assert!(remote_capability_url("http://127.0.0.1:*/").is_err());
         assert!(remote_capability_url("not-a-url").is_err());
+    }
+
+    #[test]
+    fn remote_capability_url_rejects_non_loopback_host() {
+        let err = remote_capability_url("https://example.com:3000/").unwrap_err();
+        assert!(err.contains("回环地址"));
+        assert!(remote_capability_url("http://192.168.1.2:3000/").is_err());
+        assert!(remote_capability_url("http://0.0.0.0:3000/").is_err());
+    }
+
+    #[test]
+    fn allowed_comfyui_url_allows_loopback_and_rejects_others() {
+        assert!(allowed_comfyui_url("http://127.0.0.1:8188/").is_ok());
+        assert!(allowed_comfyui_url("http://localhost:8188/?a=1").is_ok());
+        assert!(allowed_comfyui_url("http://[::1]:8188/").is_ok());
+
+        let err = allowed_comfyui_url("https://evil.example/").unwrap_err();
+        assert_eq!(err.code, shell_error::CODE_INVALID_URL);
+        assert!(err.message.contains("回环地址"));
+        assert!(allowed_comfyui_url("file:///tmp/index.html").is_err());
     }
 
     #[test]

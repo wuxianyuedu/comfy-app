@@ -34,7 +34,6 @@
  * 解释器版本下限**只有一处定义**：`scripts/ci/ci-env-probe.mjs` 的
  * `PYTHON_MIN_VERSION`（环境前提探针与升级指引都引用它，别另抄数字）。
  */
-import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, appendFileSync, writeFileSync, readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -48,6 +47,7 @@ import {
 } from "./comfy-cli-upgrade-state.mjs";
 import { runGateStep, whichCommand } from "../launcher-core/shell.mjs";
 import { parseEnvFile } from "./env-preflight.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const HERE = import.meta.dirname;
 const ROOT = path.resolve(HERE, "..", "..");
@@ -170,7 +170,7 @@ function writeStatus(phase, message, { done = false, failed = false } = {}) {
  *
  * @param {string} message */
 function sayConsole(message) {
-  process.stdout.write(`[setup-comfy-cli-venv] ${message}\n`);
+  writeStdout(`[setup-comfy-cli-venv] ${message}\n`);
 }
 
 /** 跑一步子进程。**默认 stdio 直通窗口**（长耗时网络步：pip 下载进度实时可见，卡住能看出卡在哪行）；
@@ -190,19 +190,15 @@ function runStep(label, file, args, timeoutMs = STEP_TIMEOUT_DEFAULT_MS, { strea
   writeLog("STEP", label);
   writeLog("INFO", `> ${file} ${args.join(" ")}`);
   sayConsole(`${label}：执行中（预算最长 ${budgetSec}s；明细见 log/tools/comfy-cli-setup.log）…`);
-  const r = spawnSync(file, args, {
+  const r = runGateStep(file, args, {
     cwd: ROOT,
     ...(stream ? { stdio: "inherit" } : { encoding: "utf8" }),
-    timeout: timeoutMs,
-    windowsHide: true,
+    timeoutMs,
     maxBuffer: 32 * 1024 * 1024,
+    echo: false,
   });
   const spentSec = Math.round((Date.now() - startedAt) / 1000);
-  /* `spawnSync` 把 `error` 声明成 `Error`，而「超时 / 起不来」带的是 ErrnoException
-   * —— 那一句 `ETIMEDOUT` 只能从 `.code` 上读到。**运行期守卫收窄**，不走类型断言
-   * （`no-unsafe-type-assertion`：ErrnoException 比 Error 窄，cast 是不安全形态）。 */
-  const spawnError = r.error;
-  if (typeof spawnError === "object" && "code" in spawnError && spawnError.code === "ETIMEDOUT") {
+  if (r.errorCode === "ETIMEDOUT") {
     writeLog("ERROR", `${label} 超时（${budgetSec}s）`);
     sayConsole(
       `${label}：超时（${budgetSec}s 未返回）—— 多为网络问题；可换 PyPI 源重试` +
@@ -210,10 +206,8 @@ function runStep(label, file, args, timeoutMs = STEP_TIMEOUT_DEFAULT_MS, { strea
     );
     return { ok: false, stdout: "", stderr: "" };
   }
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底：文档声明恒有值，起不来的子进程实测给 undefined
-  const stdout = String(r.stdout ?? "");
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 同上（stderr 同形）
-  const stderr = String(r.stderr ?? "");
+  const stdout = r.stdout;
+  const stderr = r.stderr;
   if (stdout.trim()) {
     writeLog("INFO", stdout.trim());
   }
@@ -238,11 +232,11 @@ function canImportInVenv(moduleName) {
   if (!existsSync(VenvPy)) {
     return false;
   }
-  const r = spawnSync(VenvPy, ["-c", `import ${moduleName}`], {
+  const r = runGateStep(VenvPy, ["-c", `import ${moduleName}`], {
     cwd: ROOT,
     encoding: "utf8",
-    timeout: 120_000,
-    windowsHide: true,
+    timeoutMs: 120_000,
+    echo: false,
   });
   return r.status === 0;
 }
@@ -346,7 +340,7 @@ function printPosixVenvGuide() {
     "[setup-comfy-cli-venv] 装好后重跑本脚本：node scripts/devtools/setup-comfy-cli-venv.mjs",
   ];
   for (const line of lines) {
-    process.stdout.write(`${line}\n`);
+    writeStdout(`${line}\n`);
   }
 }
 

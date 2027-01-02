@@ -94,7 +94,13 @@ const nameOf = (id: string) => id.split("/").pop() ?? id;
 
 /** handler 只要 `req.url` 与 `formData()`，用真 Request 顶替 NextRequest。 */
 function reqOf(url: string, init?: ConstructorParameters<typeof NextRequest>[1]): NextRequest {
-  return new NextRequest(url, init);
+  /* 入口 Host 闸要求带合法的 `Host` 头（真实 HTTP 请求必带），夹具补上与应用同源的
+   * 本机形态；调用方自己给了 headers 时按它原样走（那几处判的就是闸本身）。 */
+  const headers = new Headers(init?.headers);
+  if (!headers.has("host")) {
+    headers.set("host", new URL(url).host);
+  }
+  return new NextRequest(url, { ...init, headers });
 }
 
 function put(scope: string, folder: string, name: string): void {
@@ -292,6 +298,33 @@ describe("POST /api/materials —— 上传", () => {
     expect(disk.writeFile).toEqual([]);
   });
 
+  it("SVG 后缀 / 主动内容 / 后缀不符 → 400，且都不落盘", async () => {
+    const svgForm = uploadForm({ projectId: "proj-a", folder: "docs", name: "evil.svg" });
+    svgForm.set("file", new File(["<svg></svg>"], "evil.svg", { type: "text/plain" }));
+    expect((await postWith(svgForm)).status).toBe(400);
+
+    const htmlContent = uploadForm({ projectId: "proj-a", folder: "docs", name: "note.txt" });
+    htmlContent.set(
+      "file",
+      new File(["<!doctype html><script>alert(1)</script>"], "note.txt", { type: "text/plain" }),
+    );
+    expect((await postWith(htmlContent)).status).toBe(400);
+
+    const mismatch = uploadForm({
+      projectId: "proj-a",
+      folder: "docs",
+      name: "photo.jpg",
+      type: "image/png",
+    });
+    mismatch.set(
+      "file",
+      new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "photo.jpg", { type: "image/png" }),
+    );
+    expect((await postWith(mismatch)).status).toBe(400);
+    expect(disk.mkdir).toEqual([]);
+    expect(disk.writeFile).toEqual([]);
+  });
+
   it("超过 100MB 上限 → 400 且不落盘", async () => {
     /* 这一条不走 `new Request(body)`：multipart 序列化再解析会**重建** File，
      * 实例上顶掉的 `size` 会被真实字节数覆盖（测试里不该为了验一条上限去分配
@@ -302,7 +335,10 @@ describe("POST /api/materials —— 上传", () => {
       folder: "docs",
       sizeOverMax: true,
     });
-    const req = new NextRequest(urlOf(""), { method: "POST" });
+    const req = new NextRequest(urlOf(""), {
+      method: "POST",
+      headers: { host: "127.0.0.1:3000" },
+    });
     req.formData = () => Promise.resolve(form);
     const res = await POST(req);
     expect(res.status).toBe(400);

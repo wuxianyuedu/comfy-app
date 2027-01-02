@@ -44,7 +44,7 @@ export const TRANSCODE_TIMEOUT_MS = 30_000;
  * 三处细节都不是风格：
  *   · `[Console]::OpenStandardOutput()` —— 绕过控制台对象**直接写原始字节**，
  *     否则 PS 又会按它自己的 `OutputEncoding` 重编一遍（探针第 4 行同一条路数）；
- *   · `$Input` 通道读 stdin —— 与下面的 `spawnSync(..., { input })` 配对，
+ *   · `$Input` 通道读 stdin —— 与下面的 `spawnSync` `input` 选项配对，
  *     不经过命令行参数（那会被 PowerShell 再解一次引号与转义）；
  *   · `Flush()` 显式调用 —— 不解没有坏结论，但解了省得在管道里悬着。
  *

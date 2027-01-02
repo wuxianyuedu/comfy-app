@@ -59,6 +59,7 @@ afterEach(() => {
 function reqWith(form: FormData): NextRequest {
   return new NextRequest("http://localhost/api/film/bgm", {
     method: "POST",
+    headers: { host: "localhost" },
     body: form,
   });
 }
@@ -96,6 +97,15 @@ describe("POST /api/film/bgm", () => {
     expect(writes.writeFile).toEqual([]);
   });
 
+  it("伪装后缀 / 内容与声明类型不一致 → 400，且不落盘", async () => {
+    const evilExt = await POST(reqWith(audioForm("evil.svg", "audio/mpeg")));
+    expect(evilExt.status).toBe(400);
+    const disguised = await POST(reqWith(audioForm("song.mp3", "audio/mpeg", "<svg></svg>")));
+    expect(disguised.status).toBe(400);
+    expect(writes.mkdir).toEqual([]);
+    expect(writes.writeFile).toEqual([]);
+  });
+
   it("file 字段缺失或不是文件 → 400", async () => {
     const empty = new FormData();
     empty.set("note", "hello");
@@ -105,7 +115,7 @@ describe("POST /api/film/bgm", () => {
   it("请求体不是 multipart → 400「表单解析失败」", async () => {
     const req = new NextRequest("http://localhost/api/film/bgm", {
       method: "POST",
-      headers: { "content-type": "text/plain" },
+      headers: { "content-type": "text/plain", host: "localhost" },
       body: "not-a-form",
     });
     const res = await POST(req);

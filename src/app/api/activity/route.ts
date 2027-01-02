@@ -1,7 +1,7 @@
 // 剧集协作活动流（ISSUE #5208）：读当前用户某个项目的保存事件。
 // `auditLog` 是唯一留痕表；写侧在 PUT /api/production，本端点只读不另造事件通道。
 import { NextResponse, type NextRequest } from "next/server";
-import { and, desc, eq, like } from "drizzle-orm";
+import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
 
 import { db } from "~/lib/db";
 import { auditLog } from "~/server/db/schema";
@@ -23,6 +23,17 @@ function readSource(meta: string | null): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** 项目过滤条件：结构化 `projectId` 列（走 `audit_project_idx`）优先；无该列的老行回落到 meta。 */
+function projectCondition(project: string) {
+  /* 老行（写入时尚无结构化列）只看 meta。用 `instr` 找带引号的完整 JSON 键值：
+   * 没有 LIKE 通配符语义，`%` `_` `\` 无需转义，也不会串到同用户的其他项目。 */
+  const needle = `"project":${JSON.stringify(project)}`;
+  return or(
+    eq(auditLog.projectId, project),
+    and(isNull(auditLog.projectId), sql`instr(${auditLog.meta}, ${needle}) > 0`),
+  );
 }
 
 export async function GET(req: NextRequest) {
@@ -47,8 +58,7 @@ export async function GET(req: NextRequest) {
         and(
           eq(auditLog.userId, user.id),
           eq(auditLog.event, "project_content_saved"),
-          /* meta 是 JSON 文本；项目 id 形如 proj_*，用子串匹配即可，避免引入 JSON1 依赖。 */
-          like(auditLog.meta, `%"project":"${project.replaceAll("%", String.raw`\%`)}"%`),
+          projectCondition(project),
         ),
       )
       .orderBy(desc(auditLog.createdAt))

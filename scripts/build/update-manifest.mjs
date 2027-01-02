@@ -7,6 +7,9 @@
  * notes / platforms.{target}.{url,signature}）。本脚本只读盘上的 `bundle/` 与版本号，
  * 不构建、不重签、不猜缺失项的产物名。
  *
+ * 平台边界：官方发布与自动更新仅支持 Windows，只收集 Windows NSIS / MSI 安装包；
+ * Linux / macOS 本地构建产物不进入更新清单。
+ *
  * 用法：
  *   node scripts/build/update-manifest.mjs --out updater/latest.json
  *   node scripts/build/update-manifest.mjs --bundle-dir <dir> --base-url <url> --out <file>
@@ -17,6 +20,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const DEFAULT_BUNDLE_DIR = path.join("src-tauri", "target", "release", "bundle");
@@ -211,9 +216,9 @@ function parseArgs(argv) {
  * 主流程：读版本 → 收集签名件 → 写清单（或 dry-run 打印）。
  * @param {Array<string>} [argv] @param {ManifestIo} [io] @returns {number}
  */
-export function main(argv = process.argv.slice(2), io = {}) {
+export function main(argv = scriptArgs(), io = {}) {
   /** @type {(line: string) => void} */
-  const log = io.log ?? ((line) => process.stdout.write(`${line}\n`));
+  const log = io.log ?? ((line) => writeStdout(`${line}\n`));
   /** @type {(line: string) => void} */
   const err = io.error ?? ((line) => process.stderr.write(`${line}\n`));
   const args = parseArgs(argv);

@@ -99,6 +99,7 @@ import {
 } from "../freshness/freshness-ledger.mjs";
 import { writeFreshness } from "../freshness/freshness-ledger-write.mjs";
 import { parseJunitPhaseCosts, planIsolatedRerun } from "./full-suite-run-parts.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 export { parseJunitPhaseCosts, planIsolatedRerun };
 const HERE = import.meta.dirname;
@@ -473,9 +474,7 @@ async function main(argv) {
       return 2;
     }
     if (dryRun) {
-      process.stdout.write(
-        `[full-suite-run] 本次不跑、只记一条（${parsed.mode}）：${parsed.reason}\n`,
-      );
+      writeStdout(`[full-suite-run] 本次不跑、只记一条（${parsed.mode}）：${parsed.reason}\n`);
       return 0;
     }
     return writeLedgerNote({
@@ -532,13 +531,13 @@ async function main(argv) {
   const gate = coverageGate(argv);
   /* 先念档位再起子进程：这一档墙钟是分钟级，起完之后才念等于让读的人在十分钟里
    * 猜「门槛到底算了没有」（#2574 那条「几百 MB 那一跳长得像卡死」是同一件事的另一直角）。 */
-  process.stdout.write(gate.reading);
+  writeStdout(gate.reading);
   if (dryRun) {
-    process.stdout.write(
+    writeStdout(
       `[full-suite-run] ${run.label} → pnpm ${run.args.join(" ")}` +
         `（并发 ${load.workers}，按 ${load.cores} 逻辑核 / ${load.source}）\n`,
     );
-    process.stdout.write(
+    writeStdout(
       `[full-suite-run] 记账文件：${TRACK.ledger}（键 \`${TRACK.key}\`，跑法 \`${TRACK.run}\`）\n`,
     );
     /* `--dry-run` 也要念档位那句：它唯一的用途就是「这次会跑什么」，而「覆盖率判不判」
@@ -575,7 +574,7 @@ async function main(argv) {
     actualPath: found.path,
   };
   for (const line of suiteRanking(junitText, { file: junitFile, diag })) {
-    process.stdout.write(`${line}\n`);
+    writeStdout(`${line}\n`);
   }
   /* 第二份榜：断言之外的税摊到文件上（vitest 自报的四个相位百分数没有名字，
    * 而没有名字就没法决定该治谁、还是只能切片绕开）。 */
@@ -584,7 +583,7 @@ async function main(argv) {
     wallMs,
     diag,
   })) {
-    process.stdout.write(`${line}\n`);
+    writeStdout(`${line}\n`);
   }
   /* 三态分流：**「被预算砍」与「判据红」必须长得不一样**（`classifyOutcome`）。
    * 旧写法 `res.status ?? 1` 把两者都读成 1，于是「这次没测成」会被当成
@@ -723,7 +722,7 @@ async function main(argv) {
     kind: "full",
     who: gitUser(TRACK.key),
   });
-  process.stdout.write(
+  writeStdout(
     `[full-suite-run] ✓ 全量单测通过 —— 覆盖率那一半：${
       gate.enforce ? "判过，且逐条达到登记值" : "只上报，没判（ISSUE #2669）"
     }\n[full-suite-run] ${note}\n`,
@@ -732,9 +731,9 @@ async function main(argv) {
    * `FRESHNESS_LEDGER_PUSH=1` 时真正推，否则 no-op。 */
   const freshPush = pushFreshnessLedger({ root: ROOT, kinds: ["full"] });
   if (freshPush.pushed) {
-    process.stdout.write("[full-suite-run] ✓ 新鲜度账已回写机器分支 ci/freshness-ledger\n");
+    writeStdout("[full-suite-run] ✓ 新鲜度账已回写机器分支 ci/freshness-ledger\n");
   } else if (freshPush.reason && freshPush.reason !== "opt-out") {
-    process.stdout.write(`[full-suite-run] （新鲜度账回写未执行：${freshPush.reason}）\n`);
+    writeStdout(`[full-suite-run] （新鲜度账回写未执行：${freshPush.reason}）\n`);
   }
   return 0;
 }

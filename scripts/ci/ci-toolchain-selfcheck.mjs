@@ -39,11 +39,10 @@
  * 可以 import（Node 24 默认类型擦除，本仓多处就是这么干的）。但这一步是**流水线第
  * 一步**：宿主机上 Node 版本不对、模块加载崩掉时，报错会落在一句 `Cannot find
  * module` 上，而那时真正要回答的「这台机器上有什么」一个都没答。所以工具链自证
- * 刻意只用 `node:child_process` 这一条最基础的路子 —— 它必须在「什么都还没装好」
- * 的机器上也能给出可读输出。Python 那一层（候选表、三条装通道）已拆到
- * `./ci-toolchain-python.mjs`，那边同样不 import 仓库内模块。
+ * 统一经公共运行时 `../lib/proc.mjs` 起子进程（只依赖仓库源码与 Node 内置，不依赖
+ * npm 包）—— 它必须在「什么都还没装好」的机器上也能给出可读输出。Python 那一层
+ * （候选表、三条装通道）已拆到 `./ci-toolchain-python.mjs`，那边同样走公共运行时。
  */
-import { spawnSync } from "node:child_process";
 import path from "node:path";
 
 /* Python 那一层（候选探测 / 三条装通道 / 安装根 / winget 落点）在
@@ -51,6 +50,7 @@ import path from "node:path";
  * 而那份是**机制**、本文件是**编排与打印**。两边的界线：本文件回答「这台机器够不够跑
  * 门禁链」，那份回答「哪个解释器能跑、弄不到时怎么弄到手」。 */
 import { findPython, installPython, pythonForensics } from "./ci-toolchain-python.mjs";
+import { runCommand } from "../lib/proc.mjs";
 /* 浏览器那一层（落点 / 复验 / 装）在 `./ci-toolchain-browser.mjs` —— 拆出去的边界与
  * `ci-toolchain-python.mjs` 相同：本文件回答「这台机器够不够跑门禁链」，
  * 那份回答「浏览器在不在、弄不到时怎么弄到手」。两件注入面（`find` / `exec`）
@@ -103,16 +103,14 @@ function run(cmd, args, downloadHost) {
   const env = downloadHost
     ? { ...process.env, PLAYWRIGHT_DOWNLOAD_HOST: downloadHost }
     : process.env;
-  // 预算（#4679）：工具链步骤含浏览器下载（分钟级）给 600s。**保留裸 `spawnSync`
-  // 不迁 `runGateStep`**：本文件头约束 —— 流水线第一步不 import 仓库内模块。
-  const r = spawnSync(cmd, args, {
+  // 预算：工具链步骤含浏览器下载（分钟级）给 600s，统一走公共 `runCommand`。
+  const r = runCommand(cmd, args, {
     encoding: "utf8",
-    windowsHide: true,
     env,
-    timeout: 600_000,
+    timeoutMs: 600_000,
+    echo: false,
   });
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  const out = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim();
+  const out = `${r.stdout}${r.stderr}`.trim();
   return { ok: r.status === 0 && !r.error, out };
 }
 

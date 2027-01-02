@@ -66,6 +66,14 @@ describe("extForMime", () => {
     expect(extForMime("image/svg+xml")).toBe("svg");
   });
 
+  it("文档类型也有确定后缀（上传落盘名只从已校验 MIME 推导）", () => {
+    expect(extForMime("application/pdf")).toBe("pdf");
+    expect(extForMime("application/json")).toBe("json");
+    expect(extForMime("text/plain")).toBe("txt");
+    expect(extForMime("text/markdown")).toBe("md");
+    expect(extForMime("application/zip")).toBe("zip");
+  });
+
   it("未知 MIME 返回 null（调用处显式给兜底，差异才看得见）", () => {
     expect(extForMime("application/octet-stream")).toBeNull();
     expect(extForMime("")).toBeNull();

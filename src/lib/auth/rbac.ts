@@ -152,6 +152,9 @@ function resourceFromCreateInput(input?: Record<string, unknown>): RbacResource 
   if (!input) {
     return "project";
   }
+  if (typeof input["objectType"] === "string" && typeof input["objectId"] === "string") {
+    return input["objectType"] === "review_package" ? "project" : "shot";
+  }
   if ("script" in input || "type" in input) {
     return "shot";
   }
@@ -162,6 +165,48 @@ function resourceFromCreateInput(input?: Record<string, unknown>): RbacResource 
     return "asset";
   }
   return "episode";
+}
+
+function isShareLikeCall(
+  namespace: string,
+  procedure: string,
+  input?: Record<string, unknown>,
+): boolean {
+  if (namespace === "share") {
+    return true;
+  }
+  if (namespace !== "") {
+    return false;
+  }
+  if (procedure === "revoke") {
+    return true;
+  }
+  return (
+    procedure === "create" &&
+    typeof input?.["objectType"] === "string" &&
+    typeof input["objectId"] === "string"
+  );
+}
+
+function resourceFromBareProcedure(
+  lower: string,
+  input?: Record<string, unknown>,
+): RbacResource | null {
+  // 路由级 caller（createCallerFactory(seriesRouter)）的 path 不带命名空间；
+  // 用 procedure 名与建类入参兜底，避免把镜头 / 剧本写错归到项目对象。
+  if (lower === "create" || lower === "add" || lower === "new") {
+    return resourceFromCreateInput(input);
+  }
+  if (SHOT_RESOURCE_NAME.test(lower)) {
+    return "shot";
+  }
+  if (EPISODE_RESOURCE_NAME.test(lower)) {
+    return "episode";
+  }
+  if (PROJECT_RESOURCE_NAME.test(lower)) {
+    return "project";
+  }
+  return null;
 }
 
 function resourceOf(
@@ -179,20 +224,13 @@ function resourceOf(
   if (SETTINGS_RESOURCE_NAME.test(lower)) {
     return "settings";
   }
+  if (isShareLikeCall(namespace, procedure, input)) {
+    return input?.["objectType"] === "review_package" ? "project" : "shot";
+  }
   if (namespace === "") {
-    // 路由级 caller（createCallerFactory(seriesRouter)）的 path 不带命名空间；
-    // 用 procedure 名与建类入参兜底，避免把镜头 / 剧本写错归到项目对象。
-    if (lower === "create" || lower === "add" || lower === "new") {
-      return resourceFromCreateInput(input);
-    }
-    if (SHOT_RESOURCE_NAME.test(lower)) {
-      return "shot";
-    }
-    if (EPISODE_RESOURCE_NAME.test(lower)) {
-      return "episode";
-    }
-    if (PROJECT_RESOURCE_NAME.test(lower)) {
-      return "project";
+    const bare = resourceFromBareProcedure(lower, input);
+    if (bare !== null) {
+      return bare;
     }
   }
   return NAMESPACE_RESOURCE[namespace] ?? "project";
@@ -201,6 +239,9 @@ function resourceOf(
 function mutationAction(namespace: string, procedure: string): RbacAction {
   if (namespace === "rbac") {
     return "approve";
+  }
+  if ((namespace === "share" || namespace === "") && procedure.toLowerCase() === "revoke") {
+    return "edit";
   }
   if (DELETE_NAME.test(procedure)) {
     return "delete";

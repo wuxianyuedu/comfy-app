@@ -46,7 +46,6 @@
  * 用法：由 `.githooks/pre-push` 调用，stdin 是 git 给的 ref 行
  *      `<local-ref> <local-sha> <remote-ref> <remote-sha>`；也可手工喂同一份输入复现。
  */
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -54,6 +53,7 @@ import process from "node:process";
 import { resolveMergeBaseRef } from "./base-check.mjs";
 import { recomputeTimeoutMs, runGateStep } from "../launcher-core/shell.mjs";
 import { parseRefLines, normalizeRemoteUrl } from "./premerge-proof-parts.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 export { parseRefLines };
 
@@ -254,15 +254,14 @@ function shortSha(sha) {
  */
 export function readRevisions(gitDir, cwd = ROOT) {
   const run = (/** @type {string[]} */ args) => {
-    const r = spawnSync("git", args, {
+    const r = runGateStep("git", args, {
       cwd,
-      encoding: "utf8",
       env: { ...process.env, GIT_DIR: gitDir },
       /* 预算（#4448）：git 挂死（挂起的 lock / 异常 shim）时不再无限等。 */
-      timeout: 30_000,
+      timeoutMs: 30_000,
+      echo: false,
     });
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    return r.status === 0 ? String(r.stdout ?? "").trim() : "";
+    return r.status === 0 ? r.stdout.trim() : "";
   };
   /* `resolveMergeBaseRef()` 的第③档是「本地 `master`」，那一档在**这里**语义不对：这一跳要的
    * 语义是「这条引用会被 `git fetch` 移动」，而本地 `master` 不会 —— 远端前移、本地没动时拿它
@@ -434,20 +433,17 @@ function isBaseCheckReport(v) {
  * @returns {{status: number, stdout: string}}
  */
 function runQuiet(script, args, extraEnv, timeoutMs = 600_000) {
-  const r = spawnSync(process.execPath, [path.join(HERE, script), ...args], {
+  const r = runGateStep(process.execPath, [path.join(HERE, script), ...args], {
     cwd: ROOT,
-    encoding: "utf8",
     stdio: ["ignore", "pipe", "inherit"],
     /* 预算：由 `recomputeTimeoutMs` 给出，默认仍是 #4448 的 600s 挂死兜底。 */
-    timeout: timeoutMs,
+    timeoutMs,
+    echo: false,
     ...(extraEnv ? { env: { ...process.env, ...extraEnv } } : {}),
   });
-  /* `r.stdout` 是 `spawnSync` 出参：子进程起不来时实测 undefined（`@types/node` 按泛型
-   * 声明非空）。这里 `?? ""` 的语义是「没读到输出」—— 与 `status` 那一格同一件事。 */
   return {
     status: typeof r.status === "number" ? r.status : 2,
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    stdout: r.stdout ?? "",
+    stdout: r.stdout,
   };
 }
 
@@ -462,16 +458,17 @@ function runQuiet(script, args, extraEnv, timeoutMs = 600_000) {
  */
 function readRemoteUrls(cwd) {
   /* 预算（#4448）：git 挂死时不再无限等。 */
-  const names = spawnSync("git", ["remote"], { cwd, encoding: "utf8", timeout: 30_000 });
+  const names = runGateStep("git", ["remote"], {
+    cwd,
+    timeoutMs: 30_000,
+    echo: false,
+  });
   if (names.status !== 0) {
     return [];
   }
   /** @type {string[]} */
   const urls = [];
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  for (const name of String(names.stdout ?? "")
-    .split("\n")
-    .map((s) => s.trim())) {
+  for (const name of names.stdout.split("\n").map((s) => s.trim())) {
     if (!name) {
       continue;
     }
@@ -534,7 +531,7 @@ export function runFromStdin(stdinText, pushUrl = null) {
   });
   if (notRun) {
     if (notRun.out) {
-      process.stdout.write(notRun.out);
+      writeStdout(notRun.out);
     }
     if (notRun.err) {
       process.stderr.write(notRun.err);
@@ -542,7 +539,7 @@ export function runFromStdin(stdinText, pushUrl = null) {
     return notRun.code;
   }
 
-  process.stdout.write(
+  writeStdout(
     `[pre-push] 跑合并前固定动作（check:premerge 各段；分钟级 —— 干净快照上的全仓判据那一档最贵）\n` +
       `[pre-push]   为什么要跑：${verdict.reasons.join("；")}\n` +
       `[pre-push]   受影响用例那一档不在这里：2026-10-20 起它的执行者是平台侧 PR 流水线的\n` +
@@ -560,9 +557,7 @@ export function runFromStdin(stdinText, pushUrl = null) {
     return 2;
   }
   if (budgetMs !== 600_000) {
-    process.stdout.write(
-      `[pre-push] 复算预算已显式抬高：${budgetMs}ms（COMFY_PREMERGE_TIMEOUT_MS）\n`,
-    );
+    writeStdout(`[pre-push] 复算预算已显式抬高：${budgetMs}ms（COMFY_PREMERGE_TIMEOUT_MS）\n`);
   }
   /* `--json` 拿逐段码：只有 base 段红时才再问一次归属（那是一批全仓判据的量级，放在稀有
    * 路径上付；绿的那条路径仍然只跑一次）。
@@ -592,9 +587,7 @@ export function runFromStdin(stdinText, pushUrl = null) {
 
   if (run.status === 0) {
     writeProof(gitDir, { headSha, upstreamSha: upstreamSha ?? "", who });
-    process.stdout.write(
-      `[pre-push] ✓ 合并前复算全绿，已记入 ${PROVEN_FILE_NAME}（本机、不入库）\n`,
-    );
+    writeStdout(`[pre-push] ✓ 合并前复算全绿，已记入 ${PROVEN_FILE_NAME}（本机、不入库）\n`);
     return 0;
   }
   if (run.status === 2 || !segments) {

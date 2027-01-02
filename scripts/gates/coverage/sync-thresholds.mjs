@@ -20,6 +20,7 @@ import { pathToFileURL } from "node:url";
 
 import { aggregateForGlob } from "../../affected-tests/coverage-readout.mjs";
 import { COVERAGE_LAYER_GROUPS } from "./layer-inventory.mjs";
+import { scriptArgs } from "../../lib/cli.mjs";
 
 const COVERAGE_DIR = import.meta.dirname;
 const METRICS = /** @type {const} */ (["lines", "functions", "statements", "branches"]);
@@ -251,7 +252,7 @@ function fmtPct(pct) {
 }
 
 async function main() {
-  const { report, write } = parseArgs(process.argv.slice(2));
+  const { report, write } = parseArgs(scriptArgs());
   const result = await syncLayers({ reportPath: path.resolve(report), write });
   console.log(
     `[coverage-layers] 报告 ${report}（${result.files} 个文件）；` +

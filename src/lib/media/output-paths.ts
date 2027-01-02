@@ -46,6 +46,7 @@ import {
   CAS_ALGORITHM,
   CAS_OBJECTS_SUBDIR,
   LEGACY_ARTIFACT_ROOT_DIRS,
+  TASK_MEDIA_TYPES,
   casSha256FromSegments,
   isSha256Hex,
   taskOutputSegments,
@@ -292,6 +293,57 @@ export function taskOutputDir(
     return null;
   }
   return isWithinGeneratedRoot(abs, root) ? abs : null;
+}
+
+/** 按 `taskId` 在三级分类布局里反查产物目录 —— 删除链的兜底（`localPath` 无从反推时用）。
+ *
+ *  正常路径从库里的地址反推（{@link taskDirFromLocalPath}），但「产物已落盘、终态还没
+ *  写库」那一瞬被取消 / 被对侧收口的任务没有 TaskImage 行，反推不到任何东西，目录却
+ *  真实留在盘上。taskId 是三级目录的最后一层，所以把「媒体类型 → 模型 → 模式」走一遍
+ *  就能找回来。每个候选仍过 `taskOutputDir()` 那一道越界闸，坏形状的 taskId 直接空返回。 */
+export function taskOutputDirsByTaskId(
+  taskId: string,
+  root: string = generatedRoot(),
+): Array<string> {
+  if (taskId === "" || taskId === "." || taskId === ".." || /[\\/]/.test(taskId)) {
+    return [];
+  }
+  const dirs: Array<string> = [];
+  for (const mediaType of TASK_MEDIA_TYPES) {
+    for (const modelName of subdirectories(path.join(root, mediaType))) {
+      for (const modeCode of subdirectories(path.join(root, mediaType, modelName))) {
+        const dir = taskOutputDir({ mediaType, modelName, modeCode }, taskId, root);
+        if (dir !== null && isDirectory(dir)) {
+          dirs.push(dir);
+        }
+      }
+    }
+  }
+  return dirs;
+}
+
+function subdirectories(dir: string): Array<string> {
+  try {
+    const names: Array<string> = [];
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.isDirectory()) {
+        names.push(entry.name);
+      }
+    }
+    return names;
+  } catch {
+    /* 该层还不存在（没写过这一档媒体 / 模型）：空清单，不是错误。 */
+    return [];
+  }
+}
+
+function isDirectory(abs: string): boolean {
+  try {
+    return fs.statSync(abs).isDirectory();
+  } catch {
+    /* 候选路径不在盘上：不算命中。 */
+    return false;
+  }
 }
 
 /** 从已落库的 `localPath` 反推任务产物目录（删任务 / 打开文件夹用）。

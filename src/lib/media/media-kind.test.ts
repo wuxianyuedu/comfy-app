@@ -72,6 +72,13 @@ describe("kindOf 媒体种类推导", () => {
     expect(kindOf("clip.mp4?download=1")).toBe("doc");
     expect(kindOf("clip.mp4#t=5")).toBe("doc");
   });
+
+  it("代理媒体地址按 filename 查询参数判种类（带查询串的 mp4 仍是视频）", () => {
+    expect(kindOf("/api/images?filename=clip.mp4&type=input")).toBe("video");
+    expect(isVideo("/api/images?filename=clip.mp4&type=input")).toBe(true);
+    expect(kindOf("/api/images?filename=cover.png&type=input")).toBe("image");
+    expect(kindOf("/api/images?type=input")).toBe("doc");
+  });
 });
 
 describe("isVideo / isAudio 与 kindOf 同源", () => {

@@ -119,15 +119,16 @@ async function walkFiles(dirAbs: string): Promise<Array<string>> {
 /**
  * 与基线比对：新增的、内容变了的、被删的（基线里有本次没有）都算「这一组脏了」。
  * `base` 缺席（首轮）时视为「无变化」—— 基线由调用方在这一轮扫完后再定格。
+ *
+ * 与 `diffGroup` 分开：路由会缓存指纹（同一窗口内不重扫），脏态仍要拿当前基线现算
+ * —— 比对这一步是纯函数，两处共用同一份实现，别再抄一遍。
  */
-export async function diffGroup(
-  roots: Array<string>,
+export function compareGroup(
+  current: GroupFingerprints,
   base: GroupFingerprints | undefined,
-  root: string,
-): Promise<{ current: GroupFingerprints; dirty: boolean; files: Array<string> }> {
-  const current = await scanGroup(roots, root);
+): { dirty: boolean; files: Array<string> } {
   if (!base) {
-    return { current, dirty: false, files: [] };
+    return { dirty: false, files: [] };
   }
   const files: Array<string> = [];
   for (const [rel, fp] of current) {
@@ -141,5 +142,17 @@ export async function diffGroup(
     }
   }
   files.sort();
-  return { current, dirty: files.length > 0, files };
+  return { dirty: files.length > 0, files };
+}
+
+/**
+ * 扫描 + 比对一步到位（首轮只建档：`dirty` 恒 false，基线由调用方定格）。
+ */
+export async function diffGroup(
+  roots: Array<string>,
+  base: GroupFingerprints | undefined,
+  root: string,
+): Promise<{ current: GroupFingerprints; dirty: boolean; files: Array<string> }> {
+  const current = await scanGroup(roots, root);
+  return { current, ...compareGroup(current, base) };
 }

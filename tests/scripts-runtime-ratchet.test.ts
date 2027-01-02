@@ -214,8 +214,12 @@ describe("check-scripts-runtime-ratchet —— 真仓读数", () => {
 
   it("按域待迁移清单与非零的域都在（现算非空，防止扫描面退化后「什么都没命中」）", () => {
     const domains = pendingByDomain(ROOT);
-    expect(domains.length).toBeGreaterThan(5);
-    expect(domains.reduce((n, d) => n + d.files, 0)).toBeGreaterThan(0);
+    const remaining =
+      (measured.counts["spawnDirect"] ?? 0) +
+      (measured.counts["stdoutWrite"] ?? 0) +
+      (measured.counts["argvSlice"] ?? 0);
+    expect(domains.length === 0).toBe(remaining === 0);
+    expect(domains.reduce((n, d) => n + d.files, 0) > 0).toBe(remaining > 0);
     expect(domains.at(0)?.files ?? 0).toBeGreaterThanOrEqual(domains.at(-1)?.files ?? 0);
   });
 
@@ -236,15 +240,11 @@ describe("check-scripts-runtime-ratchet —— 迁移进度与分批计划", () 
     expect(progress.migrated).toBeLessThanOrEqual(progress.face);
     /* `cleanFiles` = 一条形态都不占的面 − 与 `migrated` 口径不同，两条腿各自自洽 */
     expect(progress.cleanFiles).toBe(progress.face - progress.pendingFiles);
-    expect(progress.pendingFiles).toBeGreaterThan(0);
-    /* 两个数**口径不同**：已 import 公共层的脚本里仍有命中这三条形态的（迁了底座、
-     * 没迁这三条线），所以 `pendingFiles` 与 `migrated` 相减得不到「迁完的份数」。 */
-    const pending = new Set(Object.values(measured.hits).flat());
-    const stillPending = migratedScripts(ROOT).filter((rel) => pending.has(rel));
-    expect(
-      stillPending.length,
-      "已迁脚本里一份都不再命中形态了 —— 那 `cleanFiles` 与 `face − migrated` 就分不开",
-    ).toBeGreaterThan(0);
+    const pendingUnique = new Set(Object.values(measured.hits).flat());
+    expect(progress.pendingFiles).toBe(pendingUnique.size);
+    /* 两个数**口径不同**：`migrated` 是「真的 import 了公共层」（可含仍命中形态的脚本，
+     * 也可少算一条形态都不占但没 import 的脚本），所以两者不能互相换算。 */
+    expect(migratedScripts(ROOT).length).toBeGreaterThan(0);
     expect(progress.cleanFiles).not.toBe(progress.face - progress.migrated);
   });
 

@@ -1,7 +1,9 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
+
+import type { RbacRole } from "~/lib/auth/rbac";
 
 import {
   createShareToken,
@@ -17,8 +19,8 @@ import { db } from "~/server/db";
 import { shareLink } from "~/server/db/schema";
 import { audit } from "~/server/lib/audit";
 import { sessionFor, signingSecret, type ShareLinkRow } from "./share-access";
-import { resolveShareTargetDetailed } from "./share-target";
-import { auditPermissionDenied } from "./storage-authz";
+import { resolveShareTargetDetailed, SHARE_SOURCE_PERMISSION } from "./share-target";
+import { auditPermissionDenied, createStorageAuthzContext } from "./storage-authz";
 
 export type { ShareLinkRow } from "./share-access";
 export type ShareLinkStatus = "active" | "expired" | "revoked";
@@ -34,8 +36,40 @@ export class ShareServiceError extends Error {
   }
 }
 
-function buildShareUrl(token: string, origin?: string | null): string {
-  const base = (process.env["BETTER_AUTH_URL"] ?? origin ?? "").trim().replace(/\/+$/u, "");
+const LOOPBACK_HOST_RE = /^127(?:\.\d{1,3}){3}$/u;
+const LOOPBACK_HOSTS = new Set(["localhost", "::1", "[::1]", "0.0.0.0", "::", "[::]"]);
+
+function normalizeShareBase(raw: string | null | undefined, allowLoopback: boolean): string | null {
+  const text = (raw ?? "").trim();
+  if (text === "") {
+    return null;
+  }
+  try {
+    const url = new URL(text);
+    if (url.protocol !== "http:" && url.protocol !== "https:") {
+      return null;
+    }
+    if (url.username !== "" || url.password !== "" || url.search !== "" || url.hash !== "") {
+      return null;
+    }
+    const hostname = url.hostname.toLowerCase();
+    if (!allowLoopback && (LOOPBACK_HOSTS.has(hostname) || LOOPBACK_HOST_RE.test(hostname))) {
+      return null;
+    }
+    const pathname = url.pathname.replace(/\/+$/u, "");
+    return `${url.origin}${pathname}`;
+  } catch {
+    /* catch-ignore: 非法基址按未配置处理，回退可信来源或相对 path */
+    return null;
+  }
+}
+
+/** 分享基址只认显式公共配置或非环回的可信 Origin；都不成立时只返回相对 path。 */
+export function buildShareUrl(token: string, origin?: string | null): string {
+  const base =
+    normalizeShareBase(process.env["SHARE_PUBLIC_BASE_URL"], false) ??
+    normalizeShareBase(origin, false) ??
+    "";
   const path = `/share/${encodeURIComponent(token)}`;
   return base === "" ? path : `${base}${path}`;
 }
@@ -107,8 +141,9 @@ export async function createShareLink(input: CreateShareLinkInput): Promise<{
     input.objectId,
   );
   if (resolution.status === "denied") {
+    const requiredAction = SHARE_SOURCE_PERMISSION[input.objectType]?.action ?? "view";
     await auditPermissionDenied({
-      action: "view",
+      action: requiredAction,
       headers: input.headers,
       objectId: resolution.info.objectId,
       objectType: resolution.info.objectType,
@@ -207,14 +242,34 @@ export async function revokeShareLink(input: {
   id: string;
   userId: string;
 }): Promise<{ alreadyRevoked: boolean; revoked: boolean }> {
-  const rows = await db
-    .select()
-    .from(shareLink)
-    .where(and(eq(shareLink.id, input.id), eq(shareLink.userId, input.userId)))
-    .limit(1);
+  const rows = await db.select().from(shareLink).where(eq(shareLink.id, input.id)).limit(1);
   const row = rows[0];
   if (!row) {
     return { alreadyRevoked: false, revoked: false };
+  }
+  if (row.userId !== input.userId) {
+    let allowed = false;
+    let role: RbacRole | null = null;
+    if (row.projectId !== null) {
+      const authorizer = await createStorageAuthzContext(input.userId);
+      const access = authorizer.checkProject(row.projectId, "edit", "project");
+      allowed = access.allowed;
+      role = access.role;
+    }
+    if (!allowed) {
+      await auditPermissionDenied({
+        action: "edit",
+        headers: input.headers,
+        objectId: row.id,
+        objectType: "share_link",
+        path: "/share/revoke",
+        projectId: row.projectId,
+        reason: "forbidden",
+        role,
+        userId: input.userId,
+      });
+      return { alreadyRevoked: false, revoked: false };
+    }
   }
   if (row.revokedAt !== null) {
     return { alreadyRevoked: true, revoked: false };

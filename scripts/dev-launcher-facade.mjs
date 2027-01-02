@@ -7,6 +7,7 @@ import path from "node:path";
 
 import { resolveAppPort, resolveRepoRoot } from "./app-port.mjs";
 import { writeAppServiceExit } from "./app-service-exit.mjs";
+import { scriptArgs } from "./lib/cli.mjs";
 import { applyPendingRestoreAtBoot } from "./db/db-backup-core.mjs";
 import { spawnSchemaSync } from "./db/db-schema-state.mjs";
 import { checkEnvFile, envInitHint } from "./devtools/env-preflight.mjs";
@@ -27,8 +28,7 @@ import {
 // 服务端耗时细分（相关记录）：从 dev server 的 stdout 落盘文件里扫「Next 就绪 /
 // 首页编译」标记，反推两段服务端耗时补进时间线（详见该模块注释）。
 import { createServerTimingWatcher, makeFileTailReader } from "./launcher-core/server-timings.mjs";
-// 启动耗时时间线（相关记录）：逐阶段 span 的唯一实现，三处出口（启动页
-// timings / 日志分解行 / run.json）共用这一份读数。
+// 启动耗时时间线：逐阶段 span 唯一实现，三处出口（启动页 / 日志分解行 / run.json）共用。
 import { createLaunchTimeline, formatLaunchTimeline } from "./launcher-core/timeline.mjs";
 // 「收尾定性」这一族（downstreamExitKind / readShellMarkers /
 // describeDownstreamExit / runtimeExitRecord）判的是同一件事的四个侧面，收在
@@ -144,7 +144,7 @@ try {
   /* 崩溃补做失败不该拦住启动（上一轮的现场留在原地，下次还有机会） */
 }
 const { runId } = startRun(ROOT, {
-  args: process.argv.slice(2),
+  args: scriptArgs(),
   mode: process.env["COMFYAPP_LAUNCH_MODE"] ?? "",
 });
 /** 本次运行的 runId：行前缀与跨进程传递都用它。 */

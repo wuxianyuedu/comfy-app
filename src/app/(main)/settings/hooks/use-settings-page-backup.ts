@@ -9,6 +9,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { runAsyncAction } from "~/lib/async/async-action";
 import { errorText } from "~/lib/error-message";
+import { isUnknownArray } from "~/lib/is-record";
 import { useTRPC } from "~/trpc/react";
 import type { ActionReport } from "~/lib/async/async-action";
 
@@ -16,7 +17,11 @@ import type { ActionReport } from "~/lib/async/async-action";
 export type BackupEntry = {
   /** 文件名里的时刻（毫秒）；形态认不出时 null。 */
   at: number | null;
+  /** 服务端按快照键精确算出的「是否有配套应用数据」。 */
+  hasAppData: boolean;
   name: string;
+  /** 配套的应用数据备份目录名（无则 null），恢复时原样传给服务端。 */
+  pairedAppDataDir: string | null;
   size: number;
 };
 
@@ -28,6 +33,31 @@ export type PendingRestore = {
   file: string;
 };
 
+/** 上一次恢复的读数（启动链落盘在 `data/backups/last-restore.json`）。 */
+export type LastRestore = {
+  appDataNote: string;
+  artifactsNote: string;
+  /** 库里引用的产物总数。 */
+  artifactsRestored: number;
+  at: string | null;
+  from: string | null;
+  /** 恢复后库里引用的产物有多少在盘上缺失（备份没覆盖 / 被清理）。 */
+  missingArtifacts: Array<string>;
+  reason: string | null;
+  safetyBackup: string | null;
+  status: string;
+};
+
+/** 最近一次产物完整性体检读数（`last-artifacts-check.json`）。 */
+export type LastArtifactsCheck = {
+  at: string | null;
+  missing: Array<string>;
+  missingCount: number;
+  reason: string | null;
+  status: string;
+  total: number;
+};
+
 /** 一套本机应用数据备份（目录名 + 文件数 + 字节；#3732）。 */
 export type AppDataBackupSet = {
   at: number | null;
@@ -36,25 +66,75 @@ export type AppDataBackupSet = {
   name: string;
 };
 
+/** 最近一次启动恢复的结果（启动链持久化到 restore-result.json）。 */
+export type LastRestoreResult = {
+  appDataNote?: string;
+  at: string | null;
+  from: string | null;
+  reason?: string;
+  safetyBackup?: string | null;
+  status: "restored" | "failed";
+};
+
 export type UseSettingsBackup = {
   /** 本机应用数据的备份套（与数据库备份按同刻配对；#3732）。 */
   appDataBackups: Array<AppDataBackupSet>;
+  /** 主动校验产物完整性中。 */
+  artifactsCheckBusy: boolean;
   backupBusy: boolean;
   /** 读取备份清单失败的原因（null = 没有失败）。 */
   backupListError: string | null;
   backups: Array<BackupEntry>;
+  /** 取消待恢复登记（含清除损坏标记）。 */
+  cancelRestore: () => Promise<void>;
+  checkArtifactsNow: () => Promise<void>;
   createBackupNow: () => Promise<void>;
   /** 从用户指定的目录导入备份件（#3732）。 */
   importBusy: boolean;
   importFromDir: (dir: string) => Promise<void>;
+  /** 最近一次产物完整性体检读数（没有记录时为 null）。 */
+  lastArtifactsCheck: LastArtifactsCheck | null;
+  /** 上一次恢复的读数（没有任何恢复记录时为 null）。 */
+  lastRestore: LastRestore | null;
+  /** 最近一次启动恢复的结果（失败原因回到界面）。 */
+  lastRestoreResult: LastRestoreResult | null;
   /** 备份清单首次加载完成前为 true（视图据此避免把「还没读到」当「一份都没有」）。 */
   loading: boolean;
   pending: PendingRestore | null;
+  /** 待恢复标记损坏时的可读原因（null = 标记正常或不存在）。 */
+  pendingMarkerError: string | null;
   restoreBusy: boolean;
   restoreFrom: (name: string, appDataDir?: string | null) => Promise<void>;
   /** 重新读取备份清单。 */
   retryBackupList: () => void;
 };
+
+/** 备份结果里的 CAS 素材读数 → 提示条上的那句话（0 个按「空的原因」分档，绝不冒充完整备份）。 */
+function casTextOf(result: {
+  blobs?: {
+    casEmpty?: { level: "info" | "warn"; text: string } | null;
+    casIncluded?: boolean;
+    copied: number;
+    count: number;
+    skipped: number;
+  };
+}): { level: "ok" | "err"; text: string } {
+  if (result.blobs === undefined || result.blobs.casIncluded === false) {
+    return { level: "ok", text: "本次不涉及共享存储根的 CAS 素材" };
+  }
+  const { count, copied, skipped, casEmpty } = result.blobs;
+  if (count === 0) {
+    const empty = casEmpty ?? null;
+    return {
+      level: empty?.level === "warn" ? "err" : "ok",
+      text: `⚠ 这一份备份不含 CAS 素材（0 个）：${empty?.text ?? "存储根里没有 CAS 素材"}`,
+    };
+  }
+  return {
+    level: "ok",
+    text: `已备份共享素材：${String(count)} 个 CAS 素材（复用 ${String(skipped)} / 复制 ${String(copied)}）`,
+  };
+}
 
 export function useSettingsBackup({
   statusQueriesEnabled,
@@ -73,10 +153,13 @@ export function useSettingsBackup({
   );
   const createM = useMutation(trpc.setting.backupCreate.mutationOptions());
   const restoreM = useMutation(trpc.setting.backupRestore.mutationOptions());
+  const cancelM = useMutation(trpc.setting.backupCancelRestore.mutationOptions());
   const importM = useMutation(trpc.setting.backupImportFromDir.mutationOptions());
+  const checkM = useMutation(trpc.setting.backupArtifactsCheck.mutationOptions());
   const [backupBusy, setBackupBusy] = useState(false);
   const [restoreBusy, setRestoreBusy] = useState(false);
   const [importBusy, setImportBusy] = useState(false);
+  const [artifactsCheckBusy, setArtifactsCheckBusy] = useState(false);
 
   /* 备份失败是**可预期的一档**（磁盘满 / 库被独占），服务端因此返回
    * `{ ok: false, reason }` 而不是抛；这里把它翻成一句带原因的提示，而不是笼统的
@@ -86,15 +169,23 @@ export function useSettingsBackup({
     try {
       const result = await createM.mutateAsync();
       await listQ.refetch();
+      const appData = result.appData;
       if (result.ok) {
-        showFlash("ok", `已备份数据库：${result.name}`);
+        /* 一条提示讲清三件事（数据库 / 本机应用数据 / CAS 素材份数）——
+         * 提示条是单槽的，分两三次 showFlash 只有最后一句留在眼前。 */
+        const cas = casTextOf(result);
+        const appNote = appData.ok ? `；本机应用数据 ${appData.name}` : "";
+        showFlash(cas.level, `已备份数据库：${result.name}${appNote}；${cas.text}`);
       } else {
         showFlash("err", `备份没能完成：${result.reason}`);
       }
-      /* 本机应用数据随同一刻备份（#3732）：两份独立，成败各自念清。 */
-      const appData = result.appData;
+      /* 本机应用数据的坏 JSON 告警：成功已并入上面那条，这里只补告警与失败。 */
       if (appData.ok) {
-        showFlash("ok", `已备份本机应用数据：${appData.name}`);
+        const rawWarnings = "warnings" in appData ? appData.warnings : null;
+        const warnings = isUnknownArray(rawWarnings) ? rawWarnings : [];
+        if (warnings.length > 0) {
+          showFlash("err", `归档的本机应用数据里有损坏的 JSON：${warnings.join("；")}`);
+        }
       } else if (!("nothing" in appData)) {
         showFlash("err", `本机应用数据备份没能完成：${appData.reason}`);
       }
@@ -129,6 +220,25 @@ export function useSettingsBackup({
     [importM, listQ, showFlash],
   );
 
+  const checkArtifactsNow = useCallback(async () => {
+    setArtifactsCheckBusy(true);
+    try {
+      const result = await checkM.mutateAsync();
+      await listQ.refetch();
+      if (!result.ok) {
+        showFlash("err", `产物体检没能完成：${result.reason}`);
+        return;
+      }
+      if (result.missing.length === 0) {
+        showFlash("ok", `产物体检完成：引用 ${result.total} 个，盘上都在`);
+      } else {
+        showFlash("err", `产物体检完成：引用 ${result.total} 个，缺失 ${result.missing.length} 个`);
+      }
+    } finally {
+      setArtifactsCheckBusy(false);
+    }
+  }, [checkM, listQ, showFlash]);
+
   /* 恢复只写标记：**不断言「已恢复」**，说的是「已登记，重启后生效」——
    * 换文件还没发生（见文件头）。`appDataDir` 是同套的本机应用数据备份
    * （#3732）—— 恢复时随数据库一起覆盖回 `data/`。 */
@@ -161,6 +271,24 @@ export function useSettingsBackup({
     [restoreM, listQ, showFlash],
   );
 
+  /* 取消恢复登记：删掉待恢复标记（也用于清除损坏的标记），下次启动不再恢复。 */
+  const cancelRestore = useCallback(async () => {
+    await runAsyncAction(
+      async () => {
+        const result = await cancelM.mutateAsync();
+        if (!result.ok) {
+          throw new Error(result.reason);
+        }
+        return {
+          ok: true as const,
+          text: "已取消恢复登记 —— 下次启动不会恢复任何备份",
+        };
+      },
+      { report: showFlash, failureText: "取消恢复登记失败" },
+    );
+    await listQ.refetch();
+  }, [cancelM, listQ, showFlash]);
+
   const backupListError = listQ.error === null ? null : errorText(listQ.error, "读取备份清单失败");
   const { refetch: refetchList } = listQ;
   const retryBackupList = useCallback(() => {
@@ -170,13 +298,20 @@ export function useSettingsBackup({
   return {
     backups: listQ.data?.backups ?? [],
     appDataBackups: listQ.data?.appDataBackups ?? [],
+    cancelRestore,
+    lastRestoreResult: listQ.data?.lastRestoreResult ?? null,
     pending: listQ.data?.pending ?? null,
+    lastArtifactsCheck: listQ.data?.lastArtifactsCheck ?? null,
+    lastRestore: listQ.data?.lastRestore ?? null,
+    pendingMarkerError: listQ.data?.pendingMarkerError ?? null,
     backupListError,
     retryBackupList,
     loading: listQ.isLoading,
+    artifactsCheckBusy,
     backupBusy,
     restoreBusy,
     importBusy,
+    checkArtifactsNow,
     createBackupNow,
     restoreFrom,
     importFromDir,

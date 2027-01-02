@@ -9,7 +9,6 @@
 // 与 `scripts/dev.mjs` 对称：同一套端口解析（scripts/app-port.mjs）与监听地址解析
 // （scripts/launcher-core/next-listen-host.mjs），保证「一处配置、两条链路一致」，
 // 多份检出并行时也各得其所；缺省同样显式绑回环。
-import { spawnSync } from "node:child_process";
 import { APP_PORT_ENV_KEY, resolveAppPortWithSource, resolveRepoRoot } from "./app-port.mjs";
 import { applyPendingRestoreAtBoot } from "./db/db-backup-core.mjs";
 import { spawnSchemaSync } from "./db/db-schema-state.mjs";
@@ -19,14 +18,20 @@ import { maybeSpawnExecutorHost } from "./launcher-core/executor-host-spawn.mjs"
 import { runStamp } from "./launcher-core/log.mjs";
 import { resolveNextBin } from "./launcher-core/next-bin.mjs";
 import {
+  ALLOWED_HOSTS_ENV,
+  allowedHostsEnvValue,
   buildNextListenArgs,
+  LISTEN_HOST_ENV_KEY,
   nextListenWarning,
   resolveNextListenHost,
 } from "./launcher-core/next-listen-host.mjs";
 import { portCollisionNotice } from "./launcher-core/port-collision.mjs";
+import { scriptArgs } from "./lib/cli.mjs";
+import { writeStdout } from "./lib/gate.mjs";
+import { runCommand } from "./lib/proc.mjs";
 
 const root = resolveRepoRoot();
-const { hostname } = resolveNextListenHost(process.argv.slice(2));
+const { hostname } = resolveNextListenHost(scriptArgs());
 
 // 显式 `-p` + PORT 双写：前者是 next 的权威参数，后者兜住其它读 PORT 的工具。
 // 端口来源一并打印（与 dev.mjs 同口径，ISSUE #821）：两侧对不上时，
@@ -41,9 +46,9 @@ const sourceLabel = fromPortEnv
       derived: "按检出路径推导（3200~3999）",
       fallback: "兜底 3100（路径推导不可用）",
     }[resolved.source];
-process.stdout.write(
-  `[start.mjs] COMFYAPP_PORT=${port} host=${hostname}（来源：${sourceLabel}）\n`,
-);
+writeStdout(`[start.mjs] COMFYAPP_PORT=${port} host=${hostname}（来源：${sourceLabel}）\n`);
+/* 显式非回环监听 ⇒ 把该 host 交给入口 Host 白名单（与 `dev.mjs` 同一口径）。 */
+const allowedHost = allowedHostsEnvValue(hostname);
 const hostWarning = nextListenWarning("[start.mjs]", hostname);
 if (hostWarning) {
   process.stderr.write(`${hostWarning}\n`);
@@ -75,7 +80,7 @@ applyPendingRestoreAtBoot(root);
  * 期间由页面自己说「正在同步」。 */
 const schema = spawnSchemaSync(root);
 if (!schema.started) {
-  process.stdout.write(
+  writeStdout(
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
     `[start.mjs] ⚠ 无法后台核对数据库结构（${schema.reason ?? "原因未知"}）——` +
       "必要时手动跑：pnpm db:push\n",
@@ -134,7 +139,7 @@ const nextArgs = buildNextListenArgs({ mode: "start", port, hostname });
 maybeSpawnExecutorHost({
   root,
   runTimestamp: runStamp(),
-  logLine: (message, _level = "INFO") => process.stdout.write(`[start.mjs] ${message}\n`),
+  logLine: (message, _level = "INFO") => writeStdout(`[start.mjs] ${message}\n`),
   // _level 是接口形态的占位（调用方按级别挑通道时才有用）：本入口的通道是
   // stdout，不区分级别 —— 下划线前缀 = core no-unused-vars 的 argsIgnorePattern。
 });
@@ -142,11 +147,22 @@ maybeSpawnExecutorHost({
 // 与 dev.mjs 同一口径：起服务前先回显真正要跑的那条命令行。
 echoCommandLine(process.execPath, [nextBin, ...nextArgs]);
 // **刻意不给 timeout（#4679 唯一豁免档之一）**：这里起的就是长驻 Next server 本体
-// （standalone / e2e webServer），本进程的生命周期 = 服务的生命周期；任何有限预算
-// 都会在到点时砍掉正在服务的 server。
-const result = spawnSync(process.execPath, [nextBin, ...nextArgs], {
+// （standalone / e2e webServer），本进程的生命周期 = 服务的生命周期；`runCommand`
+// 显式传 `timeoutMs: 0` 即不设墙钟，有限预算都会在到点时砍掉正在服务的 server。
+const result = runCommand(process.execPath, [nextBin, ...nextArgs], {
   stdio: "inherit",
-  env: { ...process.env, PORT: String(port) },
+  timeoutMs: 0,
+  echo: false,
+  env: {
+    ...process.env,
+    PORT: String(port),
+    /* 实际监听地址随进程环境交给 Next：应用内控制台的准入判据是「是不是只绑在回环上」，
+     * 而这个事实只有启动链路知道（`Host` / `Origin` 是客户端自报的，可被伪造）。 */
+    [LISTEN_HOST_ENV_KEY]: hostname,
+    /* 显式非回环监听的 host 同时交给入口 Host 白名单（回环与通配地址不写，见
+     * `allowedHostsEnvValue`）：否则「自己指定的监听地址」会被自家入口闸 403。 */
+    ...(allowedHost === null ? {} : { [ALLOWED_HOSTS_ENV]: allowedHost }),
+  },
 });
 if (result.error) {
   const spawnError = /** @type {NodeJS.ErrnoException} */ (result.error);

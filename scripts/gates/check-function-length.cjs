@@ -24,11 +24,12 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
-const { spawnSync } = require("node:child_process");
 const { readStagedPaths, skipUnlessStagedTouches } = require("./gate-scan-read.cjs");
 const { gateFail, gatePass, indentItems } = require("../ci/ci-log.mjs");
 const { addedFiles, changedModifiedFiles, resolveBaseRef } = require("./file-size-ratchet.cjs");
 const { scanFunctions } = require("./function-length-scan.cjs");
+const { scriptArgs } = require("../lib/cli.mjs");
+const { runCommand } = require("../lib/proc.mjs");
 const {
   addedLineNumbers,
   judgeFunctionTargets,
@@ -36,7 +37,7 @@ const {
 } = require("./function-length-ratchet.cjs");
 
 const ROOT = path.resolve(__dirname, "../..");
-const ARGS = new Set(process.argv.slice(2));
+const ARGS = new Set(scriptArgs());
 const REPORT_ONLY = ARGS.has("--report");
 const STAGED = ARGS.has("--staged");
 
@@ -88,10 +89,10 @@ const stripImportsForFace = (src) => {
 /** 仅 import / 路径改名变化的文件不算「改动了函数」：目录搬迁不回头判存量长函数。 */
 /** @param {string} rel */
 function hasSubstantiveBodyChange(rel) {
-  const status = spawnSync(
+  const status = runCommand(
     "git",
     ["-c", "core.quotePath=false", "diff", "--cached", "--name-status", "-M", "-z"],
-    { cwd: ROOT, encoding: "utf8", timeout: 15_000, maxBuffer: 64 * 1024 * 1024 },
+    { cwd: ROOT, timeoutMs: 15_000, maxBuffer: 64 * 1024 * 1024, echo: false },
   );
   let oldRel = rel;
   if (status.status === 0) {
@@ -112,11 +113,11 @@ function hasSubstantiveBodyChange(rel) {
       }
     }
   }
-  const old = spawnSync("git", ["show", `HEAD:${oldRel}`], {
+  const old = runCommand("git", ["show", `HEAD:${oldRel}`], {
     cwd: ROOT,
-    encoding: "utf8",
-    timeout: 15_000,
+    timeoutMs: 15_000,
     maxBuffer: 64 * 1024 * 1024,
+    echo: false,
   });
   if (old.status !== 0) {
     return true;

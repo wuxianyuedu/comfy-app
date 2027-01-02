@@ -38,6 +38,7 @@ import {
   collectDependencyFloors,
   describeNodeAgainstFloor,
 } from "../launcher-core/node-engines.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const root = path.resolve(import.meta.dirname, "../..");
 
@@ -57,7 +58,7 @@ const depsRoot = depsRootArg ? path.resolve(depsRootArg) : root;
 /** 打印一行结论（纯 ASCII 前缀 + 原文，便于日志检索）。
  * @param {string} prefix @param {string} message @returns {void} */
 function say(prefix, message) {
-  process.stdout.write(`${prefix} ${message}\n`);
+  writeStdout(`${prefix} ${message}\n`);
 }
 
 /** 只比数字主体：`v12.4.1` 与 `12.4.1` 是同一个版本（判据与启动器一致）。
@@ -181,24 +182,24 @@ if (!result.probe.ok) {
   if (shipped) {
     say("[INFO]", `corepack 的落点上已有 pnpm：${shipped}`);
     say("[INFO]", "PATH 上没有它（多半是另一个执行账号的会话）。临时用它评估本机：");
-    process.stdout.write(
+    writeStdout(
       `         [动作] $env:PATH = "${shipped};" + $env:PATH   # PowerShell\n` +
         `                或把这一条加进该账号的 PATH（持久生效）\n`,
     );
   }
   say("[ERROR]", "pnpm 不可用 —— 启动链路会在工具链门禁处停下。");
-  process.stdout.write("\n");
-  process.stdout.write(
+  writeStdout("\n");
+  writeStdout(
     result.tip ?? "（没有可用的修复提示，请检查 launcher-core/corepack.mjs 的 buildTip）\n",
   );
-  process.stdout.write("\n");
+  writeStdout("\n");
   /* 探不到的时候，**这一份进程读到的 PATH** 就是唯一可核对的事实（ISSUE #2281）。
    * 反面现场：一份平台日志写着「（一个都没命中）」，而同一台机上 `where pnpm` /
    * `pnpm -v` / 本脚本重跑三次全部正常 —— 两句话都对，它们说的不是同一件事，
    * 日志里却没有任何一行能把它们分开。所以这里把原文、切出来的条目与
    * 「盘上有没有这个名字」一起打出来。 */
-  process.stdout.write(`${describePnpmProbe()}\n`);
-  process.stdout.write(
+  writeStdout(`${describePnpmProbe()}\n`);
+  writeStdout(
     [
       "自查入口：pnpm check:toolchain",
       "本脚本不修改任何全局状态（例外：spawn-error 一类会自动 corepack prepare 重建，并复核结果）。",
@@ -260,7 +261,7 @@ if (result.expected && !sameVersion(result.probe.version, result.expected)) {
         "（独立安装 / 另一个 corepack 副本）时，用到的就是它，与本目录的 package.json 无关。",
     );
     say("[INFO]", "启动器对此只 WARN、不阻断启动；要手动对齐：");
-    process.stdout.write(
+    writeStdout(
       `         corepack enable && corepack prepare pnpm@${result.expected} --activate\n`,
     );
   }
@@ -315,7 +316,7 @@ if (!declaredFloor) {
       "[INFO]",
       `越界会踩到的档：${floorVerdict.violated?.length ? floorVerdict.violated.join(" / ") : "（依赖侧未点名）"}。${next}`,
     );
-    process.stdout.write(
+    writeStdout(
       [
         "         [判据] 低版本 Node 上 `next dev` / `next build` 照常，",
         "                坏的是测试档（vitest / jsdom / msw 的下限都高于 next 自己的）。",
@@ -348,7 +349,7 @@ if (modules.healthy) {
     "[WARN]",
     `node_modules 未装或不完整（${modules.reasons.join("；")}）—— 启动器会在「完整依赖预检」拦下。`,
   );
-  process.stdout.write(
+  writeStdout(
     [
       "         [判据] 依赖**可装**：本仓库依赖全部来自公开 registry，无私有源；",
       "                无 node_modules 只表示「还没装」，不表示「本机跑不了门禁」。",
@@ -361,7 +362,7 @@ if (modules.healthy) {
   );
 }
 
-process.stdout.write(
+writeStdout(
   [
     "",
     "自查入口：pnpm check:toolchain",

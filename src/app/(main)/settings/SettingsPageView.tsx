@@ -164,6 +164,19 @@ export const SettingsPageView = ({
               </AlertAction>
             </Alert>
           )}
+
+          {/* 设置文件损坏：不静默回退默认，明确说出原因与坏文件副本。 */}
+          {c.settingsCorruptNotice && (
+            <Alert className="mb-4 flex items-start gap-3 px-4 py-2 text-sm" variant="danger">
+              <AlertDescription className="min-w-0 flex-1 text-sm wrap-break-word">
+                设置文件 data/app-settings.json 损坏：{c.settingsCorruptNotice.reason}。
+                {c.settingsCorruptNotice.backupFile
+                  ? `原件已另存为 ${c.settingsCorruptNotice.backupFile}。`
+                  : ""}
+                当前使用上次有效设置；重新保存会写回一份完整文件。
+              </AlertDescription>
+            </Alert>
+          )}
         </>
       }
       jumpSection={c.pendingJump}

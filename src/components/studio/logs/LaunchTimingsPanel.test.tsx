@@ -172,8 +172,7 @@ describe("启动耗时时间线面板（#4522）", () => {
       expect(screen.getByText("环境与工具链")).toBeInTheDocument();
     });
     const user = userEvent.setup();
-    /* `ui/dialog` 的内置关闭按钮可访问名是 sr-only 的 "Close"（基元自带，不改）。 */
-    await user.click(screen.getByRole("button", { name: "Close" }));
+    await user.click(screen.getByRole("button", { name: "关闭" }));
     /* base-ui 的 onOpenChange 第二参是事件详情（reason: "close-press"），只判首位。 */
     expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything());
   });

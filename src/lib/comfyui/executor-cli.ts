@@ -54,22 +54,20 @@ import {
 import { trace } from "./trace";
 import { COMFYUI_DEFAULT_PORT, LOOPBACK_HOST } from "../endpoints";
 import {
-  cliProcs,
   cliWarn,
   killCliTree,
   progressPersistWarned,
+  registerCliProc,
   resolveBaseFn,
   resolveTaskRepo,
+  unregisterCliProc,
   type TaskRepoForCli,
 } from "./executor-cli-deps";
 import { buildComfyCliRunArgs, cliWatchdogMs, sanitizeOutputNodeIds } from "./executor-cli-args";
 import { prepareCliWorkflow } from "./executor-cli-workflow";
 
 /** 一次执行的进程内进度：看门狗 / 收口 / 进程事件三者共享同一份状态。 */
-type CliRunState = {
-  promptId: string | null;
-  settled: boolean;
-};
+type CliRunState = { promptId: string | null; settled: boolean };
 
 function parseComfyTarget(base: string): { host: string; port: number } {
   let host = LOOPBACK_HOST;
@@ -194,7 +192,7 @@ function armCliWatchdog(params: {
     }
     runState.settled = true;
     killCliTree(taskId, child);
-    cliProcs.delete(taskId);
+    unregisterCliProc(taskId);
     fireAndForget(
       failTimeout(taskId, runState.promptId ?? "", "comfy-cli 执行超时（看门狗）"),
       (e) => {
@@ -288,7 +286,7 @@ function attachCliProcessExitHandlers(params: {
   const { child, guard, runState, stderrSink, stdoutParser, taskId } = params;
   child.on("close", (code) => {
     clearTimeout(guard);
-    cliProcs.delete(taskId);
+    unregisterCliProc(taskId);
     if (runState.settled) {
       return;
     }
@@ -336,7 +334,7 @@ function attachCliProcessExitHandlers(params: {
     }
     runState.settled = true;
     clearTimeout(guard);
-    cliProcs.delete(taskId);
+    unregisterCliProc(taskId);
     trace("cli", taskId, "进程启动失败", { error: err });
     log(taskId, "error", errorText(err, "comfy-cli 启动失败"));
     fireAndForget(
@@ -416,7 +414,7 @@ export async function executeViaComfyCli(job: Job) {
     windowsHide: true,
     stdio: ["ignore", "pipe", "pipe"],
   });
-  cliProcs.set(taskId, child);
+  registerCliProc(taskId, child);
   log(taskId, "info", `comfy-cli 进程已启动（pid=${child.pid ?? "?"}，等待 stdout…）`);
   trace("cli", taskId, `进程已启动 pid=${child.pid ?? "?"}`);
 
@@ -445,7 +443,7 @@ export async function executeViaComfyCli(job: Job) {
       }
       runState.settled = true;
       clearTimeout(guard);
-      cliProcs.delete(taskId);
+      unregisterCliProc(taskId);
       /* 临时工作流文件的生命周期到收口为止：comfy-cli 启动时读入，
        * 之后不再需要——所有收口路径（complete/fail/看门狗/进程退出）都汇聚到
        * 这一个 settle。best-effort：Windows 上句柄未放时会 EBUSY，残留交给

@@ -47,6 +47,8 @@
  *   node scripts/gates/check-app-version.cjs           # 检查（pre-commit / 按需召唤）
  *   node scripts/gates/check-app-version.cjs --report   # 只打印三处读数，不判失败
  */
+const { writeStdout } = require("../lib/gate.mjs");
+
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -166,10 +168,10 @@ function main() {
 
   if (REPORT_ONLY) {
     for (const r of reads) {
-      process.stdout.write(`  ${r.label}：${r.value}\n`);
+      writeStdout(`  ${r.label}：${r.value}\n`);
     }
     if (problems.length) {
-      process.stdout.write(`  （另有 ${problems.length} 处读不出/形态异常）\n`);
+      writeStdout(`  （另有 ${problems.length} 处读不出/形态异常）\n`);
     }
     return 0;
   }
@@ -187,7 +189,7 @@ function main() {
     return 1;
   }
 
-  process.stdout.write(
+  writeStdout(
     `  [ok] 版本号三处同步：${reads[0]?.value ?? "?"}（${reads.map((r) => r.label).join(" / ")}）\n`,
   );
   return 0;

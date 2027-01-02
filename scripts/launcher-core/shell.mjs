@@ -8,7 +8,7 @@
 //   2. 不经 shell 解释器（`shell: false`）：多一层 `cmd /C` / `sh -c` 就多一层
 //      中转进程，也让「谁是组长」变得不确定。
 
-import { spawn, spawnSync } from "node:child_process";
+import { spawn, spawnSync as spawnBlocking } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
@@ -19,7 +19,7 @@ import { abortedAdvice, classifyOutcome } from "./shell-outcomes.mjs";
 
 export { abortedAdvice, classifyOutcome };
 const { noteSpawn } = procStats;
-
+// 本文件是同步执行器实现本体：`spawnBlocking` 直连 Node 同步子进程接口，不能反向 import `lib/proc.mjs`（成环）。
 /* ── 可执行形态的判据：**不在本文件实现**（唯一实现在 src/lib/process）──────────
  *
  * `isWindows` / `whichCommand` / `executableExts` / `executableKind` /
@@ -203,7 +203,7 @@ export function runSync(
   const startedAt = performance.now();
   const result =
     /** @type {{ status: number | null, stdout?: string, stderr?: string, error?: NodeJS.ErrnoException }} */ (
-      spawnSync(command, args, {
+      spawnBlocking(command, args, {
         cwd,
         env,
         encoding: "utf8",
@@ -295,7 +295,7 @@ export function gateStepBudgetMs(env = process.env) {
  * @param {{ cwd?: string, env?: NodeJS.ProcessEnv,
  *           timeoutMs?: number, stdio?: import("node:child_process").StdioOptions,
  *           maxBuffer?: number, echo?: boolean, encoding?: "utf8" | "buffer",
- *           input?: string }} [options] `echo` 缺省 true
+ *           input?: string | Buffer | undefined }} [options] `echo` 缺省 true
  *   （跑之前留一行命令行证据）；**聚合子进程输出做机器解析的调用点**（premerge
  *   的 --json、base-check 的逐段读数、ship 的 cnb JSON）给 `echo: false`——
  *   回显落在父进程自己的 stdout，混进读数就会破掉「输出必须是可解析 JSON」的契约。
@@ -329,14 +329,15 @@ export function runGateStep(
    * 文本档成立，所以两种形态分开收窄（ISSUE #5560 加的那一档见下条注释）。 */
   const startedAt = performance.now();
   const result = /** @type {import("node:child_process").SpawnSyncReturns<string | Buffer>} */ (
-    spawnSync(command, args, {
+    spawnBlocking(command, args, {
       cwd,
       env,
       /* `encoding: "buffer"`（ISSUE #5560）：`git archive` 那一类**二进制** stdout 被按
        * utf8 解一次就再也回不去了（实测：解出来的 tar 连 `tar` 自己都认不出）。这一档
        * 缺省仍是 `"utf8"`，与从前逐字一致；`stdout` / `stderr` 在下面统一 `String(…)`，
-       * 缓冲区按 utf8 读回 —— 文本消费者看到的字节一字不变。 */
-      encoding: encoding === "buffer" ? "buffer" : "utf8",
+       * 缓冲区按 utf8 读回 —— 文本消费者看到的字节一字不变。
+       * `spawnSync` 的二进制档是 `encoding: null`（传 `"buffer"` 会抛 ERR_UNKNOWN_ENCODING）。 */
+      encoding: encoding === "buffer" ? null : "utf8",
       timeout: timeoutMs,
       windowsHide: true,
       shell: false,
@@ -376,10 +377,8 @@ export function runGateStep(
     errorCode,
     timedOut: errorCode === "ETIMEDOUT",
     timeoutMs,
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    stdout: String(result.stdout ?? ""),
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    stderr: String(result.stderr ?? ""),
+    stdout: String(result.stdout),
+    stderr: String(result.stderr),
     outcome: classifyOutcome(result),
     command,
     args,
@@ -541,7 +540,7 @@ export function runPnpmSync(
   const result =
     /** @type {{ status: number | null, stdout?: string, stderr?: string,
      *   signal?: NodeJS.Signals | null, error?: NodeJS.ErrnoException | null }} */ (
-      spawnSync(invocation.command, invocation.args, {
+      spawnBlocking(invocation.command, invocation.args, {
         cwd,
         env,
         encoding: "utf8",

@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 /**
  * `jsx-a11y` 的规则开关 ⇄ 判据 —— 规范见 docs/standards/06-无障碍访问-a11y.md §6.12。
- *
  * ── 立案现场：装了 39 条规则，只启用 6 条，而「装了没用」这件事没有判据 ────
  *
  * `eslint-plugin-jsx-a11y@6.10.2` **装着 39 条规则**，`eslint.config.js`（**历史**：当时经
@@ -85,10 +84,11 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { scriptArgs } = require("../lib/cli.mjs");
 
 const ROOT = path.resolve(__dirname, "../..");
 /** CLI 形态下的入参：只在 `require.main === module` 那一支被读（见文件尾）。 */
-const CLI_ARGS = parseArgs(process.argv.slice(2));
+const CLI_ARGS = parseArgs(scriptArgs());
 
 /** #2777 PR-B：jsx-a11y 规则的**生效面**已切到 oxlint 判决配置（#3157 起它是唯一判决面）。 */
 const OXLINT_CONFIG = path.join(ROOT, "oxlint.parity.config.mjs");

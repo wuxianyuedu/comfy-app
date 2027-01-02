@@ -1,9 +1,12 @@
-import { NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 
+import { rejectUnguardedSideEffectRead } from "~/server/lib/read-side-effect-guard";
+import { cacheJson } from "~/lib/server-cache";
 import {
   RECOMPILE_ROOTS,
   RESTART_ROOTS,
-  diffGroup,
+  compareGroup,
+  scanGroup,
   type GroupFingerprints,
 } from "~/lib/shell/update-check-scan.server";
 
@@ -14,6 +17,16 @@ import {
 
 const REPO_ROOT = process.cwd();
 
+/** 指纹缓存的窗口（毫秒）：扫描成本随 `src-tauri/` 的规模增长，同一窗口内多次
+ *  请求（多开页签 / 手动「立即检测」与轮询撞在一起）只扫一次、其余共享同一次扫描。
+ *  窗口取得比轮询间隔（30s）短一个量级 —— 用户改完文件点「立即检测」等不到 3s 就
+ *  看到新结论，而 3s 之内的并发请求不再各自扫一遍全仓。 */
+const SCAN_CACHE_MS = 3000;
+
+/** 指纹缓存的键（常量：缓存的是「此刻这棵树的指纹」，与基线无关 —— 基线在下方
+ *  模块级单例里，两个东西的生命周期不同，不能混成一个键）。 */
+const SCAN_CACHE_KEY = "update-check:scan";
+
 /**
  * 模块级基线：首次被请求时定格为「当前文件状态」，此后任何一次改动都相对
  * 它判定（近似 dev server 启动时刻的快照，dev server 重启后基线自然重置）。
@@ -23,12 +36,35 @@ let baseline: {
   restart: GroupFingerprints;
 } | null = null;
 
-export async function GET() {
+/** 扫一次全仓指纹（经缓存 + 单飞）：并发未命中只扫一遍，别的调用方共享这次扫描。 */
+async function scanNow(): Promise<{ recompile: GroupFingerprints; restart: GroupFingerprints }> {
+  return await cacheJson(SCAN_CACHE_KEY, SCAN_CACHE_MS, async () => {
+    const [restart, recompile] = await Promise.all([
+      scanGroup(RESTART_ROOTS, REPO_ROOT),
+      scanGroup(RECOMPILE_ROOTS, REPO_ROOT),
+    ]);
+    return { recompile, restart };
+  });
+}
+
+export async function GET(req: NextRequest) {
+  /* 本端点刻意不挂鉴权（本机单用户形态下 `requireRequestUser` 本来也只回落到演示用户，
+   * 不构成边界，见 PRODUCTION-GAPS 的「`/api/update-check` 无鉴权」那条定性）。但它的
+   * GET 有重副作用（扫全仓指纹），所以那道防跨站 / 压测的闸照挂。 */
+
+  /* 这道闸（跨站 / 非回环 → 限流）：本端点的 GET 每次要对 RESTART_ROOTS /
+   * RECOMPILE_ROOTS 做文件指纹扫描（成本随仓库规模增长）。无 Origin 的 `<img>` /
+   * 导航形态绕得过写端点那套同源判据，所以这里另走重副作用读端点的闸
+   * （10s / 30 次：前端 30s 一拍的轮询 + 手动「立即检测」，预算只挡压测不挡界面）。 */
+  const blocked = rejectUnguardedSideEffectRead(req, "update-check", 30);
+  if (blocked !== null) {
+    return blocked;
+  }
+
   const currentBaseline = baseline;
-  const [restart, recompile] = await Promise.all([
-    diffGroup(RESTART_ROOTS, currentBaseline?.restart, REPO_ROOT),
-    diffGroup(RECOMPILE_ROOTS, currentBaseline?.recompile, REPO_ROOT),
-  ]);
+  const current = await scanNow();
+  const restart = compareGroup(current.restart, currentBaseline?.restart);
+  const recompile = compareGroup(current.recompile, currentBaseline?.recompile);
   const groups = [
     {
       key: "restart",
@@ -49,8 +85,8 @@ export async function GET() {
   // 尚未有基线时（首次请求）先定格基线，本次不当作「检测到更新」。
   if (!currentBaseline) {
     baseline = {
-      recompile: recompile.current,
-      restart: restart.current,
+      recompile: current.recompile,
+      restart: current.restart,
     };
   }
 

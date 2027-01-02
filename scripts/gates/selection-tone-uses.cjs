@@ -47,9 +47,10 @@ const {
 } = require("./gate-scan-read.cjs");
 const { gateFail, gatePass, indentItems } = require("../ci/ci-log.mjs");
 const { stripComments } = require("../../tests/helpers/strip-comments.ts");
+const { scriptArgs } = require("../lib/cli.mjs");
 
 const ROOT = process.cwd();
-const ARGS = new Set(process.argv.slice(2));
+const ARGS = new Set(scriptArgs());
 const REPORT_ONLY = ARGS.has("--report");
 const STAGED = ARGS.has("--staged");
 const TAG = "[selection-tone]";
@@ -104,7 +105,7 @@ const TONE_ALLOW = new Set([
   "src/components/studio/logs/TaskLogTimeline.tsx",
   "src/components/studio/logs/log-row-style.ts",
   "src/components/studio/project-canvas/CanvasNode/SelectedToolbar.tsx",
-  "src/components/studio/project-canvas/ContentAssetNode.tsx",
+  "src/components/studio/project-canvas/ContentAssetMediaPreview.tsx",
   "src/components/studio/project-canvas/StepLogRow.tsx",
   "src/components/studio/project-home/ProjectHomeStatus.tsx",
   "src/components/studio/workflow-editor/WorkflowEditorCanvasOverlays.tsx",

@@ -15,6 +15,8 @@ import { createWriteStream, mkdirSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const LOG_DIR = path.join(ROOT, "log", "current", "dev");
@@ -70,7 +72,7 @@ export function usageFor(argv) {
 function main() {
   /* 用法契约（ISSUE #6377）：--help / 不认识的参数退 2，不拉起任何子进程 ——
    * 这里的缺省动作是「启动整套 dev server + db-sync」，静默吞旗标的代价比只读工具大。 */
-  const reject = usageFor(process.argv.slice(2));
+  const reject = usageFor(scriptArgs());
   if (reject) {
     process.stderr.write(`${reject.message}\n`);
     return reject.code;
@@ -112,7 +114,7 @@ function main() {
 
   child.on("exit", (code, signal) => {
     out.end(() => {
-      process.stdout.write(`[dev:log] 日志：${path.relative(ROOT, file)}\n`);
+      writeStdout(`[dev:log] 日志：${path.relative(ROOT, file)}\n`);
       process.exit(code ?? (signal ? 1 : 0));
     });
   });

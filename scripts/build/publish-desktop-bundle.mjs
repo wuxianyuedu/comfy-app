@@ -53,6 +53,8 @@ import { runContext } from "../ci/ci-daily-build.mjs";
 import { ARTIFACT_ROOT_ENV, resolveArtifactRoot } from "../ci/ci-cache-slot.mjs";
 import { hasRoomForSlot } from "../ci/ci-slot-apply.mjs";
 import { runGateStep, runPnpmSync } from "../launcher-core/shell.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const HERE = import.meta.dirname;
 const ROOT = path.resolve(HERE, "..", "..");
@@ -248,7 +250,7 @@ export function planRotation(releases, keep, log = () => {}) {
  */
 function resolvePlan(io = {}) {
   const {
-    argv = process.argv.slice(2),
+    argv = scriptArgs(),
     cwd = ROOT,
     env = process.env,
     runGit = (args) => {
@@ -321,7 +323,7 @@ function spawnSyncGit(args, cwd) {
  * @returns {number} 0 成功 / 1 失败 / 2 没有结论
  */
 export function main(io = {}) {
-  const log = io.log ?? ((line) => process.stdout.write(`${line}\n`));
+  const log = io.log ?? ((line) => writeStdout(`${line}\n`));
   const plan = resolvePlan(io);
   log(`[发布] 发布根：${plan.root ?? "取不到"}（来源：${plan.rootFrom}）`);
   if (!plan.root) {

@@ -1,5 +1,8 @@
 /**
  * `pnpm doc:stale-scan` 的降噪契约：路径候选只收真路径形态、分三档、按文件聚合且带上限。
+ *
+ * 最后一组钉 `scanDocRows`：它是「巡检摘要」与 `pnpm doc:check` 的 `checkDocStalePaths`
+ * **共用**的扫描面（候选怎么抽、怎么分档），两处各写一份扫描循环早晚分叉（§12.12）。
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -15,6 +18,7 @@ import {
   isHistoricalDoc,
   pathTokenOf,
   resolvesSuffix,
+  scanDocRows,
   summarize,
 } from "../scripts/docs/doc-stale-scan.mjs";
 
@@ -229,5 +233,75 @@ describe("summarize", () => {
     expect(capped.left.stale).toBe(2);
     expect(capped.pending).toHaveLength(1);
     expect(capped.left.pending).toBe(0);
+  });
+});
+
+describe("scanDocRows（巡检与 doc:check 硬门槛共用一份分档）", () => {
+  /** @returns {{root: string, cleanup: () => void}} */
+  function fixture() {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "doc-stale-rows-"));
+    fs.mkdirSync(path.join(root, "src/lib"), { recursive: true });
+    fs.writeFileSync(path.join(root, "src/lib/keep.ts"), "");
+    fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({ dependencies: {} }));
+    fs.writeFileSync(path.join(root, ".gitignore"), "");
+    return {
+      root,
+      cleanup: () => {
+        fs.rmSync(root, { recursive: true, force: true });
+      },
+    };
+  }
+
+  it("在树 / 免判 / 确定过期三档逐候选给出，行号与语境取自文档本身", () => {
+    const { root, cleanup } = fixture();
+    try {
+      const index = buildIndex(root);
+      const rows = scanDocRows(
+        [
+          {
+            rel: "docs/x.md",
+            text: [
+              "# 标题",
+              "",
+              "落点 `src/lib/keep.ts`（在树）与 `src/lib/gone.ts`（查不到）。",
+              "",
+              "`scripts/removed.mjs` 已删除，那句是历史叙述。",
+            ].join("\n"),
+          },
+        ],
+        { kind: "path", index },
+      );
+      expect(rows.map((r) => `${r.line}:${r.token}:${r.verdict}`)).toEqual([
+        "3:src/lib/keep.ts:ok",
+        "3:src/lib/gone.ts:stale",
+        "5:scripts/removed.mjs:skip",
+      ]);
+      expect(rows[1]?.file).toBe("docs/x.md");
+      expect(rows[1]?.context).toContain("查不到");
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("历史归档文档里的过期路径归免判（`docs/superpowers/**` 是设计归档）", () => {
+    const { root, cleanup } = fixture();
+    try {
+      const index = buildIndex(root);
+      const rows = scanDocRows(
+        [{ rel: "docs/superpowers/specs/2026-01-01-x.md", text: "落点 `src/lib/gone.ts`。" }],
+        { kind: "path", index },
+      );
+      expect(rows[0]?.verdict).toBe("skip");
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("command 档只把真命令语境的未知脚本记为确定过期", () => {
+    const rows = scanDocRows(
+      [{ rel: "docs/x.md", text: "跑 `pnpm logs` 与说明文字里的 pnpm shim。" }],
+      { kind: "command", scripts: new Set(["logs"]) },
+    );
+    expect(rows.map((r) => r.verdict)).toEqual(["ok"]);
   });
 });

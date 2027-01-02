@@ -22,6 +22,8 @@ import {
   visibleMaterialScopes,
   type MaterialItem,
 } from "~/lib/media/materials";
+import { stemOfPath } from "~/lib/media/mime-ext";
+import { validateUploadedFile } from "~/lib/media/upload-validation";
 import { rejectUnguardedWrite } from "~/server/lib/rest-write-guard";
 import { moveToTrash } from "~/lib/trash/trash-store.server";
 
@@ -35,7 +37,6 @@ const ALLOWED_MIME = new Set([
   "image/gif",
   "image/bmp",
   "image/avif",
-  "image/svg+xml",
   "video/mp4",
   "video/webm",
   "video/quicktime",
@@ -62,6 +63,7 @@ const ALLOWED_MIME = new Set([
   "application/zip",
 ]);
 const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
+const BLOCKED_UPLOAD_EXT = /\.(?:svgz?|html?|xhtml|xml|js|mjs|cjs)$/i;
 
 /* 鉴权在每个 handler 里各一次 `requireRequestUser()`（要拿到 user.id 做归属判定）。
  * 归属判据不在本文件里写第二份 —— 吃 `~/lib/media/materials` 的
@@ -152,6 +154,9 @@ async function validateUpload(form: FormData, userId: string): Promise<Validated
   }
   if (!ALLOWED_MIME.has(file.type)) {
     return badRequest("不支持的文件类型（仅限图片 / 视频 / 音频 / 文档）");
+  }
+  if (BLOCKED_UPLOAD_EXT.test(file.name)) {
+    return badRequest("不支持的文件类型（出于安全原因，SVG/HTML 等主动内容不可上传）");
   }
   if (file.size > MAX_UPLOAD_BYTES) {
     return badRequest("文件大小不能超过 100MB");
@@ -254,10 +259,22 @@ export async function POST(req: NextRequest) {
     }
     const { file, folder, scope } = validated;
 
-    const safeName = sanitizeFileName(file.name);
-    if (safeName === null || safeName === "") {
+    const buf = Buffer.from(await file.arrayBuffer());
+    const validation = validateUploadedFile({
+      allowedMime: ALLOWED_MIME,
+      bytes: buf,
+      declaredMime: file.type,
+      fileName: file.name,
+    });
+    if (!validation.ok) {
+      return badRequest(validation.reason);
+    }
+    /* 落盘名只保留清理后的主文件名，后缀由已校验的 MIME 推导，不采用客户端后缀。 */
+    const safeStem = sanitizeFileName(stemOfPath(file.name));
+    if (safeStem === null || safeStem === "") {
       return badRequest("文件名不合法");
     }
+    const safeName = `${safeStem}.${validation.ext}`;
 
     const dir = folderDir(scope, folder);
     if (dir === null || dir === "") {
@@ -265,7 +282,6 @@ export async function POST(req: NextRequest) {
     }
     await fs.mkdir(dir, { recursive: true });
 
-    const buf = Buffer.from(await file.arrayBuffer());
     const finalName = await writeUniqueMaterial(dir, safeName, buf);
 
     return NextResponse.json({

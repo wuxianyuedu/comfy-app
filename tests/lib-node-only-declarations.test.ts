@@ -174,6 +174,11 @@ const PURE_NODE_HOSTS = [
   // 可覆盖）。只有 `node:fs`/`node:path` 的 value import；消费方是 reaper（Next 侧与
   // 宿主侧经 tsx 双宿主加载），加 `server-only` 会让宿主侧加载即 throw，按第三类登记。
   "src/lib/comfyui/host-heartbeat.ts",
+  // cli-procs-ledger.ts：在飞 comfy-cli 子进程的**跨进程账本**（宿主写、监督者读，
+  // 宿主崩溃后监督者照单回收那批已被 init 收养的子进程）。只有 `node:fs`/`node:path`
+  // 的 value import；被 `executor-cli-deps.ts`（同为第三类）静态引，宿主经 tsx 加载
+  // 执行链时连带加载本模块 —— 加 `server-only` 会让那条宿主路径加载即 throw，按第三类登记。
+  "src/lib/comfyui/cli-procs-ledger.ts",
   // object-info-disk-cache.ts：object_info 的两层磁盘缓存（编译期基线 + 本机
   // data/ 快照，离线时 COMBO 候选兜底）。只有 `node:fs`/`node:path` 的 value
   // import + 一条对 raw.ts 的 **type** import（运行期 erased）；消费方是

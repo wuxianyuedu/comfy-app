@@ -61,6 +61,7 @@ import { runGateStep } from "../launcher-core/shell.mjs";
 
 import { changedFilesForBaseRef } from "../lib/changed-scope.mjs";
 import { intentionalEmptyCommit } from "../platform/intentional-empty-commit.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
 
 const HERE = import.meta.dirname;
 const ROOT = path.resolve(HERE, "..", "..");
@@ -251,7 +252,7 @@ export function resolveFace(argv, { readStaged = stagedFiles } = {}) {
  * @param {string[]} [argv]
  * @returns {number} 退出码（0 绿 / 1 红 / 2 没跑起来）
  */
-export function main(argv = process.argv.slice(2)) {
+export function main(argv = scriptArgs()) {
   const face = resolveFace(argv);
   if (!face.ok) {
     console.error(

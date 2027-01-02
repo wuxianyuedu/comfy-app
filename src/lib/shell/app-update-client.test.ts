@@ -160,6 +160,9 @@ describe("downloadAndInstallUpdate", () => {
     withShell(true);
     const invoke = vi.fn().mockResolvedValue(undefined);
     vi.doMock("@tauri-apps/api/core", () => ({ invoke }));
+    vi.doMock("@tauri-apps/api/app", () => ({
+      getVersion: vi.fn().mockResolvedValue("1.0.0"),
+    }));
     const updateObj = {
       version: "2.0.0",
       currentVersion: "1.0.0",

@@ -26,6 +26,7 @@ import { hasFlag, isMainModule, scriptArgs } from "../lib/cli.mjs";
 import { repoRoot } from "../lib/git.mjs";
 import { readJsonFile } from "../lib/json.mjs";
 import { runCommand } from "../lib/proc.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const ROOT = repoRoot(import.meta.dirname);
 const SRC_TAURI = path.join(ROOT, "src-tauri");
@@ -228,7 +229,7 @@ function formatLine(summary) {
 function main() {
   const argv = scriptArgs();
   if (hasFlag(argv, "--help") || hasFlag(argv, "-h")) {
-    process.stdout.write(
+    writeStdout(
       "用法：node scripts/gates/rust-coverage.mjs [--update]\n" +
         "  需要 cargo-llvm-cov 与 llvm-tools-preview；基线在 scripts/gates/.rust-coverage-baseline.json\n",
     );

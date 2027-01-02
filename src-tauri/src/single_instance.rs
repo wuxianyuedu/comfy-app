@@ -3,9 +3,10 @@
 //! 为什么不用 tauri-plugin-single-instance：它的互斥量 / 消息窗口名取自**编译期**
 //! identifier（com.comfyapp.desktop），是全机共享的——同一项目检出两份并行开发时，
 //! 后启动的壳会把「已有实例」信号发给**另一份检出**的壳然后自己退出，永远起不来。
-//! 这里把身份锚点换成「本检出」（COMFYAPP_PROJECT_ROOT，缺省 tauri dev 下的
-//! cwd 父目录）：互斥量与焦点事件名都带检出哈希，单实例语义按检出隔离——
-//! 同检出二次启动 → 唤起已有窗口；不同检出 → 各自独立运行。
+//! 这里把身份锚点换成「本检出」（开发态取 COMFYAPP_PROJECT_ROOT 或 exe 向上定位的
+//! 项目根；安装态固定取 exe 所在安装目录，绝不退回 cwd）：互斥量与焦点事件名都带
+//! 身份哈希，单实例语义按检出 / 安装目录隔离——同一实例二次启动 → 唤起已有窗口；
+//! 不同检出或不同安装目录 → 各自独立运行。
 //!
 //! 端口解析与本模块同源（同一身份锚点）：与 scripts/app-port.mjs（Node）、
 //! scripts/app-port.ps1（PowerShell）、scripts/app_port.py（Python）是同一
@@ -25,6 +26,9 @@
 //! 因此壳与 Node 侧读**同一处、同一优先级**，上游显式注入（`COMFYAPP_PORT`
 //! 环境变量）仍然最权威。
 
+use std::path::Path;
+#[cfg(not(windows))]
+use std::path::PathBuf;
 use std::sync::OnceLock;
 
 use tauri::Manager;
@@ -44,24 +48,60 @@ use windows::Win32::System::Threading::{
     INFINITE,
 };
 
-/// POSIX 侧的单实例判据：检出内的锁文件（内容 = 持有者 PID）。
-///
-/// 为什么不用 `flock`：它的锁随**文件描述符**存活，而本壳在启动早期判定、
-/// 之后要长期持有——一旦 fd 被 fork 出的子进程继承或意外关闭，锁会静默失效。
-/// 改成「写 PID + 存活性探测」后，判据是**可读的**：崩了留下的锁文件会被
-/// `proc_alive()` 判定为陈旧并覆盖，用户也能一眼看懂锁里是谁。
+/// POSIX 侧的单实例锁文件路径：按身份哈希命名，开发检出落 `<检出>/run/`，
+/// 安装态落系统临时目录。互斥由 `flock` 原子持有，文件内容只写诊断信息。
 #[cfg(not(windows))]
-fn lock_file_path(project_root: &str) -> std::path::PathBuf {
-    let root = if project_root.trim().is_empty() {
-        std::env::temp_dir().join("comfyapp-shell")
-    } else {
-        std::path::PathBuf::from(project_root)
-    };
+fn lock_file_path(identity_root: &str) -> PathBuf {
     let name = format!(
         "shell-{:08x}.pid",
-        fnv1a32(normalize_root_for_port(&root.to_string_lossy()).as_bytes())
+        fnv1a32(normalize_root_for_port(identity_root).as_bytes())
     );
-    root.join("run").join(name)
+    // 开发检出仍把锁放在 `<检出>/run/`；安装态没有项目根，且安装目录可能只读，
+    // 锁文件统一落系统临时目录，文件名仍由稳定安装目录哈希派生（跨 cwd 一致）。
+    if crate::shell_launch::orchestrator_script(identity_root).is_some() {
+        PathBuf::from(identity_root).join("run").join(name)
+    } else {
+        std::env::temp_dir().join("comfyapp-shell").join(name)
+    }
+}
+
+/// 是否是「安装态 / 免安装版」的 standalone 载荷布局：exe 同目录带 `static/server.js`
+///（NSIS / MSI 安装目录与 portable zip 都按这份布局落盘）。
+pub(crate) fn installed_standalone_layout(exe_dir: &Path) -> bool {
+    exe_dir.join("static").join("server.js").is_file()
+}
+
+/// 当前进程是否运行在安装态 standalone 布局下（与项目根 / cwd 无关）。
+/* release-only 使用者：`ensure_launch_mode` 的 release 分支；debug 版本不引用它。 */
+#[cfg_attr(debug_assertions, allow(dead_code))]
+pub fn is_installed_standalone_layout() -> bool {
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(installed_standalone_layout))
+        .unwrap_or(false)
+}
+
+/// 单实例身份锚点的纯判据：安装态固定取 exe 所在目录（忽略外部注入的项目根与 cwd），
+/// 开发态优先外部注入的检出根，其次 exe 所在目录。
+fn identity_root_from(env_root: Option<&str>, exe_path: Option<&Path>) -> String {
+    if let Some(exe) = exe_path {
+        if let Some(dir) = exe.parent() {
+            if installed_standalone_layout(dir) {
+                return dir.to_string_lossy().to_string();
+            }
+        }
+    }
+    if let Some(root) = env_root {
+        if !root.trim().is_empty() {
+            return root.to_string();
+        }
+    }
+    if let Some(exe) = exe_path {
+        if let Some(dir) = exe.parent() {
+            return dir.to_string_lossy().to_string();
+        }
+    }
+    String::new()
 }
 
 /// HANDLE 是裸指针包装，非 Send/Sync；跨 OnceLock / 线程传递用 isize 中转
@@ -85,30 +125,25 @@ static FOCUS_EVENT: OnceLock<isize> = OnceLock::new();
 ///
 /// 记录的是**首次启动判定之后**的结论——`another_instance_running()` 在首实例
 /// 分支里置 false、在二次启动分支里置 true，`spawn_focus_waiter()` 据此决定
-/// 要不要起等待线程（POSIX 没有内核事件对象，改由下一次启动**直接**把信号
-/// 打给首实例的 PID）。
+/// 要不要起等待线程（POSIX 没有内核事件对象，二次启动经 Unix socket 请求唤起）。
 #[cfg(not(windows))]
 static FOCUS_REQUESTED: OnceLock<bool> = OnceLock::new();
 
-/// 单实例 / 端口推导共用的身份锚点：本检出的绝对路径。
-/// 优先 COMFYAPP_PROJECT_ROOT（启动器注入）；tauri dev 下壳的 cwd 是
-/// src-tauri，取其父目录；再取不到退回当前目录。
+/// 测试注入面：与 `identity_root_from` 同一判据，供 lib.rs 安装目录布局用例复核。
+#[cfg(test)]
+pub(crate) fn identity_root_from_for_tests(
+    env_root: Option<&str>,
+    exe_path: Option<&Path>,
+) -> String {
+    identity_root_from(env_root, exe_path)
+}
+
+/// 单实例 / 端口推导共用的身份锚点：开发态是本检出的绝对路径，安装态是稳定的
+/// 安装目录（exe 所在目录）。绝不依赖当前工作目录（不同启动方式 cwd 可能不同）。
 fn identity_root() -> String {
-    if let Ok(root) = std::env::var("COMFYAPP_PROJECT_ROOT") {
-        if !root.trim().is_empty() {
-            return root;
-        }
-    }
-    if let Ok(cwd) = std::env::current_dir() {
-        let cwd = cwd.to_string_lossy().to_string();
-        if cwd.to_ascii_lowercase().ends_with("\\src-tauri") {
-            if let Some(parent) = std::path::Path::new(&cwd).parent() {
-                return parent.to_string_lossy().to_string();
-            }
-        }
-        return cwd;
-    }
-    String::new()
+    let env_root = std::env::var("COMFYAPP_PROJECT_ROOT").ok();
+    let exe = std::env::current_exe().ok();
+    identity_root_from(env_root.as_deref(), exe.as_deref())
 }
 
 /// 从一段 `.env` 文本里取单个变量的值（本模块需要的**最小**子集，不引 dotenv）。
@@ -362,65 +397,148 @@ pub fn spawn_focus_waiter(app: tauri::AppHandle) {
 
 // ── POSIX（Linux / macOS）实现 ──────────────────────────────────────────────
 //
-// Windows 侧用「具名互斥量 + 事件对象」，POSIX 没有等价的内核对象可用
-// （命名信号量要 -lrt、共享内存要 tmpfile 语义，且都需要在崩溃时保证清理），
-// 因此改为**检出内锁文件**：内容 = 首实例 PID。
+// Windows 侧用「具名互斥量 + 事件对象」；POSIX 侧用内核 `flock` 锁文件保证
+// 互斥，用同身份命名的 Unix domain socket 传递「唤起前台」请求。
 //
-// 二次启动的处理是「读完 PID → 给首实例发唤起信号 → 自己退出」：
-// 信号用 SIGUSR1（POSIX 保留给应用自定义），首实例在 setup 阶段起的等待线程
-// 收到后把窗口带到前台——与 Windows 的事件对象同一语义，只是通道换成信号。
-// 拿不到 PID / 进程已死时**不拦截启动**（宁可极端情况下双开，也不把启动挡死，
-// 与 Windows 侧「互斥量创建失败不拦截」同一取向）。
+// 为什么不用 PID 文件 + `kill(pid, 0)`：先读后写的 PID 锁没有原子性，两个进程
+// 可以同时判自己是首实例；崩溃残留的 PID 还可能被系统复用于无关进程，向其发
+// `SIGUSR1` 会按默认处置终止那个进程。`flock` 由内核随文件描述符生命周期自动
+// 释放（进程崩溃 / 被 SIGKILL 都会释放），不存在陈旧锁与 PID 复用问题；锁文件
+// 内容只写诊断信息。`SIGUSR1` 处理器在 setup 前未安装时，二次启动会直接杀掉首
+// 实例，因此焦点请求改走 socket，首实例在判首实例时即开始监听，不依赖信号处置。
 
-/// 进程是否还活着（`kill(pid, 0)` 只做权限与存在性检查，不发信号）。
+/// POSIX 单实例锁文件：`flock(LOCK_EX | LOCK_NB)` 持有；拿到锁即首实例。
 #[cfg(not(windows))]
-fn proc_alive(pid: i32) -> bool {
-    if pid <= 0 {
+fn try_acquire_instance_lock(path: &Path) -> std::io::Result<std::fs::File> {
+    use std::os::unix::io::AsRawFd;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .read(true)
+        .write(true)
+        .truncate(false)
+        .open(path)?;
+    loop {
+        let rc = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
+        if rc == 0 {
+            return Ok(file);
+        }
+        let error = std::io::Error::last_os_error();
+        if error.kind() == std::io::ErrorKind::Interrupted {
+            continue;
+        }
+        return Err(error);
+    }
+}
+
+#[cfg(not(windows))]
+fn is_lock_contention(error: &std::io::Error) -> bool {
+    error.kind() == std::io::ErrorKind::WouldBlock
+}
+
+/// 锁文件只写持有者诊断信息（PID / exe），不参与互斥判定。
+#[cfg(not(windows))]
+fn write_lock_owner(file: &mut std::fs::File) {
+    use std::io::{Seek, SeekFrom, Write};
+    let exe = std::env::current_exe()
+        .map(|path| path.display().to_string())
+        .unwrap_or_default();
+    let _ = file.set_len(0);
+    let _ = file.seek(SeekFrom::Start(0));
+    let _ = writeln!(file, "pid={}\nexe={}", std::process::id(), exe);
+    let _ = file.flush();
+}
+
+/// 与锁文件同目录、同身份哈希的焦点请求 socket 路径。
+#[cfg(not(windows))]
+fn socket_path_for(lock_path: &Path) -> PathBuf {
+    lock_path.with_extension("sock")
+}
+
+/// 首实例在 `another_instance_running()` 时即开始监听唤起请求，早于 setup 与窗口创建。
+#[cfg(not(windows))]
+fn start_focus_listener(socket_path: &Path) {
+    if let Some(dir) = socket_path.parent() {
+        if let Err(e) = std::fs::create_dir_all(dir) {
+            log::warn!(
+                "[ComfyAPP] single-instance focus socket dir unavailable: {:?} ({})",
+                dir,
+                e
+            );
+            return;
+        }
+    }
+    let _ = std::fs::remove_file(socket_path);
+    match std::os::unix::net::UnixListener::bind(socket_path) {
+        Ok(listener) => {
+            std::thread::spawn(move || {
+                for stream in listener.incoming() {
+                    if stream.is_ok() {
+                        FOCUS_FLAG.store(true, std::sync::atomic::Ordering::SeqCst);
+                    }
+                }
+            });
+        }
+        Err(e) => log::warn!(
+            "[ComfyAPP] single-instance focus socket unavailable: {:?} ({})",
+            socket_path,
+            e
+        ),
+    }
+}
+
+/// 向首实例发送唤起请求；带有限重试以覆盖首实例刚拿锁、尚未 bind 完成的窗口。
+/// 发送失败不改变「已有实例在跑」的结论，只影响能否提醒它。
+#[cfg(not(windows))]
+fn request_focus(socket_path: &Path) -> bool {
+    let mut stream = None;
+    for attempt in 0..20 {
+        match std::os::unix::net::UnixStream::connect(socket_path) {
+            Ok(connected) => {
+                stream = Some(connected);
+                break;
+            }
+            Err(_) if attempt < 19 => {
+                std::thread::sleep(std::time::Duration::from_millis(25));
+            }
+            Err(_) => break,
+        }
+    }
+    let Some(mut stream) = stream else {
         return false;
-    }
-    unsafe {
-        libc::kill(pid, 0) == 0
-            || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)
-    }
+    };
+    use std::io::Write;
+    let _ = stream.write_all(b"focus\n");
+    let _ = stream.flush();
+    true
 }
 
-/// 读锁文件里的持有者 PID（缺失 / 损坏返回 None）。
+/// 锁 fd 必须在进程存活期间一直持有（`flock` 随 fd 关闭释放）。
 #[cfg(not(windows))]
-fn read_lock_pid(path: &std::path::Path) -> Option<i32> {
-    std::fs::read_to_string(path)
-        .ok()?
-        .trim()
-        .parse::<i32>()
-        .ok()
-}
+static INSTANCE_LOCK: OnceLock<std::fs::File> = OnceLock::new();
 
-/// POSIX 单实例判定：返回 true = 本检出已有壳在跑（已请它把窗口带到前台）。
+/// POSIX 单实例判定：返回 true = 本实例已有壳在跑（已请它把窗口带到前台）。
 #[cfg(not(windows))]
 pub fn another_instance_running() -> bool {
     let path = lock_file_path(&identity_root());
-    if let Some(dir) = path.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
-    if let Some(existing) = read_lock_pid(&path) {
-        if existing != std::process::id() as i32 && proc_alive(existing) {
-            // 已有实例：请它把窗口带到前台，本次启动随即退出（不建窗口）。
-            // 信号失败不改变结论——「实例在跑」这个事实与「能不能提醒到它」无关，
-            // 重要的是本次不要叠加第二个窗口。
-            unsafe {
-                libc::kill(existing, libc::SIGUSR1);
-            }
-            let _ = FOCUS_REQUESTED.set(true);
-            return true;
-        }
-        // 陈旧锁（上次崩溃 / 被 SIGKILL 留下的）：覆盖之，不阻塞启动。
-    }
-    match std::fs::write(&path, std::process::id().to_string()) {
-        Ok(()) => {
+    match try_acquire_instance_lock(&path) {
+        Ok(mut file) => {
+            write_lock_owner(&mut file);
+            let _ = INSTANCE_LOCK.set(file);
             let _ = FOCUS_REQUESTED.set(false);
+            start_focus_listener(&socket_path_for(&path));
             false
         }
+        Err(e) if is_lock_contention(&e) => {
+            // 已有实例：请求唤起后本次启动退出（不建窗口）；socket 不可达也不影响单实例结论。
+            request_focus(&socket_path_for(&path));
+            let _ = FOCUS_REQUESTED.set(true);
+            true
+        }
         Err(e) => {
-            // 写不进去（只读检出 / 权限）：单实例保护失效，但绝不把启动挡死。
+            // 锁打不开 / 不可写（只读目录、权限）：单实例保护失效，但绝不把启动挡死。
             log::warn!(
                 "[ComfyAPP] single-instance lock not writable: {:?} ({})",
                 path,
@@ -432,7 +550,7 @@ pub fn another_instance_running() -> bool {
     }
 }
 
-/// POSIX：等待「唤起前台」信号（SIGUSR1），收到后把主窗口带到前台。
+/// POSIX：等待「唤起前台」请求，收到后把主窗口带到前台。
 /// 与 Windows 侧的 focus 事件等待线程同语义、同判据（启动期不抢，二次启动必给）。
 #[cfg(not(windows))]
 pub fn spawn_focus_waiter(app: tauri::AppHandle) {
@@ -442,12 +560,10 @@ pub fn spawn_focus_waiter(app: tauri::AppHandle) {
     }
     let waiter = std::sync::Arc::new(app);
     std::thread::spawn(move || {
-        // 用 signal-hook 之外的零依赖做法：阻塞等待信号需要 unsafe 的 sigwait，
-        // 这里改用「轮询唤起标记」——信号处理器只置位，线程负责落地。
-        // 轮询而非阻塞的原因：信号处理器里不能调 tauri API（非异步信号安全），
-        // 而 crossbeam 等通道会引入新依赖；100ms 粒度的可见延迟对「唤醒窗口」足够。
-        // #2192：这一处是 poll_clock 的**常驻形**（`forever`，无预算）—— 它等的
-        // 是进程内标记、不是外部状态就绪，永不过期，也不退避（可见延迟就是它的间隔）。
+        // 监听线程只置位标记，这里轮询消费并调 tauri API（不能在线程回调里直接动窗口
+        // 状态，统一回到主线程执行）；100ms 粒度的可见延迟对「唤醒窗口」足够。
+        // 这一处是 poll_clock 的**常驻形**（`forever`，无预算）—— 它等的是进程内
+        // 标记、不是外部状态就绪，永不过期，也不退避（可见延迟就是它的间隔）。
         let mut clock =
             crate::poll_clock::PollClock::forever(std::time::Duration::from_millis(100));
         loop {
@@ -465,28 +581,11 @@ pub fn spawn_focus_waiter(app: tauri::AppHandle) {
             }
         }
     });
-    // 信号处理器：只置位，不做任何其它事（异步信号安全约束）。
-    unsafe {
-        let mut action: libc::sigaction = std::mem::zeroed();
-        // 函数项直接 as usize 在最新 Rust 上会报
-        // `direct cast of function item into an integer`（fn 指针的大小并非必然
-        // 等于 usize）—— 分两步：先取 fn 指针（as extern "C" fn），再转整数。
-        action.sa_sigaction = handle_focus_signal as extern "C" fn(libc::c_int) as usize;
-        action.sa_flags = 0;
-        libc::sigemptyset(&mut action.sa_mask);
-        libc::sigaction(libc::SIGUSR1, &action, std::ptr::null_mut());
-    }
 }
 
-/// 唤起请求标记（信号处理器置位 → 等待线程消费）。
+/// 唤起请求标记（socket 监听线程置位 → 等待线程消费）。
 #[cfg(not(windows))]
 static FOCUS_FLAG: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-/// SIGUSR1 处理器：只置位。
-#[cfg(not(windows))]
-extern "C" fn handle_focus_signal(_sig: libc::c_int) {
-    FOCUS_FLAG.store(true, std::sync::atomic::Ordering::SeqCst);
-}
 
 #[cfg(test)]
 mod tests {
@@ -725,5 +824,86 @@ mod tests {
         );
         // POSIX 路径（含尾斜杠）同样稳定。
         assert_eq!(super::normalize_root_for_port("/workspace/"), "/workspace");
+    }
+}
+
+#[cfg(all(test, not(windows)))]
+mod posix_lock_tests {
+    use super::*;
+    use std::path::PathBuf;
+    use std::sync::{Arc, Barrier, Mutex};
+    use std::time::{Duration, Instant};
+
+    fn temp_lock_path(tag: &str) -> PathBuf {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let dir = std::env::temp_dir().join(format!(
+            "comfyapp-posix-lock-{tag}-{}-{nanos}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir.join("shell.pid")
+    }
+
+    #[test]
+    fn flock_serializes_concurrent_starters() {
+        let path = temp_lock_path("concurrent");
+        let barrier = Arc::new(Barrier::new(8));
+        let winners = Arc::new(Mutex::new(Vec::new()));
+        let mut handles = Vec::new();
+        for _ in 0..8 {
+            let path = path.clone();
+            let barrier = Arc::clone(&barrier);
+            let winners = Arc::clone(&winners);
+            handles.push(std::thread::spawn(move || {
+                barrier.wait();
+                if let Ok(file) = try_acquire_instance_lock(&path) {
+                    winners.lock().unwrap().push(file);
+                }
+            }));
+        }
+        for handle in handles {
+            handle.join().unwrap();
+        }
+        assert_eq!(winners.lock().unwrap().len(), 1);
+        drop(winners);
+        let again = try_acquire_instance_lock(&path).expect("释放后应可重新获取");
+        drop(again);
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn stale_pid_content_does_not_block_or_signal_unrelated_process() {
+        let path = temp_lock_path("stale-pid");
+        std::fs::write(&path, "999999\n").unwrap();
+        let first = try_acquire_instance_lock(&path).expect("陈旧 PID 内容不得阻止获取锁");
+        let err = try_acquire_instance_lock(&path).expect_err("持锁期间第二次获取必须失败");
+        assert!(is_lock_contention(&err), "{err}");
+        drop(first);
+        let next = try_acquire_instance_lock(&path).expect("持锁进程退出后应自动释放");
+        drop(next);
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn focus_request_socket_sets_flag_without_signals() {
+        let path = temp_lock_path("focus");
+        let socket = socket_path_for(&path);
+        FOCUS_FLAG.store(false, std::sync::atomic::Ordering::SeqCst);
+        start_focus_listener(&socket);
+        assert!(request_focus(&socket), "焦点请求 socket 应可连接");
+        let deadline = Instant::now() + Duration::from_secs(2);
+        let mut received = false;
+        while Instant::now() < deadline {
+            if FOCUS_FLAG.swap(false, std::sync::atomic::Ordering::SeqCst) {
+                received = true;
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(received, "监听线程应置位唤起标记");
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 }
