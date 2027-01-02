@@ -68,7 +68,7 @@ export function acquireBackupLock(root, options = {}) {
       try {
         fs.writeFileSync(
           fd,
-          JSON.stringify({ pid: process.pid, at: now(), host: process.env.COMPUTERNAME ?? "" }),
+          JSON.stringify({ pid: process.pid, at: now(), host: process.env["COMPUTERNAME"] ?? "" }),
           "utf8",
         );
       } finally {
@@ -91,7 +91,7 @@ export function acquireBackupLock(root, options = {}) {
         },
       };
     } catch (error) {
-      const code = /** @type {{ code?: string }} */ (error)?.code;
+      const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
       if (code !== "EEXIST") {
         return { ok: false, reason: `无法创建备份锁（${messageOf(error)}）` };
       }

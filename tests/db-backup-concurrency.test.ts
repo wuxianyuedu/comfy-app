@@ -19,7 +19,7 @@ function makeDb(dir: string): string {
   return dbPath;
 }
 
-function runBackupOnce(
+async function runBackupOnce(
   cwd: string,
 ): Promise<{ code: number | null; stdout: string; stderr: string }> {
   const scriptPath = pathToFileURL(path.join(cwd, "scripts/db/db-backup-core.mjs")).href;
@@ -28,7 +28,7 @@ function runBackupOnce(
     const res = createBackup(process.cwd(), { includeCas: false, now: new Date("2026-01-01T00:00:00Z") });
     console.log(JSON.stringify(res));
   `;
-  return new Promise((resolve) => {
+  return await new Promise((resolve) => {
     const child = spawn(process.execPath, ["--input-type=module", "-e", script], {
       cwd: root,
       env: { ...process.env },
@@ -36,8 +36,12 @@ function runBackupOnce(
     });
     let stdout = "";
     let stderr = "";
-    child.stdout.on("data", (d) => (stdout += String(d)));
-    child.stderr.on("data", (d) => (stderr += String(d)));
+    child.stdout.on("data", (d) => {
+      stdout += String(d);
+    });
+    child.stderr.on("data", (d) => {
+      stderr += String(d);
+    });
     child.on("close", (code) => resolve({ code, stdout, stderr }));
   });
 }
@@ -57,7 +61,7 @@ describe("createBackup 并发互斥", () => {
     const [a, b] = await Promise.all([runBackupOnce(process.cwd()), runBackupOnce(process.cwd())]);
     const parse = (out: string) => {
       const line = out.trim().split(/\r?\n/).filter(Boolean).at(-1) ?? "{}";
-      return JSON.parse(line) as { ok: boolean; name?: string; reason?: string };
+      return JSON.parse(line) as { name?: string; ok: boolean; reason?: string };
     };
     const ra = parse(a.stdout);
     const rb = parse(b.stdout);
@@ -65,7 +69,10 @@ describe("createBackup 并发互斥", () => {
     // 至少一个成功；另一个要么成功（不同名）要么给出明确失败原因（拿不到锁/目标已存在）
     const oks = [ra, rb].filter((r) => r.ok);
     const fails = [ra, rb].filter((r) => !r.ok);
-    expect(oks.length, JSON.stringify({ ra, rb, aerr: a.stderr, berr: b.stderr })).toBeGreaterThanOrEqual(1);
+    expect(
+      oks.length,
+      JSON.stringify({ ra, rb, aerr: a.stderr, berr: b.stderr }),
+    ).toBeGreaterThanOrEqual(1);
     for (const f of fails) {
       expect(String(f.reason ?? "")).toMatch(/备份|锁|存在|并发/);
     }

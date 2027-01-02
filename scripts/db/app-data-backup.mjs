@@ -22,7 +22,7 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
-import { importBackupCasFromDir, validateManifestShape } from "./backup-manifest.mjs";
+import { importBackupCasFromDir } from "./backup-manifest.mjs";
 import { parseBackupFileName } from "./db-backup-core-parts.mjs";
 import { MACHINE_LOCAL_SETTING_KEYS, mergeLocalSettingKeys } from "./app-data-merge-settings.mjs";
 
@@ -420,7 +420,9 @@ export function importBackupFromDir(root, fromDir, options) {
     return { ok: false, reason: `读不到这个目录：${messageOf(error)}`, imported: [], skipped: [] };
   }
   const backups = backupsDir(root);
+  /** @type {string[]} */
   const imported = [];
+  /** @type {string[]} */
   const skipped = [];
   const rollback = () => {
     for (const name of imported) {
