@@ -405,11 +405,10 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 - **一律 pnpm，禁止 npm/npx**（AGENTS.md 硬规则 1）：npm 在本项目解析 typescript
   别名链会崩溃（`Class extends value undefined`）。
 - **E2E 用 `@critical` tag 圈定关键流程**：新增冒烟用例若属于「必须验证的主流程」，
-  标题带上 `@critical`。⚠️ **这个 tag 现在不再决定平台侧跑什么**（2026-10-19）：
-  PR 那一条流水线上的 `E2E 关键流程` 整格撤到了每日档（`每日全量E2E` 跑不带 `--grep` 的
-  **整档**，`@critical` 是它的子集），原因与那条实测红见 `.github/workflows/daily.yml` 的每日档定义。
-  tag 本身仍然有用：它圈的是「人本地要快跑一遍时跑哪几条」（`pnpm test:e2e -- --grep=@critical`），
-  而它按 `isWholeTrackRun` **不构成整档凭证**、不记账。
+  标题带上 `@critical`。PR 档（GA `pr-gate.yml` 的「关键 E2E」）跑
+  `e2e-run.mjs --grep @critical` 子集；每日档的 `全量E2E` 跑不带 `--grep` 的**整档**
+  （`@critical` 是它的子集）。同为 PR 档的 `生产构建与 bundle 预算` 先产出 `.next` 再起 E2E。
+  本地快跑同样用 `pnpm test:e2e -- --grep=@critical`，按 `isWholeTrackRun` **不构成整档凭证**、不记整档账。
 - **格式判据（现名 oxfmt）是硬闸，且两层都有执行者**：见 13 §13.5 与 `scripts/gates/check-format.cjs` 文件头（执行者、判面与旗标都在那份头注里）。
   它此前回到 `.githooks/pre-commit`（带 `--staged`，红了当场
   `pnpm exec oxfmt <点名的文件>`；因单条耗时膨胀已从串行 D0 移到 D 组，仍由 `COMFY_HEAVY_GATES=1`
