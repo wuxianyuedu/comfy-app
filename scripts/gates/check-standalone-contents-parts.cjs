@@ -45,6 +45,7 @@ const ALLOWED_SCRIPTS = new Set([
   // 与 standalone-private-inputs.mjs 的 RUNTIME_SCRIPTS 同源，缺一份即红。
   "executor-host.mjs",
   "launcher-core/executor-host-supervisor.mjs", // 宿主监督者（与 RUNTIME_SCRIPTS 同源）
+  "launcher-core/executor-heartbeat.mjs", // 宿主心跳文件原子写入（与 RUNTIME_SCRIPTS 同源）
   // 宿主的预编译运行时图 + 构建清单（3-E1，ISSUE）：构建期产出、不在仓库
   // 源码里，与 RUNTIME_SCRIPTS 同源登记（漂移的两头都难查：剔除侧漏 = 产物缺件，
   // 检查侧漏 = 把合法产物判成违规）。
