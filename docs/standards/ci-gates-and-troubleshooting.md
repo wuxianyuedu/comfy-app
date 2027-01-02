@@ -22,6 +22,7 @@
 ## 门禁维护口径
 
 - 每条判据必须有执行者：本地钩子的 `run "<标签>" <命令>` 行或平台流水线 job；删除调用方前先登记新执行者或明确退役。
+- 每条判据必须带正反样本自测：`scripts/gates/check-gate-selftests.cjs` 在 pre-commit D 组（重档静态判据）扫描 `scripts/gates/**`，在 `tests/` 下查不到引用的脚本必须在 `scripts/gates/.gate-selftest-inventory.json` 登记状态与理由；读数用 `node scripts/gates/check-gate-selftests.cjs --report`。
 - 判据只做三态：`0` 绿、`1` 事实红、`2` 没结论/前提不成立；`2` 不算绿，不得折成基线红。
 - 判据挪走或降档必须写清「谁在跑」；代理不手敲 `check:premerge` 之外的替代流程，不 `--no-verify`。
 - 不在本地用全量绿当凭证；重活在平台与每日档跑，读数从日志与产物取。

@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "why": "存量门禁脚本未在 tests/ 下按文件名 / 路径引用时的逐条登记；新门禁必须带正反样本自测，清单只减不增。",
+  "readCommand": "node scripts/gates/check-gate-selftests.cjs --report",
+  "entries": {
+    "scripts/gates/bundle-budget-parts.cjs": {
+      "status": "仅间接覆盖",
+      "why": "check-bundle-budget.cjs 的实现分片；由 tests/check-bundle-budget.test.ts 跑父判据覆盖，本身无独立断言。"
+    },
+    "scripts/gates/check-cn-lost-classes-parts.cjs": {
+      "status": "仅间接覆盖",
+      "why": "check-cn-lost-classes.cjs 的识别分片；由 tests/check-cn-lost-classes.test.ts 跑父判据覆盖。"
+    },
+    "scripts/gates/check-commit-claims-parts.mjs": {
+      "status": "仅间接覆盖",
+      "why": "check-commit-claims.mjs 的声明核对分片；由 tests/check-commit-claims.test.ts 覆盖父判据。"
+    },
+    "scripts/gates/check-daily-attendance-parts.mjs": {
+      "status": "仅间接覆盖",
+      "why": "check-daily-attendance.mjs 的取数与派发分片；由 tests/check-daily-attendance.test.ts 覆盖父判据。"
+    },
+    "scripts/gates/check-doc-heading-structure.cjs": {
+      "status": "仅间接覆盖",
+      "why": "被 check-doc-references.cjs 调用；tests/check-doc-heading-structure.test.ts 跑 doc:check 覆盖标题结构，本件无独立入口。"
+    },
+    "scripts/gates/check-doc-stale-paths.cjs": {
+      "status": "仅间接覆盖",
+      "why": "被 check-doc-references.cjs 调用；tests/check-doc-stale-paths.test.ts 跑 doc:check 覆盖过期落点。"
+    },
+    "scripts/gates/check-executor-host-stability.mjs": {
+      "status": "已有测试",
+      "why": "tests/check-executor-host-stability.test.ts 直接按文件名拼路径起脚本，覆盖三态退码与快照解析。"
+    },
+    "scripts/gates/check-gate-name-executors.mjs": {
+      "status": "仅间接覆盖",
+      "why": "核心判定在 scripts/ci/ci-gate-names.mjs，由 tests/ci-gate-names.test.ts 直接覆盖；本入口只负责调用与输出。"
+    },
+    "scripts/gates/check-gate-selftests.cjs": {
+      "status": "已有测试",
+      "why": "tests/check-gate-selftests.test.ts 覆盖新门禁无自测判红、有自测放行、清单登记与读数命令。"
+    },
+    "scripts/gates/coverage/include-components.mjs": {
+      "status": "仅间接覆盖",
+      "why": "覆盖率 include 的组件名单纯数据分片；tests/check-patch-coverage.test.ts 对 include.mjs 量程做断言。"
+    },
+    "scripts/gates/coverage/thresholds-layer-server.mjs": {
+      "status": "仅间接覆盖",
+      "why": "服务端分层覆盖率门槛纯数据；由 tests/coverage-subdomain-thresholds.test.ts 与覆盖率门槛棘轮间接覆盖。"
+    },
+    "scripts/gates/executor-host-stability-parts.mjs": {
+      "status": "仅间接覆盖",
+      "why": "check-executor-host-stability.mjs 的纯逻辑分片；由 tests/check-executor-host-stability.test.ts 跑父判据覆盖。"
+    },
+    "scripts/gates/file-size-proximity.cjs": {
+      "status": "仅间接覆盖",
+      "why": "R5 与基础设施层文件长度的临近提醒共用实现；由 tests/check-infra-file-size.test.ts 等父判据覆盖。"
+    },
+    "scripts/gates/format-files.mjs": {
+      "status": "无测试",
+      "why": "点名文件查格式的 pnpm 入口，只透传 oxfmt 退码；无独立自测，风险低，暂缓补测。"
+    },
+    "scripts/gates/format-staged.cjs": {
+      "status": "仅间接覆盖",
+      "why": "check-format.cjs 的暂存面 / 改动面解析；由 tests/check-format.test.ts 覆盖父判据。"
+    },
+    "scripts/gates/format-support.cjs": {
+      "status": "已有测试",
+      "why": "tests/format-support.test.ts 直接覆盖扫描面与白名单口径，tests/ci-incremental-gates.test.ts 另经 check-format 重导出断言。"
+    },
+    "scripts/gates/function-length-ratchet.cjs": {
+      "status": "已有测试",
+      "why": "tests/function-length-ratchet.test.ts 直接覆盖新函数目标值与存量增长棘轮的正反边界。"
+    },
+    "scripts/gates/function-length-scan.cjs": {
+      "status": "仅间接覆盖",
+      "why": "check-function-length.cjs 的函数扫描分片；由 tests/check-function-length.test.ts 跑父判据覆盖。"
+    },
+    "scripts/gates/gate-ast-read.cjs": {
+      "status": "仅间接覆盖",
+      "why": "AST 聚合档的共享读取器；由 tests/ast-gates-aggregate.test.ts 经聚合入口间接覆盖。"
+    },
+    "scripts/gates/gate-root.cjs": {
+      "status": "仅间接覆盖",
+      "why": "门禁共用根路径解析件；被多份有自测的门禁间接使用，无独立入口。"
+    },
+    "scripts/gates/gates-which-classify.mjs": {
+      "status": "仅间接覆盖",
+      "why": "gates-which.mjs 的分堆与事实收集分片；由 tests/gates-which.test.ts 覆盖父命令。"
+    },
+    "scripts/gates/idempotency-scan-parts.cjs": {
+      "status": "仅间接覆盖",
+      "why": "幂等扫描的识别分片；由 tests/idempotency-gate.test.ts 跑父判据覆盖。"
+    },
+    "scripts/gates/idempotency-scan.cjs": {
+      "status": "仅间接覆盖",
+      "why": "check-idempotency.cjs 的规则本体；由 tests/idempotency-gate.test.ts 跑父判据覆盖。"
+    },
+    "scripts/gates/oxlint-zero-rules-inputs.mjs": {
+      "status": "已有测试",
+      "why": "tests/oxlint-zero-rules-inputs.test.ts 直接覆盖暂存路径过滤、删除项剔除与分批边界。"
+    },
+    "scripts/gates/premerge-check-parts.mjs": {
+      "status": "仅间接覆盖",
+      "why": "premerge-check.mjs 的进程与仓库上下文分片；由 tests/premerge-check.test.ts 覆盖父命令。"
+    },
+    "scripts/gates/premerge-proof-parts.mjs": {
+      "status": "仅间接覆盖",
+      "why": "premerge-proof.mjs 的推送引用解析分片；由 tests/premerge-push-trigger.test.ts 经重导出覆盖。"
+    },
+    "scripts/gates/reformat-only-report-parts.cjs": {
+      "status": "仅间接覆盖",
+      "why": "check-reformat-only.cjs 的报告分片；由 tests/check-reformat-only.test.ts 覆盖父判据。"
+    },
+    "scripts/gates/screen-audit-probes-parts.cjs": {
+      "status": "仅间接覆盖",
+      "why": "screen-audit-probes.cjs 的探针分片；由 tests/screen-audit.test.ts 经重导出断言覆盖。"
+    },
+    "scripts/gates/screen-inventory-parts.cjs": {
+      "status": "仅间接覆盖",
+      "why": "screen-inventory.cjs 的额外界面清单纯数据；由 tests/screen-audit.test.ts 等父件测试间接覆盖。"
+    },
+    "scripts/gates/scripts-typecheck-gate-parts.cjs": {
+      "status": "仅间接覆盖",
+      "why": "check-scripts-typecheck.cjs 的实现分片；由 tests/scripts-typecheck-ratchet.test.ts 覆盖父判据。"
+    },
+    "scripts/gates/ts-nocheck-ledger-policy.cjs": {
+      "status": "已有测试",
+      "why": "tests/ts-nocheck-ledger-policy.test.ts 直接覆盖理由判定、占位词与台账陈旧 / 新增 / 签字边界。"
+    },
+    "scripts/gates/ui-primitives-gate-parts.cjs": {
+      "status": "仅间接覆盖",
+      "why": "check-ui-primitives.cjs 的扫描分片；由 tests/check-ui-primitives*.test.ts 覆盖父判据。"
+    }
+  }
+}
