@@ -3,6 +3,7 @@
  *
  * 盘两件事：① 用例文件规模（目标 ≤ 300 行，>500 为改动收缩棘轮线，>900 为超大存量观察线）；
  * ② 可选的 vitest JSON 报告里单条用例的耗时（目标 < 1000ms）。
+ * 规模盘点覆盖 `src/`、`tests/` 下的 vitest 用例与 `e2e/` 下的 Playwright spec（同一份全集）。
  * 本工具**只出读数、恒退 0**：测试文件不做 900 行硬闸阻断，只有 >500 行的存量文件
  * 被改动时受 `check-file-structure.cjs` 的收缩棘轮约束（不得增长）；900 行硬闸只适用于
  * `src/**` 与 `scripts/**` / `tools/**` 的非测试文件。只有参数 / 读数文件
@@ -25,10 +26,12 @@ export const TEST_FILE_RATCHET_LINES = 500;
 export const TEST_FILE_LARGE_LINES = 900;
 export const TEST_CASE_TARGET_MS = 1000;
 
-/** @typedef {"gate" | "integration" | "unit"} TestLayer */
+/** @typedef {"gate" | "integration" | "unit" | "e2e"} TestLayer */
 
 /** @type {ReadonlyArray<TestLayer>} */
-const LAYERS = ["gate", "integration", "unit"];
+const LAYERS = ["gate", "integration", "unit", "e2e"];
+
+const E2E_SPEC_RE = /\.(?:spec|test)\.tsx?$/;
 
 /**
  * 物理行数（末尾换行不额外算一行）。
@@ -44,7 +47,42 @@ export function countLines(text) {
 }
 
 /**
- * 盘点仓库内全部用例文件的规模与分层。
+ * 枚举 `e2e/` 下的 Playwright spec/test 文件（仓库相对 POSIX 路径，排序稳定）。
+ * @param {string} root 仓库根
+ * @returns {string[]}
+ */
+export function collectE2eSpecFiles(root) {
+  /** @type {string[]} */
+  const out = [];
+  /** @param {string} dir */
+  const walk = (dir) => {
+    let entries;
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (entry.name.startsWith(".")) {
+        continue;
+      }
+      const abs = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name === "node_modules") {
+          continue;
+        }
+        walk(abs);
+      } else if (entry.isFile() && E2E_SPEC_RE.test(entry.name)) {
+        out.push(path.relative(root, abs).split(path.sep).join("/"));
+      }
+    }
+  };
+  walk(path.join(root, "e2e"));
+  return out.sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * 盘点仓库内全部用例文件的规模与分层（含 e2e Playwright spec）。
  * @param {string} root 仓库根
  * @returns {Array<{file: string, lines: number, bytes: number, layer: string}>}
  */
@@ -64,6 +102,19 @@ export function measureTestFiles(root) {
     }
     const layer = classifyTestFile(rel, text) ?? "unit";
     rows.push({ file: rel, lines: countLines(text), bytes, layer });
+  }
+  for (const rel of collectE2eSpecFiles(root)) {
+    const abs = path.join(root, rel);
+    let bytes = 0;
+    let text = "";
+    try {
+      const buffer = fs.readFileSync(abs);
+      bytes = buffer.byteLength;
+      text = buffer.toString("utf8");
+    } catch {
+      /* 读不到的文件按 0 行计，本盘点不静默漏行。 */
+    }
+    rows.push({ file: rel, lines: countLines(text), bytes, layer: "e2e" });
   }
   return rows.sort((a, b) => b.lines - a.lines || a.file.localeCompare(b.file));
 }
@@ -105,28 +156,7 @@ function hasAssertionCall(body) {
  * @returns {Array<{file: string, line: number, title: string}>}
  */
 export function findAssertionlessCases(root) {
-  /** @type {string[]} */
-  const files = [...collectTestFiles(root)];
-  /** @param {string} dir */
-  const walkDir = (dir) => {
-    let entries;
-    try {
-      entries = fs.readdirSync(dir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const entry of entries) {
-      const abs = path.join(dir, entry.name);
-      if (entry.isDirectory()) {
-        if (entry.name !== "node_modules" && !entry.name.startsWith(".")) {
-          walkDir(abs);
-        }
-      } else if (entry.isFile() && /\.(?:test|spec)\.tsx?$/.test(entry.name)) {
-        files.push(path.relative(root, abs).split(path.sep).join("/"));
-      }
-    }
-  };
-  walkDir(path.join(root, "e2e"));
+  const files = [...collectTestFiles(root), ...collectE2eSpecFiles(root)];
 
   /** @type {Array<{file: string, line: number, title: string}>} */
   const out = [];
@@ -178,13 +208,17 @@ export function summarizeBudget(entries, { top = 20 } = {}) {
     gate: { files: 0, lines: 0, overTarget: 0 },
     integration: { files: 0, lines: 0, overTarget: 0 },
     unit: { files: 0, lines: 0, overTarget: 0 },
+    e2e: { files: 0, lines: 0, overTarget: 0 },
   };
   let totalLines = 0;
   let overTarget = 0;
   let overRatchet = 0;
   let overLarge = 0;
   for (const row of sorted) {
-    const layer = row.layer === "gate" || row.layer === "integration" ? row.layer : "unit";
+    const layer =
+      row.layer === "gate" || row.layer === "integration" || row.layer === "e2e"
+        ? row.layer
+        : "unit";
     totalLines += row.lines;
     if (row.lines > TEST_FILE_TARGET_LINES) {
       overTarget += 1;
@@ -285,7 +319,7 @@ export function relativizeSlowTests(rows, root) {
  */
 export function formatBudgetReport(summary, slow = null, assertionless = null) {
   const lines = [
-    `[test-budget] ${summary.totalFiles} 份用例 / ${summary.totalLines} 行；` +
+    `[test-budget] ${summary.totalFiles} 份用例 / ${summary.totalLines} 行（含 e2e Playwright spec）；` +
       `超过 ${TEST_FILE_TARGET_LINES} 行建议拆分 ${summary.overTarget} 份` +
       `（>${TEST_FILE_RATCHET_LINES} 改动棘轮线 ${summary.overRatchet} 份，>${TEST_FILE_LARGE_LINES} 超大存量观察线 ${summary.overLarge} 份，仅盘点不阻断）。`,
     ...LAYERS.map((layer) => {

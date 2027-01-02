@@ -125,16 +125,19 @@ describe("parseVitestReport", () => {
 });
 
 describe("measureTestFiles", () => {
-  it("枚举 src 与 tests 下的用例并按层分类", () => {
+  it("枚举 src/tests 用例与 e2e spec，并按层分类", () => {
     const root = makeTempRoot();
     mkdirSync(path.join(root, "tests"), { recursive: true });
     mkdirSync(path.join(root, "src", "lib"), { recursive: true });
+    mkdirSync(path.join(root, "e2e"), { recursive: true });
     writeFileSync(path.join(root, "tests", "check-demo.test.ts"), "line1\nline2\n");
     writeFileSync(path.join(root, "src", "lib", "demo.test.ts"), "line1\n");
+    writeFileSync(path.join(root, "e2e", "demo.spec.ts"), "line1\nline2\nline3\n");
     writeFileSync(path.join(root, "tests", "helper.ts"), "not a test\n");
     const rows = measureTestFiles(root);
     expect(rows.map((item) => ({ file: item.file, lines: item.lines, layer: item.layer }))).toEqual(
       [
+        { file: "e2e/demo.spec.ts", lines: 3, layer: "e2e" },
         { file: "tests/check-demo.test.ts", lines: 2, layer: "gate" },
         { file: "src/lib/demo.test.ts", lines: 1, layer: "unit" },
       ],
@@ -182,6 +185,28 @@ describe("findAssertionlessCases", () => {
     );
     expect(findAssertionlessCases(root)).toEqual([
       { file: "tests/sample.test.ts", line: 3, title: "只有 throw" },
+    ]);
+  });
+
+  it("与规模盘点使用同一份全集（含 e2e spec）", () => {
+    const root = makeTempRoot();
+    mkdirSync(path.join(root, "tests"), { recursive: true });
+    mkdirSync(path.join(root, "e2e"), { recursive: true });
+    writeFileSync(
+      path.join(root, "tests", "x.test.ts"),
+      'it("ok", () => { expect(1).toBe(1); });\n',
+    );
+    writeFileSync(
+      path.join(root, "e2e", "y.spec.ts"),
+      'it("no assert", () => { console.log("x"); });\n',
+    );
+    expect(
+      measureTestFiles(root)
+        .map((item) => item.file)
+        .sort(),
+    ).toEqual(["e2e/y.spec.ts", "tests/x.test.ts"]);
+    expect(findAssertionlessCases(root)).toEqual([
+      { file: "e2e/y.spec.ts", line: 1, title: "no assert" },
     ]);
   });
 });
