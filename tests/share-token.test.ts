@@ -207,11 +207,15 @@ describe("share-token/watermark", () => {
 
   it("CJK 字体候选：显式配置优先，各平台带已知中文字体路径", () => {
     const explicit = buildWatermarkFontCandidates(
-      { COMFYAPP_WATERMARK_FONT: "/custom/font.otf", NODE_ENV: "test", WINDIR: "D:\\Windows" },
+      {
+        COMFYAPP_WATERMARK_FONT: "/custom/font.otf",
+        NODE_ENV: "test",
+        WINDIR: String.raw`D:\Windows`,
+      },
       "win32",
     );
     expect(explicit[0]).toBe("/custom/font.otf");
-    expect(explicit).toContain("D:\\Windows\\Fonts\\msyh.ttc");
+    expect(explicit).toContain(String.raw`D:\Windows\Fonts\msyh.ttc`);
     const linux = buildWatermarkFontCandidates({ NODE_ENV: "test" }, "linux");
     expect(linux.some((item) => item.includes("NotoSansCJK"))).toBe(true);
     expect(linux.some((item) => item.includes("wqy"))).toBe(true);

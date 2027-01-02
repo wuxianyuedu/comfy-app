@@ -1,5 +1,4 @@
 /** FR-TM-05 预览水印：文本由被分享者标识与时间组成，经 ffmpeg drawtext 烧入预览档。 */
-import path from "node:path";
 
 export const WATERMARK_FONT_ENV = "COMFYAPP_WATERMARK_FONT";
 
@@ -48,12 +47,13 @@ export function buildWatermarkFontCandidates(
     push(explicit);
   }
   if (platform === "win32") {
-    const windir =
+    const windir = (
       [env["WINDIR"], env["SystemRoot"]]
         .map((value) => value?.trim())
-        .find((value) => value !== undefined && value !== "") ?? "C:\\Windows";
+        .find((value) => value !== undefined && value !== "") ?? String.raw`C:\Windows`
+    ).replace(/[\\/]+$/u, "");
     for (const name of ["msyh.ttc", "msyh.ttf", "simhei.ttf", "Deng.ttf", "simsun.ttc"]) {
-      push(path.win32.join(windir, "Fonts", name));
+      push([windir, "Fonts", name].join(String.fromCharCode(92)));
     }
   } else if (platform === "darwin") {
     push("/System/Library/Fonts/PingFang.ttc");

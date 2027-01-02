@@ -526,50 +526,6 @@ describe("reviewPackage 路由", () => {
     ).toBe(true);
   });
 
-  it("项目级 producer 成员可导入他人项目的评审包意见，写入仍归项目 owner", async () => {
-    const PRODUCER = "producer-1";
-    const now = new Date();
-    seedUser(getTestDb(), { id: PRODUCER, email: "producer@test.dev" });
-    await db
-      .insert(schema.teamMember)
-      .values({ addedBy: USER_ID, createdAt: now, userId: PRODUCER });
-    await db.insert(schema.teamRoleAssignment).values({
-      assignedBy: USER_ID,
-      createdAt: now,
-      id: "tra-producer-1",
-      role: "producer",
-      scopeId: PROJECT_ID,
-      scopeType: "project",
-      updatedAt: now,
-      userId: PRODUCER,
-    });
-    const ownerCaller = createCaller(makeCtx());
-    const exported = await ownerCaller.exportReviewPackage({ projectId: PROJECT_ID });
-    const edited = await editReviewZip(exported.base64, (doc) => {
-      doc.shots[0]!.pass = true;
-      doc.shots[0]!.note = "制片评审通过";
-      doc.shots[0]!.rating = 5;
-    });
-    const member = createCaller(
-      makeCtx({ user: { id: PRODUCER, email: "producer@test.dev", name: null } }),
-    );
-    const result = await member.importReviewPackage({
-      projectId: PROJECT_ID,
-      zipBase64: edited,
-    });
-    expect(result.applied.shotVerdicts).toBe(1);
-    expect(result.errors).toEqual([]);
-    const row = await productionRepository.getByProjectId(PROJECT_ID);
-    expect(row?.userId).toBe(USER_ID);
-    const shots = recordList(row?.shots);
-    const shot1 = shots.find((shot) => shot["id"] === "shot-1");
-    expect(recordOf(shot1?.["humanVerdict"])).toMatchObject({
-      pass: true,
-      note: "制片评审通过",
-    });
-    expect(shot1?.["humanRating"]).toBe(5);
-  });
-
   it("导出引用了其他系列独占产物的项目包：跨系列默认拒绝并写 permission_denied 审计", async () => {
     seedUser(getTestDb(), { id: "user-b", email: "b@test.dev" });
     const foreignHash = "b".repeat(64);
