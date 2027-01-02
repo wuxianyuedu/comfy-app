@@ -1,3 +1,5 @@
+/* sequential-await: 逐次打满限流窗口预算，顺序等待是判据本身（并发会一次挤满计数） */
+import type * as UpdateCheckScan from "~/lib/shell/update-check-scan.server";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetRateLimitBuckets } from "~/server/api/middleware/rate-limit";
@@ -6,16 +8,18 @@ import { isRecord } from "~/lib/is-record";
 const scanState = vi.hoisted(() => ({ fp: "v1" }));
 
 vi.mock("~/lib/shell/update-check-scan.server", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("~/lib/shell/update-check-scan.server")>();
+  const actual = await importOriginal<typeof UpdateCheckScan>();
   return {
     ...actual,
     RECOMPILE_ROOTS: ["watched.rs"],
     RESTART_ROOTS: [".env"],
-    scanGroup: async () =>
-      new Map([
-        [".env", scanState.fp],
-        ["watched.rs", scanState.fp],
-      ]),
+    scanGroup: () =>
+      Promise.resolve(
+        new Map([
+          [".env", scanState.fp],
+          ["watched.rs", scanState.fp],
+        ]),
+      ),
   };
 });
 
