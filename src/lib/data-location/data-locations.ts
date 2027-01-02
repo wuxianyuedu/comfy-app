@@ -231,7 +231,7 @@ export const DATA_LOCATIONS: Record<DataLocationId, DataLocationEntry> = {
     kind: "backup",
     kindLabel: "数据库备份",
     migration:
-      "备份覆盖数据库、本机应用数据、资产库 CAS 与 generated/ 下的任务产物 / 成片 / 素材（manifest 记相对路径 + 哈希 + 大小）：迁移时先在旧机器点「立即备份」，再把 data/backups/ 整个目录（含 objects/ 共享对象库与 snapshots/ 清单）拷到新机器的同一目录，在新机器「恢复备份」并重启应用。",
+      "备份覆盖数据库、data/ 顶层本机应用数据、CAS 对象库，以及被清单引用的 generated/ 产物对象（manifest 记相对路径 + 哈希 + 大小）；不包含 data/ 子目录与未纳入清单的文件。迁移时先在旧机器点「立即备份」，再把 data/backups/ 整个目录（含 objects/ 与 snapshots/）拷到新机器同一位置，在新机器「恢复备份」并重启应用；若存储根在外部盘，还要确认新机器存储根配置与实际目录一致。",
     target: "<应用根>/data/backups/",
   },
   "canvas-browser": {

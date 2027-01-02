@@ -146,7 +146,16 @@ function importObjectsFromDir(root, fromDir, imported, skipped) {
     }
     const dest = path.join(backupObjectsDir(root), object.prefix, object.sha256);
     if (fs.existsSync(dest)) {
-      skipped.push(`${relative}（备份库已有同名）`);
+      try {
+        const existing = sha256FileSync(dest);
+        if (existing === object.sha256) {
+          skipped.push(`${relative}（备份库已有同名且哈希一致）`);
+        } else {
+          skipped.push(`${relative}（已存在但哈希冲突：实际 ${existing}）`);
+        }
+      } catch (error) {
+        skipped.push(`${relative}（已存在但无法校验：${messageOf(error)}）`);
+      }
       continue;
     }
     try {
@@ -179,7 +188,24 @@ function importManifestsFromDir(root, fromDir, imported, skipped) {
       continue;
     }
     try {
-      JSON.parse(fs.readFileSync(manifestFile, "utf8"));
+      const raw = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+        skipped.push(`${relative}（清单不合法：不是 JSON 对象）`);
+        continue;
+      }
+      if (raw.version !== 1 || typeof raw.createdAt !== "string") {
+        skipped.push(`${relative}（清单不合法：缺少 version/createdAt）`);
+        continue;
+      }
+      const db = /** @type {{database?: unknown}} */ (raw).database;
+      if (
+        !db ||
+        typeof db !== "object" ||
+        typeof (/** @type {{file?: unknown}} */ (db).file) !== "string"
+      ) {
+        skipped.push(`${relative}（清单不合法：database.file 缺失或无效）`);
+        continue;
+      }
     } catch (error) {
       skipped.push(`${relative}（不是合法 JSON：${messageOf(error)}）`);
       continue;

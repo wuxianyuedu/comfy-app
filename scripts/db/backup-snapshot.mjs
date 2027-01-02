@@ -151,6 +151,11 @@ export function publishBackupSnapshot(root, input) {
   let appPublished = false;
   let manifestPublished = false;
   try {
+    if (fs.existsSync(input.targetFile)) {
+      throw new Error(
+        `目标备份已存在（${path.basename(input.targetFile)}），为避免覆盖已发布快照已中止`,
+      );
+    }
     fs.renameSync(input.tmpFile, input.targetFile);
     dbPublished = true;
     if (stagedApp.ok) {
