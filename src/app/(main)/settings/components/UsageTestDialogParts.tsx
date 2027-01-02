@@ -31,8 +31,7 @@ export const UsageVideoModeQuickPick = ({
   const modeValue = usageTest.fields.find((f) => f.key === "mode")?.value;
   const trimmedModeValue = modeValue?.trim();
   const modeValueIsBroken =
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
-    modeValue !== null && modeValue !== undefined && isModeValueBroken(modeValue);
+    modeValue !== undefined && isModeValueBroken(modeValue);
   const modeToggleValue =
     trimmedModeValue !== undefined &&
     trimmedModeValue !== "" &&
