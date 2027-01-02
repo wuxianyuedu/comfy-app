@@ -69,15 +69,12 @@ function isReferenced(file, text) {
 
 /**
  * 纯判据：files 为 scripts/gates 相对路径；testsText 为 tests/** 文本拼接；ledger 为台账对象。
- * @param {{files: Array<string>, testsText: string, ledger: {entries?: Record<string, {status?: unknown, reason?: unknown}>} | null}} input
+ * @param {{files: Array<string>, testsText: string, ledger: {entries?: Record<string, {status?: unknown, reason?: unknown} | null>} | null}} input
  * @returns {Array<string>}
  */
 function findSelfTestViolations({ files, testsText: text, ledger }) {
   const violations = [];
-  const entries =
-    ledger !== null && ledger !== undefined && typeof ledger.entries === "object"
-      ? ledger.entries
-      : null;
+  const entries = ledger !== null && typeof ledger.entries === "object" ? ledger.entries : null;
   if (entries === null) {
     return ["台账缺少 entries 对象"];
   }
