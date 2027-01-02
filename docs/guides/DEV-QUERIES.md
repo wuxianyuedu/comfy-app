@@ -1,6 +1,7 @@
 # 开发诊断命令速查(DEV QUERIES)
 
-> 环境注意:以下命令用 POSIX shell 语法(sh / Git Bash 都能跑),不要用 cmd/PowerShell 语法。
+> 环境注意:以下命令全部从仓库根的 `pnpm` 脚本或 `pnpm dev:query`（Node 实现）出发,
+> Windows PowerShell / cmd 与 macOS / Linux 通用;需要设置环境变量时同时给出 PowerShell 与 sh 两栏。
 > 配套规范:[提交与 Code Review](../standards/13-提交与-code-review.md)、[样式与 Tailwind](../standards/03-样式与-tailwind.md)。
 > 本文不写「最后实测」日期 —— 会过期的读数一律现读(命令本身就给出读数)。
 
@@ -11,12 +12,12 @@
 pnpm typecheck
 
 # 全量输出里只看某个文件的报错(把 AgentPanel 换成任意文件名片段)
-pnpm exec tsc --noEmit 2>&1 | grep -i "AgentPanel"
+pnpm dev:query type-errors AgentPanel
 
 # 报错是 .next/dev/types/validator.ts 的 TS2307(Cannot find module .../route.js)、
 # 且指向的路由文件其实已删:那是 Next 的生成类型清单比源码旧(ISSUE #5025)。
 # pnpm typecheck 的前置步会自动清掉;手动出口:
-rm -rf .next/dev/types
+pnpm dev:query clean-next-types
 ```
 
 ## 2. Lint(oxlint 唯一判决)
@@ -46,23 +47,24 @@ pnpm verify:changed
 
 ```bash
 # 查组件/符号在定义处之外有没有被引用(把 AgentPanel 换成任意符号名)
-grep -rn "AgentPanel" src --include="*.tsx" --include="*.ts" | grep -v "AgentPanel.tsx"
-
-# 输出为空 = 只有定义没有使用方,大概率是死代码(或仅从 index.ts 转导出、尚未接入页面)
+pnpm dev:query find "AgentPanel" src --ext .ts,.tsx
+# 输出里排除定义文件(如 src/components/studio/AgentPanel.tsx)后为空 =
+# 只有定义没有使用方,大概率是死代码(或仅从 index.ts 转导出、尚未接入页面)
+pnpm dev:query find "AgentPanel" src --ext .ts,.tsx --files-only
 ```
 
 ## 4. 内联 SVG → lucide-react 迁移
 
-主体迁移早已完成;盘上剩下的内联 `<svg>` 是规范豁免项(03 §3.4:非 24×24 viewBox、渐变/图表/特效、实心填充无对应变体、品牌图形),不要盲目替换。剩多少份现数(`grep -rln "<svg" src --include="*.tsx" | wc -l`),别在文档里抄一个会烂的数。
+主体迁移早已完成;盘上剩下的内联 `<svg>` 是规范豁免项(03 §3.4:非 24×24 viewBox、渐变/图表/特效、实心填充无对应变体、品牌图形),不要盲目替换。剩多少份现数(`pnpm dev:query find "<svg" src --ext .tsx --files-only` 的输出行数),别在文档里抄一个会烂的数。
 
 静态图标直接 import lucide;数据驱动/可序列化的 key 走中央组件 `<Icon name>`(`src/components/ui/icon.tsx`,新图标先加 ICON_MAP)。
 
 ```bash
 # 回归监控:新增的内联 <svg> 清单(排除豁免文件后应保持为空增量)
-grep -rln "<svg" src --include="*.tsx"
+pnpm dev:query find "<svg" src --ext .tsx --files-only
 
 # 迁移前先确认图标是否已在中央映射里(走 Icon 组件时)
-grep -in "smile" src/components/ui/icon.tsx
+pnpm dev:query find "smile" src/components/ui/icon.tsx --ignore-case
 ```
 
 ## 5. Tailwind 检查
@@ -71,21 +73,24 @@ grep -in "smile" src/components/ui/icon.tsx
 # 规范写法(standards/03 §3.1):透明度一律斜杠百分比 /6(小数 /1.5 合法);
 # 渐变 bg-linear-to-*;CSS 变量任意值 -(--x);断词 wrap-break-word;
 # important 修饰符写后缀(bg-subtle! 而非 !bg-subtle)。排查 v3 旧写法(均应为 0):
-grep -rEn --include="*.tsx" --include="*.ts" -e "/\[0\.[0-9]+\]" src
-grep -rEn --include="*.tsx" --include="*.ts" -e "bg-gradient-to-" src
-grep -rEo --include="*.tsx" --include="*.ts" -e "\[var\(--[a-zA-Z0-9-]+\)\]" src
-grep -rEn --include="*.tsx" --include="*.ts" -e "break-words" src
+pnpm dev:query find "/\[0\.[0-9]+\]" src --ext .ts,.tsx
+pnpm dev:query find "bg-gradient-to-" src --ext .ts,.tsx
+pnpm dev:query find "\[var\(--[a-zA-Z0-9-]+\)\]" src --ext .ts,.tsx
+pnpm dev:query find "break-words" src --ext .ts,.tsx
 # important 前缀只能按 className 字符串判(全局搜 !x 会撞上 JS 前缀否定):
-grep -rEn --include="*.tsx" --include="*.ts" -e 'className="[^"]*![a-z]' src
+pnpm dev:query find 'className="[^"]*![a-z]' src --ext .ts,.tsx
 
-# 批量迁移脚本(幂等,只处理上面前四类模式):
-grep -rlE --include="*.tsx" --include="*.ts" -e "/\[0\.[0-9]+\]|bg-gradient-to-|\[var\(--|break-words" src | tr -d '\r' | while IFS= read -r f; do node scripts/tw4/tw4-canonical-codemod.cjs "$f"; done
+# 批量迁移脚本(幂等,只处理上面前四类模式):先列出候选文件,再把文件逐个/成批点名给 codemod
+pnpm dev:query find "/\[0\.[0-9]+\]|bg-gradient-to-|\[var\(--|break-words" src --ext .ts,.tsx --files-only
+pnpm tw4:codemod <文件…>
+# 或直接用全量 canonical 报告收口(默认只读,加 --write 落盘):
+pnpm tw4:report --write
 
 # 任意值 → spacing 倍数(min-h-[22px] → min-h-5.5):判据交给 Tailwind 引擎
 # (换算后的裸数值必须真能编出规则、且声明里带 var(--spacing) 才改写),
 # 顺带按 P80 把同值 w-K/h-K 合并成 size-K。dry-run 默认,加 --write 落盘:
-node scripts/tw4/tw4-spacing-canonical.mjs
-node scripts/tw4/tw4-spacing-canonical.mjs --write
+pnpm tw4:spacing
+pnpm tw4:spacing --write
 
 # 全量 canonical 汇总(更名/别名/遗留类,与编辑器 suggestCanonicalClasses 同源:
 # 直接问 design system 的 canonicalizeCandidates「有没有另一种写法生成相同 CSS」)。
@@ -95,12 +100,12 @@ node scripts/tw4/tw4-spacing-canonical.mjs --write
 # vitest -u 重生成)与 *.test.*(里面的类名多是断言样本,负样本改了会把判据改坏,
 # 报告里单列出来由人判断;确认要同步再加 --with-tests)。没有同名测试文件的
 # 孤儿快照永远跳过——任何用例都不会校验它。
-node scripts/tw4/tw4-canonical-report.mjs
-node scripts/tw4/tw4-canonical-report.mjs --write       # 落盘(快照仍需 vitest -u)
-node scripts/tw4/tw4-canonical-report.mjs --with-tests # 连测试文件一起改(自己先看清)
+pnpm tw4:report
+pnpm tw4:report --write       # 落盘(快照仍需 vitest -u)
+pnpm tw4:report --with-tests  # 连测试文件一起改(自己先看清)
 
 # 检查自定义工具类(如 u-title)是否真的存在于 globals.css,防止拼错类名静默失效
-grep -n "u-title" src/app/globals.css
+pnpm dev:query find "u-title" src/app/globals.css
 ```
 
 ## 5.1 TypeScript：同一属性指定两次
@@ -112,7 +117,9 @@ grep -n "u-title" src/app/globals.css
 ## 6. 查看可用脚本
 
 ```bash
-grep -n "\"check\"\|typecheck\|\"test\"" package.json
+# 列出全部脚本名；带过滤词时按子串匹配
+pnpm dev:query scripts
+pnpm dev:query scripts check
 ```
 
 ## 7. Node 网络超时(装依赖失败必看)
@@ -126,8 +133,18 @@ grep -n "\"check\"\|typecheck\|\"test\"" package.json
 ```bash
 # 确认 getaddrinfo 只给了 IPv6(family:6)→ 即为本问题
 node -e "require('dns').lookup('registry.npmmirror.com', {all:true}, (e,a)=>console.log(e||a))"
+```
 
-# 解法:preload 补丁强制 IPv4,只对本次命令生效,不改系统配置
+```powershell
+# PowerShell：解法是 preload 补丁强制 IPv4，只对本次命令生效，不改系统配置
+$env:NODE_OPTIONS='--require ./scripts/devtools/force-ipv4-dns.cjs'
+pnpm install
+pnpm add -D <包名>
+Remove-Item Env:NODE_OPTIONS
+```
+
+```bash
+# sh / bash / zsh：同一补丁，只在本次命令生效
 NODE_OPTIONS="--require ./scripts/devtools/force-ipv4-dns.cjs" pnpm install
 NODE_OPTIONS="--require ./scripts/devtools/force-ipv4-dns.cjs" pnpm add -D <包名>
 ```
@@ -138,7 +155,7 @@ NODE_OPTIONS="--require ./scripts/devtools/force-ipv4-dns.cjs" pnpm add -D <包�
 
 ```bash
 # 改完代码后的最小验证组合
-pnpm exec tsc --noEmit 2>&1 | grep -i "你改的文件名"
+pnpm dev:query type-errors "你改的文件名"
 pnpm exec oxlint --type-aware --deny-warnings --config oxlint.parity.config.mjs src/path/to/File.tsx
 pnpm verify:changed                # 改动面各档:format / docs / doc-lines / doc-table / lint / typecheck / 受影响用例
 # 要跑全量完整验证(含全量单测 + 覆盖率棘轮)才用:
@@ -156,7 +173,14 @@ pnpm work:status                  # 开发状态一屏只读总览：领取中 /
 pnpm inspect:runtime [--json]     # 解析端口（含 +1/+2）→ 监听 PID → own/session/foreign 归属 → 探活四态；只读，不回收
 pnpm dev:status [--json]          # 跨检出开发实例总览：端口 / PID / 启动时长 / 常驻内存 / 连接数 / 是否孤儿；只读
 pnpm dev:clean [--apply]          # 收掉孤儿开发实例（默认只列计划；--all / --root 显式点名才动活会话）
-pnpm verify:changed              # 本地可信增量校验：改动面上的 format / docs / doc-lines / doc-table / lint / typecheck / 受影响用例各档一串（docs 档在文档面或权威源面命中时跑、doc-lines 档在规范正文命中时跑；每档都调既有执行者）
+pnpm ai:brief --json              # AI 开工上下文包：门禁 / 用例 / 规范 / E2E 四问 + 下一步（只读，不跑门禁）
+pnpm ai:verify --json             # verify:changed 的归一信封（gates[] + nextAction），判据与退码不变
+pnpm ai:task start "<目标>" --path <计划路径…> --json  # 任务合同 / 风险分级 / 默认隔离 worktree 与开工事件
+pnpm ai:task status <taskId> --json  # 查看合同、摘要与事件条数
+pnpm ai:report --since 7d --json  # 聚合过程账本：门禁失败 Top / 重试 / CI 往返 / 人工介入 / 首红原因
+pnpm report:session --run <taskId>  # 按任务过程账本生成汇报骨架（保留 --range 兼容）
+pnpm gates:which --json           # 同一套事实的分项原语（机器可读单 JSON 文档）
+pnpm verify:changed --json        # 本地可信增量校验：改动面上的 format / docs / doc-lines / doc-table / lint / typecheck / 受影响用例各档一串（docs 档在文档面或权威源面命中时跑、doc-lines 档在规范正文命中时跑；每档都调既有执行者）
 pnpm test:affected                # 本地跑「受影响用例」那一格；改动面走 stdin，空面退 2 不跑成全量；--base <ref> 指定基线
 pnpm test:affected --report       # 本地跑 + 扇出全景（按文件归因 / 热点 Top / mode=all 触发账）；--dry-run 只报告不跑用例，--json 输出一行 JSON
 pnpm db:inspect                   # db.sqlite 绝对路径 / integrity_check / 表数与行数 / schema 指纹；只接受只读 SELECT
@@ -192,10 +216,17 @@ worker 用完即收（`next-dev-server.js` 的 `finally { await staticPathsWorke
 
 **诊断与读数**（「一时高峰」与「真泄漏」的分界在下面四条）：
 
-```bash
-# Git Bash（PowerShell 写法：$env:NODE_OPTIONS='--trace-warnings'; pnpm dev）
-NODE_OPTIONS="--trace-warnings" pnpm dev
+```powershell
+# PowerShell：带告警栈起 dev
+$env:NODE_OPTIONS='--trace-warnings'; pnpm dev
 # 强制首帧现场编译再复现（关掉 Turbopack 持久缓存）
+$env:NODE_OPTIONS='--trace-warnings'; $env:COMFY_TURBOPACK_DEV_CACHE='0'; pnpm dev
+Remove-Item Env:NODE_OPTIONS, Env:COMFY_TURBOPACK_DEV_CACHE
+```
+
+```bash
+# sh / bash / zsh：同一组环境变量
+NODE_OPTIONS="--trace-warnings" pnpm dev
 NODE_OPTIONS="--trace-warnings" COMFY_TURBOPACK_DEV_CACHE=0 pnpm dev
 ```
 
@@ -212,3 +243,18 @@ NODE_OPTIONS="--trace-warnings" COMFY_TURBOPACK_DEV_CACHE=0 pnpm dev
 **结论**：dev-only 的并发高峰，不是内存泄漏，也**不要**用 `setMaxListeners()` / 调大上限去压（ISSUE #6430 的红线，
 压掉了下一次真泄漏也会一起压掉）。升级 next 之前按已知 dev 噪音读 —— 本机复现时 stdout 是管道（`tee` /
 Playwright 的 webServer 都会这样），所以对象名是 `[Socket]`；纯终端下的对象名不同，机制不变。
+
+## 11. AI 任务合同与过程账本（第二阶段）
+
+```bash
+pnpm ai:task start "<目标>" --issue 123 --path src/lib/foo.ts --json
+# 风险按声明路径推断（R0 文档/测试、R1 普通源码、R2 公共 API/数据层/构建发布/外部集成、R3 密钥/权限/发布），
+# 显式 --risk 只能抬高不能压低；默认建 .worktrees/<taskId> 与 feat/<taskId>（--no-worktree 可跳过）。
+# 合同落 .workbuddy/tasks/<taskId>/contract.json；事件落 .workbuddy/runs/<taskId>/events.jsonl。
+# 设置 COMFY_AI_TASK_ID=<taskId> 后，pnpm ai:brief / pnpm ai:verify 自动追加 context_loaded / verification / failure / retry 事件。
+pnpm ai:report --since 7d --json       # 按阶段/门禁/重试/人工介入聚合，作为流程优化输入
+pnpm report:session --run <taskId>     # 直接按任务账本生成汇报，不再只能按 git range 事后补骨架
+```
+
+隐私与体积边界：只落本地、`.workbuddy/` 已被 gitignore；不存原始对话或密钥，键名命中凭据形态的值替换为 `[REDACTED]`；
+单事件超过 8KB 丢弃 `data` 只留摘要，单文件超过 5MB 轮转为 `events.1.jsonl`（保留一份）。

@@ -19,6 +19,15 @@
 （默认读编辑态源 = 唯一权威；`--rendered` 才读本机 `docs/generated/**` 镜像）。
 开工前另跑一次 `pnpm check:deps-freshness`（判据口径见 13 §13.5.13）。
 
+## 日常闭环入口（机器可读优先）
+
+- **取上下文**：`pnpm ai:brief --json`（= 门禁 / 用例 / 规范 / E2E 四问 + 下一步）；分项原语是 `pnpm gates:which --json`。
+- **任务合同与过程账本**：`pnpm ai:task start "<目标>" --path <计划路径…> --json` 生成合同、推断风险并默认建隔离 worktree；设置 `COMFY_AI_TASK_ID=<taskId>` 后 `ai:brief` / `ai:verify` 自动追加事件；`pnpm ai:report --since 7d --json` 聚合读账，`pnpm report:session --run <taskId>` 产出任务汇报。
+- **本地验证**：`pnpm verify:changed --json`（或归一信封 `pnpm ai:verify --json`）；只跑受影响用例用 `pnpm test:affected --json`。三者 `--json` 的 stdout 都只有一个 JSON 文档，日志在 stderr。
+- **隔离 worktree**：`pnpm worktree:add <名>`；完成当次 `pnpm worktree:remove .worktrees/<名>`。
+- **交付**：分支 → 提交 → push → PR → 等 CI → 合并走 `pnpm ship`（硬规则 28）。
+- **跨平台问答**：`pnpm dev:query <子命令>`（`type-errors` / `find` / `scripts` / `clean-next-types`，见 `docs/guides/DEV-QUERIES.md`）。
+
 ## 硬规则（违反 = 提交被拒或必须回滚）
 
 1. **包管理只用 pnpm**（`pnpm exec …`）：禁止 npx / npm run。判据 `pnpm doc:check` 判台账文档与

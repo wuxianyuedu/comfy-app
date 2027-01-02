@@ -4,7 +4,12 @@
 import { describe, expect, it } from "vitest";
 
 import { resolveAffectedTests } from "../scripts/affected-tests/affected-tests.mjs";
-import { changedPaths, main, parseAffectedArgs } from "../scripts/affected-tests/test-affected.mjs";
+import {
+  buildJsonEnvelope,
+  changedPaths,
+  main,
+  parseAffectedArgs,
+} from "../scripts/affected-tests/test-affected.mjs";
 
 describe("changedPaths", () => {
   it("三点 diff 与工作树 porcelain 并集去重、按名排序", () => {
@@ -122,12 +127,17 @@ describe("CLI 参数解析与 --json 输出", () => {
       writeOut: (t) => (out += t),
     });
     expect(code).toBe(0);
-    expect(JSON.parse(out)).toEqual({
-      base: "base",
+    expect(JSON.parse(out)).toMatchObject({
+      ok: true,
       code: 0,
+      stage: "test:affected",
+      base: "base",
       entry: "/entry.mjs",
       fanout: null,
       files: ["docs/new.md", "new.ts", "old.ts", "src/a.ts", "src/b.ts"],
+      selection: null,
+      logs: { stdout: "child-out\n", stderr: "child-err\n" },
+      nextAction: "submit",
     });
     expect(err).toContain("child-out");
     expect(childCalls).toHaveLength(1);
@@ -153,5 +163,38 @@ describe("CLI 参数解析与 --json 输出", () => {
     expect(dryCalls[0]).toContain("--dry-run");
     expect(dryOut).toContain("[fanout] 扇出读数没读到");
     expect(dryOut).toContain("dry-out");
+  });
+});
+
+describe("buildJsonEnvelope", () => {
+  const baseInput = {
+    base: "origin/master",
+    files: ["src/a.ts"],
+    entry: "scripts/affected-tests/run-affected-tests.mjs",
+    stdout: "runner out\n",
+    stderr: "runner err\n",
+    selection: { ok: true, mode: "narrow", tests: ["tests/a.test.ts"], reasons: {} },
+  };
+  it("退 0 ⇒ 单个信封、ok=true、nextAction=submit，日志放 logs", () => {
+    const got = buildJsonEnvelope({ ...baseInput, code: 0 });
+    expect(got).toMatchObject({
+      ok: true,
+      code: 0,
+      stage: "test:affected",
+      base: "origin/master",
+      files: ["src/a.ts"],
+      nextAction: "submit",
+      problems: [],
+      logs: { stdout: "runner out\n", stderr: "runner err\n" },
+    });
+    expect(got.selection).toEqual(baseInput.selection);
+  });
+  it("退 1 / 2 ⇒ ok=false，problems 点名退码，nextAction 区分真红与环境", () => {
+    const red = buildJsonEnvelope({ ...baseInput, code: 1 });
+    expect(red.ok).toBe(false);
+    expect(red.problems.join("\n")).toContain("1");
+    expect(red.nextAction).toBe("fix-and-rerun");
+    const env = buildJsonEnvelope({ ...baseInput, code: 2 });
+    expect(env.nextAction).toBe("inspect-environment");
   });
 });
