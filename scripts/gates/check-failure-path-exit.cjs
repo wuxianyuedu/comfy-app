@@ -203,7 +203,7 @@ function returnExitQuality(block) {
       return;
     }
     // 不跨函数边界
-    if (ts.isFunctionLike(n) && n !== block) {
+    if (ts.isFunctionLike(n)) {
       return;
     }
     ts.forEachChild(n, visit);
@@ -302,7 +302,7 @@ function judgeStagedFile(sf, rel, lines) {
     if (v.ok) {
       continue;
     }
-    hits.push({ rel, line: start, kind: v.kind, reason: v.reason });
+    hits.push({ rel, line: start, kind: v.kind, ...(v.reason ? { reason: v.reason } : {}) });
   }
   return { judged, hits };
 }
@@ -467,9 +467,8 @@ if (require.main === module) {
     code = main();
   } catch (error) {
     if (isModuleNotFound(error)) {
-      console.error(
-        `[failure-path-exit] 运行失败：${String(error && error.message ? error.message : error)}`,
-      );
+      const msg = error instanceof Error ? error.message : String(error);
+      console.error(`[failure-path-exit] 运行失败：${msg}`);
       code = 2;
     } else {
       throw error;
