@@ -45,12 +45,12 @@ beforeEach(() => {
 describe("GET /api/update-check?fresh=1", () => {
   it("同一 3s 缓存窗口内普通请求读到旧指纹，显式 fresh 读到当前磁盘新状态", async () => {
     scanState.fp = "v1";
-    expect((await bodyOf()).armed).toBe(false);
+    expect((await bodyOf())["armed"]).toBe(false);
     scanState.fp = "v2";
     const cached = await bodyOf();
-    expect(cached.dirty).toBe(false);
+    expect(cached["dirty"]).toBe(false);
     const fresh = await bodyOf(true);
-    expect(fresh.dirty).toBe(true);
+    expect(fresh["dirty"]).toBe(true);
   });
 
   it("fresh 仍受重副作用读限流闸约束（超 30 次 → 429）", async () => {
