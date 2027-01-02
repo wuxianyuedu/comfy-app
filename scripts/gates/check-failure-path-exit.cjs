@@ -302,7 +302,11 @@ function judgeStagedFile(sf, rel, lines) {
     if (v.ok) {
       continue;
     }
-    hits.push({ rel, line: start, kind: v.kind, ...(v.reason ? { reason: v.reason } : {}) });
+    const hit = { rel, line: start, kind: v.kind };
+    if (v.reason) {
+      hit.reason = v.reason;
+    }
+    hits.push(hit);
   }
   return { judged, hits };
 }

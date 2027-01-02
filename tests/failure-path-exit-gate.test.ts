@@ -8,13 +8,12 @@ type Gate = {
   analyzeCatch(
     sf: ts.SourceFile,
     node: ts.CatchClause,
-  ): { ok: true } | { ok: false; kind: string; reason?: string };
+  ): { ok: true } | { kind: string; ok: false; reason?: string };
   inScope(rel: string): boolean;
   isSilentReturnArg(expr: ts.Node): boolean;
 };
 
 function loadGate(): Gate {
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- CJS 门禁脚本无类型声明，测试只按导出契约读取
   return requireFromHere("../scripts/gates/check-failure-path-exit.cjs") as Gate;
 }
 
