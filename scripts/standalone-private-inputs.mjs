@@ -393,11 +393,9 @@ export const RUNTIME_SCRIPTS = [
   "renderer/blender/addons/VRM_Addon_for_Blender-4_10_5.zip",
 ];
 RUNTIME_SCRIPTS.push("launcher-core/storage-preflight.mjs", "launcher-core/storage-root.mjs");
-RUNTIME_SCRIPTS.push("db/backup-cas.mjs", "db/backup-manifest.mjs", "db/backup-snapshot.mjs");
-// 恢复换主库那一步（db-backup-core.mjs 静态 import）。
-RUNTIME_SCRIPTS.push("db/db-restore-swap.mjs");
-// 应用数据逐文件清单 + 恢复链路（标记 / integrity_check / 两阶段）：
-// db-backup-core.mjs 静态 import，缺一份即 ENOENT。
+RUNTIME_SCRIPTS.push("db/backup-cas.mjs", "db/backup-database.mjs", "db/backup-manifest.mjs");
+RUNTIME_SCRIPTS.push("db/backup-snapshot.mjs", "db/db-restore-swap.mjs");
+// 恢复换主库 + 应用数据逐文件清单 / 恢复链路（db-backup-core.mjs 静态 import，缺一份即 ENOENT）。
 RUNTIME_SCRIPTS.push("db/app-data-entries.mjs", "db/restore-pipeline.mjs");
 /**
  * `src-tauri/static`（= 装进安装包的 `bundle.resources`）允许的**顶层条目**。

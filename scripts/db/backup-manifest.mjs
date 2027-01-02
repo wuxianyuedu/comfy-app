@@ -9,20 +9,16 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import {
-  BACKUP_CAS_ALGORITHM,
   BACKUP_MANIFEST_FILE,
-  BACKUP_OBJECTS_SUBDIR,
-  BACKUP_SNAPSHOTS_SUBDIR,
   backupBaseDir,
   backupManifestPath,
   backupObjectsDir,
   backupSnapshotDir,
-  copyFileAtomicSync,
   listCasObjects,
   messageOf,
-  sha256FileSync,
   verifyBackupCasObject,
 } from "./backup-cas.mjs";
+import { verifyDatabaseAgainstManifest } from "./backup-database.mjs";
 import {
   appDataOf,
   appDataSectionOf,
@@ -41,7 +37,7 @@ function isRecord(value) {
  * @typedef {{ path:string, sha256:string, size:number }} BackupArtifactItem
  */
 /**
- * @typedef {{ version:number, createdAt:string, database:{file:string,size:number,tables:number},
+ * @typedef {{ version:number, createdAt:string, database:{file:string,size:number,tables:number,sha256:string|null},
  *   appData:{dir:string,files:number,bytes:number,
  *            entries:{name:string,bytes:number,sha256:string}[]|null}|null, blobs:{sha256:string,size:number}[],
  *   artifacts:BackupArtifactItem[],
@@ -58,7 +54,7 @@ function fsyncFileSync(file) {
 }
 /**
  * 构造快照 manifest 对象。
- * @param {{dbName:string, dbSize:number, dbTables:number, appData:{name:string,files:number,bytes:number,entries:{name:string,bytes:number,sha256:string}[]}|null, blobs:{sha256:string,size:number}[], artifacts?:BackupArtifactItem[], now:Date}} input
+ * @param {{dbName:string, dbSize:number, dbTables:number, dbSha256?:string|null, appData:{name:string,files:number,bytes:number,entries:{name:string,bytes:number,sha256:string}[]}|null, blobs:{sha256:string,size:number}[], artifacts?:BackupArtifactItem[], now:Date}} input
  * @returns {BackupManifest}
  */
 export function buildBackupManifest(input) {
@@ -71,7 +67,12 @@ export function buildBackupManifest(input) {
   return {
     version: 1,
     createdAt: input.now.toISOString(),
-    database: { file: input.dbName, size: input.dbSize, tables: input.dbTables },
+    database: {
+      file: input.dbName,
+      size: input.dbSize,
+      tables: input.dbTables,
+      sha256: input.dbSha256 ?? null,
+    },
     appData: appDataOf(input.appData),
     blobs,
     artifacts,
@@ -84,7 +85,7 @@ export function buildBackupManifest(input) {
     },
   };
 }
-/** 校验 database 段。 @param {unknown} value @param {string} dbName @returns {{ok:true,value:{file:string,size:number,tables:number}} | {ok:false,reason:string}} */
+/** 校验 database 段。 @param {unknown} value @param {string} dbName @returns {{ok:true,value:{file:string,size:number,tables:number,sha256:string|null}} | {ok:false,reason:string}} */
 function validateDatabaseSection(value, dbName) {
   if (!isRecord(value)) {
     return { ok: false, reason: "manifest.database 缺失" };
@@ -103,9 +104,20 @@ function validateDatabaseSection(value, dbName) {
   if (!Number.isInteger(database["tables"]) || Number(database["tables"]) < 0) {
     return { ok: false, reason: "manifest.database.tables 不合法" };
   }
+  const sha256 = database["sha256"];
+  if (sha256 !== undefined && sha256 !== null) {
+    if (typeof sha256 !== "string" || !HASH_RE.test(sha256)) {
+      return { ok: false, reason: `manifest.database.sha256 不合法：${String(sha256)}` };
+    }
+  }
   return {
     ok: true,
-    value: { file: dbName, size: database["size"], tables: Number(database["tables"]) },
+    value: {
+      file: dbName,
+      size: database["size"],
+      tables: Number(database["tables"]),
+      sha256: typeof sha256 === "string" ? sha256 : null,
+    },
   };
 }
 /** 校验 appData 段（含逐文件清单，形状不对即拒）。 @param {unknown} value
@@ -259,7 +271,7 @@ export function validateManifestShape(value, dbName) {
  * @param {string} root
  * @param {string} dbName
  * @param {{allowMissing?: boolean}} [options]
- * @returns {{ok:true,manifest:BackupManifest|null} | {ok:false,reason:string}}
+ * @returns {{ok:true,manifest:BackupManifest|null,legacy?:true,warning?:string} | {ok:false,reason:string}}
  */
 export function readBackupManifest(root, dbName, options = {}) {
   const file = backupManifestPath(root, dbName);
@@ -274,7 +286,28 @@ export function readBackupManifest(root, dbName, options = {}) {
       if (options.allowMissing === false) {
         return { ok: false, reason: `缺少快照清单 ${file}` };
       }
-      return { ok: true, manifest: null };
+      /* 缺清单不能一律当成「老备份」：快照元数据目录还在（manifest 被删 / 没写完），
+       * 或备份库里已经躺着 CAS 素材（没有清单就不知道哪些对象属于这份快照）——
+       * 这两种情况必须拒绝，否则会把「清单丢了」静默降级成 blobs: []。 */
+      const snapshotDir = path.dirname(file);
+      if (fs.existsSync(snapshotDir)) {
+        return {
+          ok: false,
+          reason: `快照清单缺失（${file}），但快照元数据目录仍在（${snapshotDir}）：不能当作旧备份放行`,
+        };
+      }
+      if (listCasObjects(backupObjectsDir(root)).length > 0) {
+        return {
+          ok: false,
+          reason: `快照清单缺失（${file}），但备份库里已有 CAS 素材对象：无法确认这份备份的素材范围，不能静默放行`,
+        };
+      }
+      return {
+        ok: true,
+        manifest: null,
+        legacy: true,
+        warning: `这份备份没有快照清单（${file}），无法校验 / 恢复 CAS 素材`,
+      };
     }
     return { ok: false, reason: `读取快照清单失败（${file}）：${messageOf(error)}` };
   }
@@ -295,15 +328,30 @@ export function readBackupManifest(root, dbName, options = {}) {
  * `manifest.appData.dir` 那个目录的逐文件清单（名字 / 字节 / sha256）—— 应用数据那半
  * 以前只判「目录在不在」，空目录 / 缺文件 / 同大小改过内容都照样放行。
  *
- * @param {string} root @param {string} dbName @param {{allowMissing?:boolean}} [options]
- * @returns {{ok:true,manifest:BackupManifest|null,blobs:{sha256:string,size:number}[]} | {ok:false,reason:string}} */
+ * @param {string} root @param {string} dbName @param {{allowMissing?:boolean, dbVerify?:{size:number,tables:number,sha256:string}}} [options]
+ * @returns {{ok:true,manifest:BackupManifest|null,blobs:{sha256:string,size:number}[],legacy?:true,warning?:string} | {ok:false,reason:string}} */
 export function validateBackupManifest(root, dbName, options = {}) {
   const read = readBackupManifest(root, dbName, options);
   if (!read.ok) {
     return read;
   }
   if (read.manifest === null) {
-    return { ok: true, manifest: null, blobs: [] };
+    return {
+      ok: true,
+      manifest: null,
+      blobs: [],
+      ...(read.legacy === true ? { legacy: true } : {}),
+      ...(read.warning === undefined ? {} : { warning: read.warning }),
+    };
+  }
+  const database = verifyDatabaseAgainstManifest(
+    root,
+    dbName,
+    read.manifest.database,
+    options.dbVerify,
+  );
+  if (!database.ok) {
+    return database;
   }
   for (const blob of read.manifest.blobs) {
     const check = verifyBackupCasObject(root, blob);
@@ -371,75 +419,4 @@ export function discardStagedBackupManifest(tempDir) {
   } catch {
     /* catch-ignore: 临时目录清理失败不覆盖原错误 */
   }
-}
-/** 导入共享对象库。 @param {string} root @param {string} fromDir @param {string[]} imported @param {string[]} skipped */
-function importObjectsFromDir(root, fromDir, imported, skipped) {
-  const sourceObjects = path.join(fromDir, BACKUP_OBJECTS_SUBDIR, BACKUP_CAS_ALGORITHM);
-  for (const object of listCasObjects(sourceObjects)) {
-    const relative = `${BACKUP_OBJECTS_SUBDIR}/${BACKUP_CAS_ALGORITHM}/${object.prefix}/${object.sha256}`;
-    let actual;
-    try {
-      actual = sha256FileSync(object.file);
-    } catch (error) {
-      skipped.push(`${relative}（读取失败：${messageOf(error)}）`);
-      continue;
-    }
-    if (actual !== object.sha256) {
-      skipped.push(`${relative}（哈希不符：实际 ${actual}）`);
-      continue;
-    }
-    const dest = path.join(backupObjectsDir(root), object.prefix, object.sha256);
-    if (fs.existsSync(dest)) {
-      skipped.push(`${relative}（备份库已有同名）`);
-      continue;
-    }
-    try {
-      copyFileAtomicSync(object.file, dest);
-      imported.push(relative);
-    } catch (error) {
-      skipped.push(`${relative}（复制失败：${messageOf(error)}）`);
-    }
-  }
-}
-/** 导入快照清单目录。 @param {string} root @param {string} fromDir @param {string[]} imported @param {string[]} skipped */
-function importManifestsFromDir(root, fromDir, imported, skipped) {
-  const sourceSnapshots = path.join(fromDir, BACKUP_SNAPSHOTS_SUBDIR);
-  if (!fs.existsSync(sourceSnapshots)) {
-    return;
-  }
-  for (const entry of fs.readdirSync(sourceSnapshots, { withFileTypes: true })) {
-    if (!entry.isDirectory()) {
-      continue;
-    }
-    const manifestFile = path.join(sourceSnapshots, entry.name, BACKUP_MANIFEST_FILE);
-    if (!fs.existsSync(manifestFile)) {
-      continue;
-    }
-    const relative = `${BACKUP_SNAPSHOTS_SUBDIR}/${entry.name}/${BACKUP_MANIFEST_FILE}`;
-    const target = path.join(backupSnapshotDir(root, entry.name), BACKUP_MANIFEST_FILE);
-    if (fs.existsSync(target)) {
-      skipped.push(`${relative}（备份库已有同名）`);
-      continue;
-    }
-    try {
-      JSON.parse(fs.readFileSync(manifestFile, "utf8"));
-    } catch (error) {
-      skipped.push(`${relative}（不是合法 JSON：${messageOf(error)}）`);
-      continue;
-    }
-    try {
-      copyFileAtomicSync(manifestFile, target);
-      imported.push(relative);
-    } catch (error) {
-      skipped.push(`${relative}（复制失败：${messageOf(error)}）`);
-    }
-  }
-}
-/** 从导入目录复制缺失 CAS 对象与快照清单到本机备份目标。 @param {string} root @param {string} fromDir @returns {{imported:string[],skipped:string[]}} */
-export function importBackupCasFromDir(root, fromDir) {
-  const imported = /** @type {string[]} */ ([]);
-  const skipped = /** @type {string[]} */ ([]);
-  importObjectsFromDir(root, fromDir, imported, skipped);
-  importManifestsFromDir(root, fromDir, imported, skipped);
-  return { imported, skipped };
 }

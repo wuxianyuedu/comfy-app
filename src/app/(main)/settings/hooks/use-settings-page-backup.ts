@@ -41,6 +41,8 @@ export type LastRestore = {
   appDataReason: string | null;
   /** 应用数据退路目录名（恢复前的 `data/` 存在这儿）。 */
   appDataSafety: string | null;
+  /** 旧备份没有清单时的降级提示（无法校验 / 恢复 CAS 素材）；正常快照为空串。 */
+  manifestWarning?: string;
   artifactsNote: string;
   /** 库里引用的产物总数。 */
   artifactsRestored: number;
@@ -112,6 +114,28 @@ function casTextOf(result: {
   };
 }
 
+/** 轮转后对象清理的读数 → 提示条上的那句话（被拒时按错误档报出原因）。 */
+function cleanupTextOf(result: {
+  cleanup?:
+    | { freedBytes: number; kept: number; ok: true; removed: Array<string> }
+    | { ok: false; reason: string };
+}): { level: "ok" | "err"; text: string } | null {
+  const cleanup = result.cleanup;
+  if (cleanup === undefined) {
+    return null;
+  }
+  if (!cleanup.ok) {
+    return { level: "err", text: `备份对象清理被拒：${cleanup.reason}` };
+  }
+  if (cleanup.removed.length === 0) {
+    return null;
+  }
+  return {
+    level: "ok",
+    text: `已清理未引用备份对象 ${String(cleanup.removed.length)} 个（释放 ${String(cleanup.freedBytes)} 字节）`,
+  };
+}
+
 export function useSettingsBackup({
   statusQueriesEnabled,
   showFlash,
@@ -147,8 +171,13 @@ export function useSettingsBackup({
         /* 一条提示讲清三件事（数据库 / 本机应用数据 / CAS 素材份数）——
          * 提示条是单槽的，分两三次 showFlash 只有最后一句留在眼前。 */
         const cas = casTextOf(result);
+        const cleanup = cleanupTextOf(result);
         const appNote = appData.ok ? `；本机应用数据 ${appData.name}` : "";
-        showFlash(cas.level, `已备份数据库：${result.name}${appNote}；${cas.text}`);
+        const level = cas.level === "err" || cleanup?.level === "err" ? "err" : "ok";
+        showFlash(
+          level,
+          `已备份数据库：${result.name}${appNote}；${cas.text}${cleanup === null ? "" : `；${cleanup.text}`}`,
+        );
       } else {
         showFlash("err", `备份没能完成：${result.reason}`);
       }
@@ -206,7 +235,9 @@ export function useSettingsBackup({
             return {
               /* SAFETY: 类型断言已复核 */
               ok: true as const,
-              text: `已登记恢复 ${name} —— **重启应用**后生效（当前进程还连着数据库，不能就地换文件）`,
+              text: `已登记恢复 ${name} —— **重启应用**后生效（当前进程还连着数据库，不能就地换文件）${
+                result.warning === undefined ? "" : `。注意：${result.warning}`
+              }`,
             };
           },
           { report: showFlash, failureText: "登记恢复失败" },

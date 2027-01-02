@@ -44,7 +44,8 @@ export function backupDir(root) {
  *             | {ok:false,reason:string} | {ok:false,nothing:true},
  *   blobs?: {count:number,copied:number,skipped:number,casIncluded?:boolean,casDirPresent?:boolean,
  *            casEmpty?:{level:"info"|"warn",text:string}|null},
- *   artifacts?: {count:number,copied:number,skipped:number} }
+ *   artifacts?: {count:number,copied:number,skipped:number},
+ *   cleanup?: {ok:true,removed:string[],kept:number,freedBytes:number} | {ok:false,reason:string} }
  *   | { ok: false, reason: string }} BackupResult
  */
 
@@ -70,7 +71,7 @@ export function restoreReportPath(root) {
  *           artifactsRestored?: number, missingArtifacts?: string[],
  *           appDataDir?: string | null, appDataFiles?: number | null,
  *           appDataReason?: string | null, appDataSafety?: string | null,
- *           databaseRestored?: boolean }} result
+ *           databaseRestored?: boolean, manifestWarning?: string }} result
  * @param {Date} [now]
  * @returns {void}
  */
@@ -88,6 +89,7 @@ export function writeRestoreReport(root, result, now = new Date()) {
     appDataFiles: result.appDataFiles ?? null,
     appDataReason: result.appDataReason ?? null,
     appDataSafety: result.appDataSafety ?? null,
+    manifestWarning: result.manifestWarning ?? "",
     artifactsNote: result.artifactsNote ?? "",
     artifactsRestored: result.artifactsRestored ?? 0,
     missingArtifacts: result.missingArtifacts ?? [],
@@ -108,6 +110,7 @@ export function writeRestoreReport(root, result, now = new Date()) {
  *   reason: string | null, appDataNote: string, databaseRestored: boolean,
  *   appDataDir: string | null, appDataFiles: number | null,
  *   appDataReason: string | null, appDataSafety: string | null,
+ *   manifestWarning: string,
  *   artifactsNote: string, artifactsRestored: number, missingArtifacts: string[] } | null}
  */
 export function readRestoreReport(root) {
@@ -143,6 +146,7 @@ export function readRestoreReport(root) {
     appDataFiles: Number.isInteger(record["appDataFiles"]) ? Number(record["appDataFiles"]) : null,
     appDataReason: textOrNull(record["appDataReason"]),
     appDataSafety: textOrNull(record["appDataSafety"]),
+    manifestWarning: typeof record["manifestWarning"] === "string" ? record["manifestWarning"] : "",
     artifactsNote: typeof record["artifactsNote"] === "string" ? record["artifactsNote"] : "",
     artifactsRestored,
     missingArtifacts: missing,
@@ -154,7 +158,7 @@ export function readRestoreReport(root) {
  *
  * @param {{ status: "nothing-to-do" }
  *         | { status: "restored", from: string, safetyBackup: string | null, appDataNote?: string,
- *             appDataFiles?: number | null,
+ *             appDataFiles?: number | null, manifestWarning?: string,
  *             artifactsNote?: string, artifactsRestored?: number, missingArtifacts?: string[] }
  *         | { status: "failed", reason: string, from: string | null, databaseRestored?: boolean }} result
  * @returns {{ level: "info" | "warn", lines: string[] } | null}
@@ -166,16 +170,18 @@ export function restoreNotice(result) {
     }
     case "restored": {
       const missing = result.missingArtifacts ?? [];
+      const manifestWarning = result.manifestWarning ?? "";
       /* 库里引用的产物有缺时，这一句的档位从 info 升到 warn：恢复出来的是「记录都在、
        * 图没了」的半个应用，不该在日志里长得像一次干净的恢复。 */
       return {
-        level: missing.length > 0 ? "warn" : "info",
+        level: missing.length > 0 || manifestWarning !== "" ? "warn" : "info",
         lines: [
           `数据库已从备份恢复（${result.from}）。${
             result.safetyBackup
               ? `恢复前的那一份已另存为 ${result.safetyBackup}，需要回退时可在设置页选它。`
               : ""
           }${result.appDataNote ? ` ${result.appDataNote}` : ""}`,
+          ...(manifestWarning === "" ? [] : [manifestWarning]),
           ...(result.artifactsNote ? [result.artifactsNote] : []),
         ],
       };
@@ -312,6 +318,31 @@ function casReadout(result) {
 }
 
 /**
+ * 轮转后对象清理的读数行：释放了多少、或为什么被拒。
+ * @param {BackupResult} result
+ * @returns {{ level: "info" | "warn", line: string } | null}
+ */
+function cleanupReadout(result) {
+  if (!result.ok) {
+    return null;
+  }
+  const cleanupResult = result.cleanup;
+  if (cleanupResult === undefined) {
+    return null;
+  }
+  if (!cleanupResult.ok) {
+    return { level: "warn", line: `⚠ 备份对象清理被拒：${cleanupResult.reason}` };
+  }
+  if (cleanupResult.removed.length === 0) {
+    return null;
+  }
+  return {
+    level: "info",
+    line: `已清理未被引用的备份对象：${String(cleanupResult.removed.length)} 个（释放 ${String(cleanupResult.freedBytes)} 字节）`,
+  };
+}
+
+/**
  * 把备份结果翻成给用户看的行。
  *
  * @param {BackupResult} result
@@ -322,8 +353,9 @@ export function backupNotice(result, context = {}) {
   const why = context.why ? `${context.why}前` : "";
   if (result.ok) {
     const cas = casReadout(result);
+    const cleanupReading = cleanupReadout(result);
     return {
-      level: cas?.level === "warn" ? "warn" : "info",
+      level: cas?.level === "warn" || cleanupReading?.level === "warn" ? "warn" : "info",
       lines: [
         `${why}已自动备份数据库：${result.name}${
           result.pruned.length > 0
@@ -331,6 +363,7 @@ export function backupNotice(result, context = {}) {
             : ""
         }`,
         ...(cas === null ? [] : [cas.line]),
+        ...(cleanupReading === null ? [] : [cleanupReading.line]),
       ],
     };
   }

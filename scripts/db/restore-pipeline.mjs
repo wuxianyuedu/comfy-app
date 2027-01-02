@@ -8,12 +8,14 @@
 // `backup-manifest.mjs`，反向无依赖）。
 import fs from "node:fs";
 import path from "node:path";
-import { DatabaseSync } from "node:sqlite";
 
 import { restoreAppDataBackup } from "./app-data-backup.mjs";
 import { verifyAppDataBackupDir } from "./app-data-entries.mjs";
+import { verifyBackupFile } from "./backup-database.mjs";
 import { messageOf, parseBackupFileName } from "./db-backup-core-parts.mjs";
 import { validateBackupManifest } from "./backup-manifest.mjs";
+
+export { verifyBackupFile };
 
 /** 待恢复标记的文件名（落在备份目录里，与备份同一处可见）。 */
 export const RESTORE_MARKER = "restore-request.json";
@@ -28,51 +30,6 @@ function backupDirOf(root) {
  *  @param {string} root 应用根 @returns {string} */
 export function restoreMarkerPath(root) {
   return path.join(backupDirOf(root), RESTORE_MARKER);
-}
-
-/**
- * 验一份备份文件：只读打开 + `integrity_check` + 数表数。
- *
- * `integrity_check` 正常时回一行 `ok`；有损坏时回一行问题描述。**0 张表的「备份」
- * 是空壳**，不是快照（`VACUUM INTO` 不会产出这种件）。
- *
- * @param {string} file
- * @returns {{ ok: true, size: number, tables: number } | { ok: false, reason: string }}
- */
-export function verifyBackupFile(file) {
-  let size;
-  try {
-    size = fs.statSync(file).size;
-  } catch (error) {
-    return { ok: false, reason: `读不到文件（${messageOf(error)}）` };
-  }
-  let db;
-  try {
-    db = new DatabaseSync(file, { readOnly: true, open: true });
-  } catch (error) {
-    return { ok: false, reason: `打不开（${messageOf(error)}）` };
-  }
-  try {
-    const row = db.prepare("PRAGMA integrity_check").get();
-    const verdict = String(row?.["integrity_check"] ?? "");
-    if (verdict !== "ok") {
-      return { ok: false, reason: `integrity_check 回「${verdict}」` };
-    }
-    const count = db
-      .prepare(
-        "SELECT count(*) AS c FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
-      )
-      .get();
-    const tables = Number(count?.["c"] ?? 0);
-    if (tables === 0) {
-      return { ok: false, reason: "产物里一张表都没有（空壳，不是快照）" };
-    }
-    return { ok: true, size, tables };
-  } catch (error) {
-    return { ok: false, reason: `查询失败（${messageOf(error)}）` };
-  } finally {
-    db.close();
-  }
 }
 
 /**
@@ -112,7 +69,7 @@ function resolveAppDataDir(requested, fromManifest) {
  * @param {string} root 应用根
  * @param {unknown} name 备份文件名（**不是路径**）
  * @param {{ now?: Date, appDataDir?: string | null }} [options]
- * @returns {{ ok: true, marker: string } | { ok: false, reason: string }}
+ * @returns {{ ok: true, marker: string, warning?: string } | { ok: false, reason: string }}
  */
 export function requestRestore(root, name, options = {}) {
   if (typeof name !== "string" || parseBackupFileName(name) === null) {
@@ -126,7 +83,10 @@ export function requestRestore(root, name, options = {}) {
   if (!verify.ok) {
     return { ok: false, reason: `这份备份读不通（${verify.reason}），不能用它覆盖数据库` };
   }
-  const manifestCheck = validateBackupManifest(root, name, { allowMissing: true });
+  const manifestCheck = validateBackupManifest(root, name, {
+    allowMissing: true,
+    dbVerify: verify,
+  });
   if (!manifestCheck.ok) {
     return { ok: false, reason: `这份备份的清单或素材校验失败：${manifestCheck.reason}` };
   }
@@ -165,7 +125,11 @@ export function requestRestore(root, name, options = {}) {
       })}\n`,
       "utf8",
     );
-    return { ok: true, marker };
+    return {
+      ok: true,
+      marker,
+      ...(manifestCheck.warning === undefined ? {} : { warning: manifestCheck.warning }),
+    };
   } catch (error) {
     return { ok: false, reason: `写不了待恢复标记：${messageOf(error)}` };
   }

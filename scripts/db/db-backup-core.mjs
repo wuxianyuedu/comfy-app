@@ -89,6 +89,7 @@ export {
  * @typedef {{ ok: true, file: string, name: string, size: number, pruned: string[],
  *              appData?: AppDataBackupResult, blobs?: {count:number,copied:number,skipped:number,casIncluded?:boolean,casDirPresent?:boolean,casEmpty?:{level:"info"|"warn",text:string}|null},
  *              artifacts?: {count:number,copied:number,skipped:number},
+ *              cleanup?: {ok:true,removed:string[],kept:number,freedBytes:number} | {ok:false,reason:string},
  *              copied?: number, skipped?: number, manifest?: unknown, manifestFile?: string|null }
  *         | { ok: false, reason: string }} BackupResult
  */
@@ -190,13 +191,21 @@ export function createBackup(root, options = {}) {
 
   /* 轮转：按次命名 + 轮转是一对（硬规则 4）。删失败不算备份失败 —— 备份已经
    * 落盘可用了，删不掉只意味着磁盘上多留一份，如实记进 `pruned` 之外的通路。 */
-  const pruned = pruneBackups(root, keep, options.onRotateFail, protect);
+  const pendingRestore = readRestoreRequest(root);
+  const protectedNames =
+    pendingRestore === null ? protect : [...new Set([...protect, pendingRestore.file])];
+  const pruned = pruneBackups(root, keep, options.onRotateFail, protectedNames);
+  /* 轮转只删快照元数据 / 数据库 / 应用数据；共享对象库里被轮转掉的那份快照独占的
+   * 素材要在这里按剩余清单的引用面回收，否则 objects/ 只增不减。清理被损坏 / 缺失的
+   * 清单拦下时不让备份本身失败（备份已经可用），但把原因如实挂进结果与提示。 */
+  const objectCleanup = cleanupUnreferencedBackupObjects(root);
   return {
     ok: true,
     file: target,
     name: path.basename(target),
     size: verify.size,
     pruned,
+    cleanup: objectCleanup,
     appData: published.appData,
     blobs: published.blobs,
     copied: published.blobs.copied,
@@ -260,6 +269,7 @@ export function pruneBackups(root, keep = BACKUP_KEEP, onFail, protect = []) {
  * @typedef {{ status: "nothing-to-do" }
  *         | { status: "restored", from: string, safetyBackup: string | null, appDataNote: string,
  *             appDataDir?: string | null, appDataFiles?: number | null,
+ *             manifestWarning?: string,
  *             artifactsNote?: string, artifactsRestored?: number, missingArtifacts?: string[] }
  *         | { status: "failed", reason: string, from: string | null, databaseRestored?: boolean,
  *             appDataDir?: string | null, appDataReason?: string | null,
@@ -321,7 +331,10 @@ function restorePending(root, options = {}) {
       reason: `待恢复的那份备份读不通（${verify.reason}）`,
     };
   }
-  const manifestCheck = validateBackupManifest(root, from, { allowMissing: true });
+  const manifestCheck = validateBackupManifest(root, from, {
+    allowMissing: true,
+    dbVerify: verify,
+  });
   if (!manifestCheck.ok) {
     return {
       status: "failed",
@@ -447,6 +460,7 @@ function restorePending(root, options = {}) {
     artifactsRestored: artifactsRestore.restored,
     missingArtifacts: missing.ok ? missing.missing : [],
   };
+  const manifestWarning = manifestCheck.warning ?? "";
   return {
     status: "restored",
     from,
@@ -454,6 +468,7 @@ function restorePending(root, options = {}) {
     appDataDir: request.appDataDir,
     appDataNote: appDataSwap.note,
     appDataFiles: appDataSwap.files,
+    ...(manifestWarning === "" ? {} : { manifestWarning }),
     ...artifactsReading,
   };
 }

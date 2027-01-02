@@ -202,6 +202,35 @@ describe("恢复是两步，界面必须说清", () => {
     expect(screen.queryByText(/只完成了数据库那一半/)).toBeNull();
   });
 
+  it("旧备份缺清单时把「无法校验 / 恢复 CAS 素材」的警告念出来", () => {
+    render(
+      <BackupSection
+        c={controller({
+          lastRestore: {
+            status: "restored",
+            databaseRestored: false,
+            at: new Date().toISOString(),
+            from: "db-backup-20261010-120000.sqlite",
+            safetyBackup: null,
+            reason: null,
+            appDataNote: "",
+            appDataDir: null,
+            appDataFiles: null,
+            appDataReason: null,
+            appDataSafety: null,
+            manifestWarning: "这份备份没有快照清单，无法校验 / 恢复 CAS 素材",
+            artifactsNote: "",
+            artifactsRestored: 0,
+            missingArtifacts: [],
+          },
+        })}
+      />,
+    );
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(/没有快照清单/);
+    expect(alert).toHaveTextContent(/无法校验 \/ 恢复 CAS 素材/);
+  });
+
   it("分区文案里说明「换文件之前会再做一份退路备份」", () => {
     render(<BackupSection c={controller()} />);
     expect(screen.getAllByText(/退路/).length).toBeGreaterThan(0);

@@ -67,7 +67,7 @@ function cleanupDirectory(dir) {
 /**
  * 发布一份完整快照。
  * @param {string} root 应用根
- * @param {{ targetFile:string, tmpFile:string, dbVerify:{size:number,tables:number}, now:Date, includeCas?:boolean }} input
+ * @param {{ targetFile:string, tmpFile:string, dbVerify:{size:number,tables:number,sha256:string}, now:Date, includeCas?:boolean }} input
  * @returns {{ ok:true, appData:{ok:true,name:string,dir:string,files:number,bytes:number,
  *                entries:{name:string,bytes:number,sha256:string}[],pruned:string[]}
  *              | {ok:false,reason:string} | {ok:false,nothing:true},
@@ -133,6 +133,7 @@ export function publishBackupSnapshot(root, input) {
     dbName: path.basename(input.targetFile),
     dbSize: input.dbVerify.size,
     dbTables: input.dbVerify.tables,
+    dbSha256: input.dbVerify.sha256,
     appData: appDataInput,
     blobs: cas.blobs,
     artifacts,

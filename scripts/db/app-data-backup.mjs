@@ -34,7 +34,7 @@ import {
 } from "./app-data-entries.mjs";
 
 export { MACHINE_LOCAL_APP_DATA_FILES, MACHINE_LOCAL_SETTING_KEYS };
-import { importBackupCasFromDir } from "./backup-manifest.mjs";
+import { importBackupCasFromDir } from "./backup-database.mjs";
 
 /** 应用数据目录（相对应用根）。与 `db-backup-core.mjs` 的 `BACKUP_DIR` 同一层。 */
 export const APP_DATA_DIR = "data";

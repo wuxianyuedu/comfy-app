@@ -121,7 +121,11 @@ function stampOfDbBackup(name: string): string | null {
  *  恢复的结论落在启动链（`data/backups/last-restore.json`）—— 那时还没有界面，所以
  *  「记录都在、图没了」这件事只能在这里讲出来，而不是让用户翻历史页自己去发现。 */
 const LastRestoreAlert = ({ lastRestore }: { lastRestore: LastRestore | null }) => {
-  if (lastRestore === null || lastRestore.missingArtifacts.length === 0) {
+  const manifestWarning = lastRestore?.manifestWarning ?? "";
+  if (
+    lastRestore === null ||
+    (lastRestore.missingArtifacts.length === 0 && manifestWarning === "")
+  ) {
     return null;
   }
   const missing = lastRestore.missingArtifacts;
@@ -130,11 +134,20 @@ const LastRestoreAlert = ({ lastRestore }: { lastRestore: LastRestore | null }) 
       className="border-warning/30 bg-warning/10 text-warning-strong mb-3 rounded-lg border px-3 py-2 text-xs"
       role="alert"
     >
-      上一次恢复（{lastRestore.from ?? "未知快照"}）之后，库里引用的产物有{" "}
-      <strong>{missing.length}</strong> 个在盘上缺失（备份没覆盖到 / 已被清理）：
-      <code className="break-all">{missing.slice(0, 3).join("、")}</code>
-      {missing.length > 3 ? " …" : ""}。请检查 <code className="text-ink/80">generated/</code>{" "}
-      目录是否完整，再重新做一份备份。
+      {manifestWarning === "" ? null : (
+        <p className="text-danger-strong mb-1">
+          上一次恢复（{lastRestore.from ?? "未知快照"}）：{manifestWarning}。
+        </p>
+      )}
+      {missing.length === 0 ? null : (
+        <>
+          上一次恢复（{lastRestore.from ?? "未知快照"}）之后，库里引用的产物有{" "}
+          <strong>{missing.length}</strong> 个在盘上缺失（备份没覆盖到 / 已被清理）：
+          <code className="break-all">{missing.slice(0, 3).join("、")}</code>
+          {missing.length > 3 ? " …" : ""}。请检查 <code className="text-ink/80">generated/</code>{" "}
+          目录是否完整，再重新做一份备份。
+        </>
+      )}
     </div>
   );
 };

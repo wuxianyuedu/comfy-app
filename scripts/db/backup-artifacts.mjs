@@ -157,9 +157,10 @@ export function listArtifactFiles(storageRoot) {
  * @param {string} file
  * @param {string} dest
  * @param {number} size
+ * @param {string} sha256
  * @returns {{ok:true,reused:boolean} | {ok:false, reason:string}}
  */
-function ensureBackupObject(file, dest, size) {
+function ensureBackupObject(file, dest, size, sha256) {
   if (fs.existsSync(dest)) {
     let stat;
     try {
@@ -170,13 +171,18 @@ function ensureBackupObject(file, dest, size) {
     if (!stat.isFile()) {
       return { ok: false, reason: `备份库里的产物不是文件：${dest}` };
     }
-    if (stat.size !== size) {
-      return {
-        ok: false,
-        reason: `备份库已有产物大小不符（${dest}）：期望 ${String(size)}，实际 ${String(stat.size)}`,
-      };
+    if (stat.size === size) {
+      let actualHash;
+      try {
+        actualHash = sha256FileSync(dest);
+      } catch (error) {
+        return { ok: false, reason: `读取备份库产物失败（${dest}）：${messageOf(error)}` };
+      }
+      if (actualHash === sha256) {
+        return { ok: true, reused: true };
+      }
     }
-    return { ok: true, reused: true };
+    /* 大小不符 / 同尺寸内容不符都视为损坏对象，落到下面的原子覆盖修复。 */
   }
   try {
     copyFileAtomicSync(file, dest);
@@ -219,7 +225,7 @@ export function backupArtifactFiles(root) {
       return { ok: false, reason: `读取产物失败（${item.file}）：${messageOf(error)}` };
     }
     const dest = path.join(backupRoot, sha256.slice(0, 2), sha256);
-    const ensured = ensureBackupObject(item.file, dest, item.size);
+    const ensured = ensureBackupObject(item.file, dest, item.size, sha256);
     if (!ensured.ok) {
       return ensured;
     }
