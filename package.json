@@ -101,6 +101,7 @@
     "check:lint:recompute": "node scripts/gates/recompute-lint.mjs",
     "check:oxlint-zero-rules": "node scripts/gates/check-oxlint-zero-rules.mjs",
     "check:idempotency": "node scripts/gates/check-idempotency.cjs",
+    "check:failure-path-exit": "node scripts/gates/check-failure-path-exit.cjs",
     "check:freshness": "node scripts/freshness/freshness-gate.mjs --ledger",
     "check:daily-attendance": "node scripts/gates/check-daily-attendance.mjs",
     "check:executor-host-stability": "node scripts/gates/check-executor-host-stability.mjs",
