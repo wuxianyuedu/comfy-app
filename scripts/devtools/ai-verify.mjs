@@ -12,13 +12,13 @@
  *
  * 退出码沿用 `verify:changed`：0 全绿 / 1 有档红 / 2 没跑起来或改动面为空。
  */
-import { spawnSync } from "node:child_process";
 import path from "node:path";
 import process from "node:process";
 
 import { isMainModule, parseCliArgs, scriptArgs } from "../lib/cli.mjs";
-import { gateResult } from "../lib/gate.mjs";
+import { gateResult, writeStdout } from "../lib/gate.mjs";
 import { repoRoot } from "../lib/git.mjs";
+import { runCommand } from "../lib/proc.mjs";
 
 const ROOT = repoRoot(import.meta.dirname);
 const ENTRY = path.join(ROOT, "scripts/devtools/verify-changed.mjs");
@@ -165,10 +165,10 @@ export function normalizeVerifyResult(input) {
  * @param {string[]} argv
  * @returns {number}
  */
-export function main(argv = process.argv.slice(2)) {
+export function main(argv = scriptArgs()) {
   const args = parseArgs(argv);
   if (args.help) {
-    process.stdout.write(
+    writeStdout(
       "用法：\n" +
         "  pnpm ai:verify [--changed <路径…>] [--no-tests] [--workers <n>] [--json]\n" +
         "  转调 verify:changed，输出统一的 { ok, code, stage, problems, gates, nextAction }。\n" +
@@ -179,7 +179,7 @@ export function main(argv = process.argv.slice(2)) {
   if (args.unknown.length > 0) {
     process.stderr.write(`${TAG} 不认识的参数：${args.unknown.join(" / ")}（退 2，没有结论）\n`);
     if (args.json) {
-      process.stdout.write(
+      writeStdout(
         `${JSON.stringify(
           {
             ...gateResult({ code: 2, problems: [`不认识的参数：${args.unknown.join(" / ")}`] }),
@@ -204,24 +204,25 @@ export function main(argv = process.argv.slice(2)) {
     forward.push("--workers", String(args.workers));
   }
   if (!args.json) {
-    const child = spawnSync(process.execPath, [ENTRY, ...forward], {
+    const child = runCommand(process.execPath, [ENTRY, ...forward], {
       cwd: ROOT,
       stdio: "inherit",
+      echo: false,
     });
     return child.status ?? 2;
   }
-  const child = spawnSync(process.execPath, [ENTRY, ...forward, "--json"], {
+  const child = runCommand(process.execPath, [ENTRY, ...forward, "--json"], {
     cwd: ROOT,
-    encoding: "utf8",
-    timeout: 30 * 60_000,
+    timeoutMs: 30 * 60_000,
     maxBuffer: 1 << 26,
+    echo: false,
   });
   const result = normalizeVerifyResult({
     childCode: child.status,
-    stdout: typeof child.stdout === "string" ? child.stdout : "",
-    stderr: typeof child.stderr === "string" ? child.stderr : "",
+    stdout: child.stdout,
+    stderr: child.stderr,
   });
-  process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+  writeStdout(`${JSON.stringify(result, null, 2)}\n`);
   return result.code;
 }
 

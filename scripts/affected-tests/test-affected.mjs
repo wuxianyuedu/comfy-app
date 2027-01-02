@@ -116,8 +116,7 @@ export function parseAffectedArgs(argv) {
  */
 export function buildJsonEnvelope(input) {
   const problems =
-    input.problems ??
-    (input.code === 0 ? [] : [`run-affected-tests 退出码 ${input.code}`]);
+    input.problems ?? (input.code === 0 ? [] : [`run-affected-tests 退出码 ${input.code}`]);
   const logs = { stdout: input.stdout ?? "", stderr: input.stderr ?? "" };
   const gate = gateResult({
     code: input.code,
@@ -188,9 +187,9 @@ function selectionFromFanout(fanout) {
   }
   return {
     ok: true,
-    mode: fanout.resolution.mode ?? "subset",
+    mode: fanout.resolution.mode,
     tests: fanout.resolution.tests,
-    reasons: fanout.resolution.reasons ?? {},
+    reasons: fanout.resolution.reasons,
   };
 }
 

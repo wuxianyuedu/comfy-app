@@ -14,7 +14,7 @@
 import process from "node:process";
 
 import { isMainModule, scriptArgs } from "../lib/cli.mjs";
-import { gateResult } from "../lib/gate.mjs";
+import { gateResult, writeStdout } from "../lib/gate.mjs";
 import { mapE2eSelection } from "../gates/e2e-which.mjs";
 import {
   collectDocs,
@@ -122,10 +122,10 @@ function renderHuman(brief) {
  * @param {string[]} [argv]
  * @returns {number}
  */
-export function main(argv = process.argv.slice(2)) {
+export function main(argv = scriptArgs()) {
   const args = parseArgs(argv);
   if (args.help) {
-    process.stdout.write(
+    writeStdout(
       "用法：\n" +
         "  pnpm ai:brief [--changed <路径…>] [--json]\n" +
         "  按改动面输出本次最小上下文包（门禁/用例/规范/E2E + 可执行下一步）；只读，不跑门禁。\n" +
@@ -162,9 +162,9 @@ export function main(argv = process.argv.slice(2)) {
     e2e: mapE2eSelection(files),
   });
   if (args.json) {
-    process.stdout.write(`${JSON.stringify(brief, null, 2)}\n`);
+    writeStdout(`${JSON.stringify(brief, null, 2)}\n`);
   } else {
-    process.stdout.write(renderHuman(brief));
+    writeStdout(renderHuman(brief));
   }
   return brief.code;
 }

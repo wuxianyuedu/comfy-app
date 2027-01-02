@@ -163,7 +163,10 @@ export function collectDocs(changed) {
  */
 function gatesSection(changed) {
   const facts = collectGates(changed);
-  const lines = [`${TAG} 门禁（全部转述既有执行者的登记；「在册」≠「已跑」）`, ...renderHookGateLines(facts)];
+  const lines = [
+    `${TAG} 门禁（全部转述既有执行者的登记；「在册」≠「已跑」）`,
+    ...renderHookGateLines(facts),
+  ];
   lines.push(
     `  · 一键门禁档（scripts/gates/quality-gate.mjs 的 GATES，共 ${facts.qualityGate.total} 档）：` +
       `${facts.qualityGate.default.join(" / ")}（按需档：${facts.qualityGate.onDemand.join(" / ")}）`,
@@ -211,7 +214,7 @@ function failWith(input) {
   process.stderr.write(`${TAG} ${input.message}\n`);
   if (input.json) {
     const gate = gateResult({ code: 2, problems: input.problems, details: input.details ?? null });
-    process.stdout.write(
+    writeStdout(
       `${JSON.stringify(
         {
           ...gate,

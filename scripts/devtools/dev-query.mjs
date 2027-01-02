@@ -13,13 +13,14 @@
  *
  * 参数解析不做 shell 展开：模式里含 `|`、空格等都按原样传入即可。
  */
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
 import { isMainModule, parseCliArgs, scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 import { repoRoot } from "../lib/git.mjs";
+import { runCommand } from "../lib/proc.mjs";
 
 const ROOT = repoRoot(import.meta.dirname);
 const TAG = "[dev:query]";
@@ -147,7 +148,7 @@ function runFind(args) {
     const rel = path.relative(ROOT, file).replaceAll("\\", "/");
     if (filesOnly) {
       matches += 1;
-      process.stdout.write(`${rel}\n`);
+      writeStdout(`${rel}\n`);
     } else {
       const lines = content.split(/\r?\n/);
       for (let i = 0; i < lines.length; i += 1) {
@@ -155,7 +156,7 @@ function runFind(args) {
           continue;
         }
         matches += 1;
-        process.stdout.write(`${rel}:${i + 1}:${String(lines[i] ?? "").trim()}\n`);
+        writeStdout(`${rel}:${i + 1}:${String(lines[i] ?? "").trim()}\n`);
         if (matches >= 200) {
           truncated = true;
           break;
@@ -190,22 +191,22 @@ function runTypeErrors(args) {
     process.stderr.write(`${TAG} 找不到 node_modules/typescript，请先 pnpm install（退 2）\n`);
     return 2;
   }
-  const child = spawnSync(process.execPath, [tsc, "--noEmit"], {
+  const child = runCommand(process.execPath, [tsc, "--noEmit"], {
     cwd: ROOT,
-    encoding: "utf8",
-    timeout: 10 * 60_000,
+    timeoutMs: 10 * 60_000,
     maxBuffer: 1 << 26,
+    echo: false,
   });
-  const output = `${child.stdout ?? ""}\n${child.stderr ?? ""}`;
+  const output = `${child.stdout}\n${child.stderr}`;
   const errorLines = output
     .split(/\r?\n/)
     .filter((line) => /error TS\d+/.test(line))
     .filter((line) => filter === null || filter.test(line));
   if (errorLines.length === 0) {
-    process.stdout.write(`${TAG} 没有匹配的类型报错\n`);
+    writeStdout(`${TAG} 没有匹配的类型报错\n`);
     return child.status === 0 ? 0 : 1;
   }
-  process.stdout.write(`${errorLines.join("\n")}\n`);
+  writeStdout(`${errorLines.join("\n")}\n`);
   return 1;
 }
 
@@ -221,7 +222,7 @@ function runScripts(args) {
     process.stderr.write(`${TAG} 没有匹配的脚本：${filter}\n`);
     return 1;
   }
-  process.stdout.write(`${hits.join("\n")}\n`);
+  writeStdout(`${hits.join("\n")}\n`);
   return 0;
 }
 
@@ -229,11 +230,11 @@ function runScripts(args) {
 function runCleanNextTypes() {
   const target = path.join(ROOT, ".next/dev/types");
   if (!fs.existsSync(target)) {
-    process.stdout.write(`${TAG} 已经是干净的：${path.relative(ROOT, target)}\n`);
+    writeStdout(`${TAG} 已经是干净的：${path.relative(ROOT, target)}\n`);
     return 0;
   }
   fs.rmSync(target, { recursive: true, force: true });
-  process.stdout.write(`${TAG} 已删除：${path.relative(ROOT, target)}\n`);
+  writeStdout(`${TAG} 已删除：${path.relative(ROOT, target)}\n`);
   return 0;
 }
 
@@ -241,11 +242,11 @@ function runCleanNextTypes() {
  * @param {string[]} argv
  * @returns {number}
  */
-export function main(argv = process.argv.slice(2)) {
+export function main(argv = scriptArgs()) {
   const command = argv.at(0);
   const rest = argv.slice(1);
   if (command === undefined || command === "--help" || command === "-h" || command === "help") {
-    process.stdout.write(HELP);
+    writeStdout(HELP);
     return 0;
   }
   if (command === "type-errors") {
