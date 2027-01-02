@@ -51,7 +51,7 @@ export function collectExpiryFindings(now = new Date()) {
   for (const source of SOURCES) {
     for (const block of source.blocks) {
       total += 1;
-      const rule = Object.keys(block.rules ?? {})[0] ?? "(unknown)";
+      const rule = Object.keys(block.rules)[0] ?? "(unknown)";
       const expiresOn = typeof block.expiresOn === "string" ? block.expiresOn : undefined;
       if (!expiresOn) {
         missing += 1;
@@ -97,7 +97,8 @@ function main() {
     console.error(
       "  修法：清掉过期挂账（删对应条目/修代码），或在同一张单下明确续期并更新 expiresOn。",
     );
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
   console.log("[exemption-expiry] ✓ 挂账到期检查通过。");
 }

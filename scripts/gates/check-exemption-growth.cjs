@@ -32,7 +32,7 @@ const path = require("node:path");
 
 const ROOT = path.resolve(__dirname, "..", "..");
 
-const EXPIRY_DATE_RE = /\b(20\d{2}-\d{2}-\d{2})\b/;
+// （到期日期格式由 hasExpiryDeclaration / addedExemptionLinesContainExpiry 内联判定）
 
 /**
  * 提交信息里是否声明了到期/清零批次。
@@ -55,7 +55,9 @@ function addedExemptionLinesContainExpiry(diffText) {
   for (const raw of String(diffText).split(/\r?\n/)) {
     if (!raw.startsWith("+") || raw.startsWith("+++ ")) continue;
     const text = raw.slice(1);
-    const hasExemption = EXEMPTION_FAMILIES.some((f) => (text.match(f.re) ?? []).length > 0);
+    const hasExemption = EXEMPTION_FAMILIES.some(
+      (/** @type {{re: RegExp}} */ f) => (text.match(f.re) ?? []).length > 0,
+    );
     if (!hasExemption) continue;
     if (/(?:expiresOn|expires?|到期)\s*[:：]\s*["']?20\d{2}-\d{2}-\d{2}/i.test(text)) {
       return true;
