@@ -135,13 +135,13 @@ for (const relPath of gateRels) {
   if (covered) {
     counts.covered += 1;
     if (entry !== null) {
-      if (status !== "已有测试") {
+      if (status === "已有测试") {
+        counts.listedTested += 1;
+      } else {
         problems.push(
           `「${relPath}」在 tests/ 下已有引用，但清单状态是「${String(status)}」—— ` +
             `清单已过期：改成「已有测试」或从清单摘掉`,
         );
-      } else {
-        counts.listedTested += 1;
       }
     }
     continue;

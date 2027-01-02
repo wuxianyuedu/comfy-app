@@ -11,8 +11,8 @@ import { isRecord } from "~/lib/is-record";
 
 type FormatSupport = {
   GLOBS: ReadonlyArray<string>;
-  IGNORE_GLOBS: ReadonlyArray<string>;
   globToRegExp: (glob: string) => RegExp;
+  IGNORE_GLOBS: ReadonlyArray<string>;
   isChangedFaceFile: (rel: string) => boolean;
   isIgnored: (rel: string) => boolean;
   isScanned: (rel: string) => boolean;
