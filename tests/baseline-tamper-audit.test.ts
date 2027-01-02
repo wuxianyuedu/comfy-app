@@ -86,6 +86,12 @@ const AUDIT: Array<AuditEntry> = [
     kind: "registry",
   },
   {
+    evidence:
+      "tests/check-gate-selftests.test.ts: 正反样本覆盖清单过期 / 非法状态 / 孤立条目，真仓检查核对份数与状态",
+    file: "scripts/gates/.gate-selftest-inventory.json",
+    kind: "self-test",
+  },
+  {
     evidence: "门禁阈值与理由台账，属登记表型",
     file: "scripts/gates/.gate-thresholds.json",
     kind: "registry",

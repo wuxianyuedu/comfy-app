@@ -816,6 +816,11 @@ run_group D "静态判据（结构/复用/棘轮/文档）" sh -c '
   # 立案现场就是 check-comment-language.cjs：头部自称供钩子调用、§12.4.6 也写着
   # 它在报红，而它一个执行者都没有 —— 文档说谎而全绿比漏报更难发现。
   run "判据执行者台账" node scripts/gates/check-gate-executors.cjs
+  # 判据自身的回归保护（19 章 §19.3 第 9 条）：每份 scripts/gates/** 脚本要么在
+  # tests/ 下按文件名 / 路径找得到引用，要么在 scripts/gates/.gate-selftest-inventory.json
+  # 里登记「仅间接覆盖」或「无测试」及理由；两者都没有的新门禁当场判红。
+  # 清单只收存量，新门禁必须带正反样本自测；读数用 --report 可复算。
+  run "门禁自测覆盖" node scripts/gates/check-gate-selftests.cjs
   # 「PR 上跑什么」那份清单里的每个名字，**执行者是谁**（ISSUE #2227）。
   # `.cnb.yml` 的 `COMFYAPP_CI_GATES` 里那几个名字**以注释形态留在 `.gates` 里**（停用形态与
   # 「换执行者」形态在配置里长得一模一样 ⇒ 机器分不出两者），于是「执行者没了」没人守：

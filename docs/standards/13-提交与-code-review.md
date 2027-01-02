@@ -273,6 +273,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 ✅ node scripts/gates/check-motion-contract.cjs   # 动效挡位：档外时长 / 一次性曲线须登记角色（反向也判）；回弹硬 0；transition-all 按文件棘轮只许降（见 03 §3.17，ISSUE #5827）
 ✅ node scripts/gates/check-cp936-glyphs.cjs   # CP936 字形登记：会进 CI 日志的面里，没有 CP936 字形的字符必须已登记替代写法（否则它们在平台日志里各变成一个问号 —— 连「这一条过了」都认不出；见 `docs/guides/ci-node-image.md`）
 ✅ node scripts/gates/check-gate-executors.cjs     # 判据 ⇄ 执行者双向判据：判定型脚本无执行者即红（除非登记按需召唤台账）、报告型自称供 pre-commit 调用即红、而登记成**入口**的每一形（台账 `entrypoints`：脚本 + 那串旗标 + 执行者）必须在写明的执行者里真找得到那行命令 —— 同一脚本的两档在账上不许塌成一个（见下 13.5.12）
+✅ node scripts/gates/check-gate-selftests.cjs     # 判据自身的回归保护：新门禁必须在 tests/ 下带正反样本自测；存量未引用脚本逐条登记在 scripts/gates/.gate-selftest-inventory.json（仅间接覆盖 / 无测试 + 理由）；读数 node scripts/gates/check-gate-selftests.cjs --report 可复算（见下 13.5.8）
 ✅ node scripts/gates/check-declaration-readers.cjs # 声明 ⇄ 读者索引：本仓库每一种「声明」（判据自称在跑 / 条件性 skip / 已知基线失败登记 / 环境归属 / 并发隔离 / 类型断言执行者 / 软断言语义 / 新鲜度档…）都必须答出「谁在读它 + 执行者在哪」——读者丢了、执行者从门禁链里被摘掉、索引自己静默降级，都红（见 11 §11.23）
 ✅ node scripts/gates/check-affected-readdir.cjs --staged # readdir 自扫声明对账：用例运行期用 readdir 遍历真实仓库子树（src/scripts/docs/tests…）做全树断言时，必须写 `// @affected-source <目录>/` 把它登记进受影响用例图（静态 import 看不见运行期遍历；只扫沙盒与「数仓库根清单」那一形刻意不判，见 13 §13.5.25 / 台账 E1，ISSUE 7181）
 ✅ node scripts/gates/check-gate-name-executors.mjs # 「PR 上跑什么」那份清单里的每个名字 ⇄ 执行者：清单里那几个名字**以注释形态留在 `.gates` 里**（停用形态与「换了执行者」形态机器分不出两者），「换了执行者」在配置里机器可读地登记一次（`COMFYAPP_CI_GATES_ELSEWHERE`，登记的是入口路径），双向核对「清单里每个名字都有执行者 / 登记的每个入口都真在执行面里 / 既不是停用也不是在跑的注释残留当场点名」（见下 13.5.8）
@@ -359,6 +360,16 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
    # 只扫本次暂存源码；#4884 起不挂 --type-aware（共享机上类型感知能到分钟级，实测同一对文件
    # >300s 撞预算、不带 15.1s），类型级规则由上一行的全仓档在推送前复算与平台侧判
 ```
+
+#### 13.5.8 判据自测覆盖
+
+新门禁必须带正反样本自测：`scripts/gates/check-gate-selftests.cjs` 在 pre-commit D 组（重档静态判据）扫描
+`scripts/gates/**` 的 js/cjs/mjs，凡在 `tests/` 下按文件名 / 路径查不到引用的脚本，必须在
+`scripts/gates/.gate-selftest-inventory.json` 登记状态（已有测试 / 仅间接覆盖 / 无测试）与理由，
+否则判红。清单只收存量，新门禁不登记即红；读数
+`node scripts/gates/check-gate-selftests.cjs --report` 可复算份数、有测试引用与清单在册。
+判据自身的正反样本见 `tests/check-gate-selftests.test.ts`；豁免 / 台账、跳过 / 白名单、
+失败路径这几类高风险门禁优先补直接自测。
 
 > **本地钩子没接的判据**（`test:coverage` / `build` / E2E `@critical` / `db:push`）：
 > 它们**不为每次 commit 服务**，但在平台侧 `.cnb.yml` 里有执行者（#1959 起）。
