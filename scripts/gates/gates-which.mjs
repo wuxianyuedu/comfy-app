@@ -367,5 +367,6 @@ export function main(argv = scriptArgs()) {
 }
 
 if (isMainModule(import.meta.url)) {
-  process.exit(main());
+  /* 用 exitCode 而不是 process.exit：`--json` 的体积超过管道缓冲时，立即退出会把 stdout 截断。 */
+  process.exitCode = main();
 }

@@ -16,6 +16,7 @@ import {
 } from "../scripts/devtools/ai-verify.mjs";
 import { collectDocs, collectGates } from "../scripts/gates/gates-which.mjs";
 import { mapE2eSelection } from "../scripts/gates/e2e-which.mjs";
+import { isRecord } from "~/lib/is-record";
 
 const BRIEF = join(process.cwd(), "scripts", "devtools", "ai-brief.mjs");
 const VERIFY = join(process.cwd(), "scripts", "devtools", "ai-verify.mjs");
@@ -182,9 +183,9 @@ describe("ai:verify —— 信封归一", () => {
 
 describe("AGENTS.md 与 package.json —— 核心闭环入口一致", () => {
   const agents = readFileSync(join(process.cwd(), "AGENTS.md"), "utf8");
-  const pkg = JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8"));
-  const scripts: Record<string, unknown> =
-    typeof pkg.scripts === "object" && pkg.scripts !== null ? pkg.scripts : {};
+  const parsedPkg: unknown = JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8"));
+  const pkg: Record<string, unknown> = isRecord(parsedPkg) ? parsedPkg : {};
+  const scripts: Record<string, unknown> = isRecord(pkg.scripts) ? pkg.scripts : {};
   const required = [
     "ai:brief",
     "ai:verify",
