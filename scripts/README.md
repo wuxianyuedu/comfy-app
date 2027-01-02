@@ -62,7 +62,7 @@
 
 ## 隐藏台账（`.` 开头，门禁的对账对象，别手改——各判据自己写 / 校验）
 
-- **`gates/`**：`.gate-thresholds.json`（承重数值账）· `.gate-executor-ledger.json`（执行者台账）·
+- **`gates/`**：`.gate-thresholds.json`（承重数值账）· `.gate-executor-ledger.json`（执行者台账）· `.gate-self-test-ledger.json`（门禁自测覆盖台账）·
   `.on-demand-duties.json`（按需档索引）· `.scripts-typecheck-baseline.json`（脚本档 tsc 棘轮）·
   `.tsc-diagnostic-executors.json` · `.declaration-readers.json` · `.annotate-consumers.json` ·
   `.test-todo-consumers.json` · `.task-meta-consumers.json` · `.barrel-heavy-deps.json` ·

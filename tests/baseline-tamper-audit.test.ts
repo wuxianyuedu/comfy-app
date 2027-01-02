@@ -208,6 +208,11 @@ const AUDIT: Array<AuditEntry> = [
     file: "scripts/affected-tests/retired-baselines.json",
     kind: "registry",
   },
+  {
+    evidence: "门禁自测覆盖台账，属登记表型（check-gate-self-tests.cjs 双向对账）",
+    file: "scripts/gates/.gate-self-test-ledger.json",
+    kind: "registry",
+  },
 ];
 
 function liveBaselineFiles(): Array<string> {
