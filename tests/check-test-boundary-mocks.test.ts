@@ -109,3 +109,18 @@ test("--report 输出例行读数且恒绿", ({ repo }) => {
   expect(r.code, r.output).toBe(0);
   expect(r.output).toContain("存量读数");
 });
+
+test("--report 读工作树当前内容，不逐文件回放索引里的旧版本", ({ repo }) => {
+  repo.write(
+    "src/lib/business.test.ts",
+    ['import { it } from "vitest";', mockLine("~/lib/business"), 'it("now", () => {});', ""].join(
+      "\n",
+    ),
+  );
+  // 故意不暂存：索引里仍是 seed 的 legacy mock，工作树已是 business mock。
+  const r = repo.run(["--report"]);
+  expectGateRan(r);
+  expect(r.code, r.output).toBe(0);
+  expect(r.output).toContain("business");
+  expect(r.output).not.toContain("legacy");
+});
