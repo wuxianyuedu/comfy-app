@@ -308,7 +308,7 @@ describe("doc-lines —— 字节与行宽预算（19 章 §19.3）", () => {
     const root = makeDocRepo(10);
     try {
       const rel = "docs/standards/big.md";
-      writeFileSync(join(root, rel), `${"x".repeat(100)}\n`.repeat(2_333), "utf8");
+      writeFileSync(join(root, rel), `${"x".repeat(100)}\n`.repeat(2333), "utf8");
       execFileSync("git", ["-C", root, "add", rel]);
       const overBytes = run(["--check", "--staged"], { DOC_LINES_ROOT: root });
       expect(overBytes.code).toBe(1);
