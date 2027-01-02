@@ -9,7 +9,7 @@
  * `src/**` 与 `scripts/**` / `tools/**` 的非测试文件。只有参数 / 读数文件
  * 读不了时退 2（没量到不等于没有问题）。
  *
- * 用法：`pnpm test:budget [--top 20] [--slow <vitest-json>] [--json] [--root <dir>]`
+ * 用法：`pnpm test:budget [--top 20] [--slow <vitest-json|junit-xml>] [--json] [--root <dir>]`
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -24,7 +24,6 @@ import { writeStdout } from "../lib/gate.mjs";
 export const TEST_FILE_TARGET_LINES = 300;
 export const TEST_FILE_RATCHET_LINES = 500;
 export const TEST_FILE_LARGE_LINES = 900;
-export const TEST_CASE_TARGET_MS = 1000;
 
 /** @typedef {"gate" | "integration" | "unit" | "e2e"} TestLayer */
 
@@ -244,71 +243,16 @@ export function summarizeBudget(entries, { top = 20 } = {}) {
   };
 }
 
-/**
- * 解析 vitest JSON 报告，按单条用例耗时排序。
- * @param {unknown} report
- * @returns {{ totalTests: number, slowCount: number, slowest: Array<{file: string, fullName: string, durationMs: number}> }}
- */
-export function parseVitestReport(report) {
-  if (
-    typeof report !== "object" ||
-    report === null ||
-    !("testResults" in report) ||
-    !Array.isArray(report.testResults)
-  ) {
-    throw new Error("vitest JSON 报告缺少 testResults 数组");
-  }
-  /** @type {Array<{file: string, fullName: string, durationMs: number}>} */
-  const tests = [];
-  for (const fileResult of report.testResults) {
-    if (typeof fileResult !== "object" || fileResult === null) {
-      continue;
-    }
-    const file = "name" in fileResult && typeof fileResult.name === "string" ? fileResult.name : "";
-    const assertions =
-      "assertionResults" in fileResult && Array.isArray(fileResult.assertionResults)
-        ? fileResult.assertionResults
-        : [];
-    for (const assertion of assertions) {
-      if (typeof assertion !== "object" || assertion === null) {
-        continue;
-      }
-      const duration = "duration" in assertion ? Number(assertion.duration) : Number.NaN;
-      if (!Number.isFinite(duration)) {
-        continue;
-      }
-      const named =
-        "fullName" in assertion && typeof assertion.fullName === "string" ? assertion.fullName : "";
-      const fullName =
-        named.length > 0
-          ? named
-          : "title" in assertion
-            ? String(assertion.title ?? "(未命名用例)")
-            : "(未命名用例)";
-      tests.push({ file, fullName, durationMs: duration });
-    }
-  }
-  tests.sort((a, b) => b.durationMs - a.durationMs);
-  return {
-    totalTests: tests.length,
-    slowCount: tests.filter((item) => item.durationMs >= TEST_CASE_TARGET_MS).length,
-    slowest: tests,
-  };
-}
-
-/**
- * 按给定仓库根裁短 vitest 报告里的绝对路径。
- * @param {Array<{file: string, fullName: string, durationMs: number}>} rows
- * @param {string} root
- */
-export function relativizeSlowTests(rows, root) {
-  return rows.map((row) => {
-    const rel = path.relative(root, row.file);
-    const file =
-      rel.startsWith("..") || path.isAbsolute(rel) ? row.file : rel.split(path.sep).join("/");
-    return { ...row, file };
-  });
-}
+import { TEST_CASE_TARGET_MS } from "./slow-test-readout.mjs";
+export {
+  TEST_CASE_TARGET_MS,
+  formatSlowReadout,
+  parseJunitReport,
+  parseSlowReport,
+  parseVitestReport,
+  relativizeSlowTests,
+  writeSlowReadoutArchive,
+} from "./slow-test-readout.mjs";
 
 /**
  * 人读输出。
@@ -414,7 +358,7 @@ function main(argv) {
       `[test-budget] ${error instanceof Error ? error.message : String(error)}\n`,
     );
     process.stderr.write(
-      "用法：pnpm test:budget [--top N] [--slow <vitest-json>] [--json] [--root <dir>]\n",
+      "用法：pnpm test:budget [--top N] [--slow <vitest-json|junit-xml>] [--json] [--root <dir>]\n",
     );
     return 2;
   }
@@ -424,8 +368,9 @@ function main(argv) {
   let slow = null;
   if (opts.slow) {
     try {
-      const parsed = JSON.parse(fs.readFileSync(path.resolve(opts.slow), "utf8"));
-      const report = parseVitestReport(parsed);
+      const reportPath = path.resolve(opts.slow);
+      const raw = fs.readFileSync(reportPath, "utf8");
+      const report = parseSlowReport(reportPath, raw);
       slow = { ...report, slowest: relativizeSlowTests(report.slowest, opts.root) };
     } catch (error) {
       process.stderr.write(
