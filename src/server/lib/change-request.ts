@@ -23,6 +23,7 @@ export type {
   ChangeRequestStatus,
   ContentPatch,
 } from "./change-request-core";
+export { ChangeRequestConflictError } from "./change-request-core";
 
 async function inTransaction<T>(fn: (exec: ChangeRequestDb) => Promise<T>): Promise<T> {
   return db.transaction(async (tx) => fn(tx), {
