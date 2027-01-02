@@ -291,6 +291,15 @@
       "why": "产物 chunk 数地板：解析面缩小通常意味着构建没跑全，而不是「包变瘦了」。"
     },
     {
+      "file": "scripts/gates/bundle-budget-parts.cjs",
+      "const": "GZIP_CROSS_PLATFORM_SLACK_BYTES",
+      "value": 256,
+      "unit": "字节",
+      "kind": "threshold",
+      "strictness": "larger-is-looser",
+      "why": "bundle 预算 gzip 总量的跨平台测量容差：吸收同源码在 Windows 本地生成基线与 CI Linux 构建产物之间的字节级 gzip 漂移（实测约 +98 B），超出容差仍阻断；不是预算上调，--update 仍写实测值。"
+    },
+    {
       "file": "scripts/gates/check-test-inventory.cjs",
       "const": "EXPECTED_TIERS",
       "value": 2,
