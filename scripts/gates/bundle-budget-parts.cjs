@@ -23,18 +23,11 @@ const ALLOW_INCREASE = ARGS.has("--allow-increase");
 const BASELINE = path.join(__dirname, ".bundle-budget-baseline.json");
 
 /**
- * 两条总量判据（gzip / chunk 文件数）当前**是否参与判定**。
- *
- * `false` = 开发期暂撤（2026-10-29 业主口径，相关记录）—— 见文件头「开发期状态」那一节：
- * 读数照量照打、归因照给、`--update` 的棘轮一条没动，只有**执行**停了，而且停会被念出来。
- * 恢复 = 改回 `true`；在此之前想硬档跑一次用 `--enforce-totals`。
+ * 两条总量判据（gzip / chunk 文件数）**参与判定**：PR 档生产构建与每日档生产构建同一份判定。
+ * 开发期暂撤（2026-10-29 至恢复）的经过与恢复口径见 `check-bundle-budget.cjs` 文件头。
+ * 历史上用于暂撤自查的 `--enforce-totals` 旗标保留为兼容形态（硬档下与默认档同判）。
  */
-const TOTALS_ENFORCED = false;
-
-/* 前半句**按运行期取值**：常量现在是 `false`，写成 `TOTALS_ENFORCED || …` 会被读成
- * 「那一半恒假」；而恢复那天把它改成 `true`，同一个表达式又会**短路掉命令行开关**，
- * `--enforce-totals` 这个自查口当场失效 —— 失效的时机正是最需要它的那一天。 */
-const ENFORCE_TOTALS = Boolean(TOTALS_ENFORCED) || ARGS.has("--enforce-totals");
+const TOTALS_ENFORCED = true;
 
 /**
  * 测量面：`next build` 产出的 client chunk 目录（Turbopack 默认链）。
@@ -463,7 +456,6 @@ module.exports = {
   ALLOW_INCREASE,
   BASELINE,
   TOTALS_ENFORCED,
-  ENFORCE_TOTALS,
   CHUNKS_DIR,
   CHUNK_EXT,
   MIN_CHUNKS,
