@@ -20,7 +20,7 @@
  *   ③ lint      → oxlint，旗标取自 `package.json` 的 `lint:oxlint`（同一份判决配置、
  *                 `--type-aware`、`--deny-warnings`），目标换成改动面里的源码文件
  *   ④ typecheck → `pnpm run typecheck`（`next-types-clean` + `next typegen` + `tsc --noEmit`，
- *                 增量缓存命中时数秒级）
+ *                 增量缓存命中时数秒级；注入 `SKIP_ENV_VALIDATION=1`，无 `.env` 不误判红）
  *   ⑤ tests     → `scripts/affected-tests/run-affected-tests.mjs --changed-stdin`
  *                 （`COMFY_AFFECTED_SEGMENT=affected`：只跑受影响面，固定结构清单归 CI 那格）
  *
