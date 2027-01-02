@@ -195,10 +195,10 @@ function returnExitQuality(block) {
   /** @param {import("typescript").Node} n */
   const visit = (n) => {
     if (ts.isReturnStatement(n)) {
-      if (!n.expression) {
-        returns.push(false);
-      } else {
+      if (n.expression) {
         returns.push(!isSilentReturnArg(n.expression));
+      } else {
+        returns.push(false);
       }
       return;
     }
