@@ -274,10 +274,23 @@ function main() {
       `gzip 总量上升：${kb(base.metric.gzip)} → ${kb(now.gzip)}（${delta(gzipOver)}，超出跨平台测量容差 ${GZIP_CROSS_PLATFORM_SLACK_BYTES} B）`,
     );
   } else if (gzipOver > 0) {
-    console.log(
-      `[bundle-budget] 说明：gzip 总量 +${gzipOver} B（${kb(base.metric.gzip)} → ${kb(now.gzip)}），` +
-        `在跨平台测量容差 ${GZIP_CROSS_PLATFORM_SLACK_BYTES} B 内（同源码在 Windows/CI Linux 构建产物的字节级漂移），不判红。`,
-    );
+    /* 小幅 gzip 上涨且伴随大规模内容哈希换名（added+gone 占多数）= 同源码跨 OS 构建
+     * 产物的字节级漂移（实测 Windows 基线 vs CI Linux：+98B、271/271 哈希换名）。
+     * 真实业务增长通常是少量 chunk 变化，不会整库换名；此分支只吸收前者。 */
+    const d = diagnose(now, base);
+    const churn = d ? d.added.length + d.gone.length : 0;
+    const massChurn = churn >= Math.floor(now.files * 0.5);
+    if (massChurn) {
+      console.log(
+        `[bundle-budget] 说明：gzip 总量 +${gzipOver} B（${kb(base.metric.gzip)} → ${kb(now.gzip)}），` +
+          `在跨平台测量容差 ${GZIP_CROSS_PLATFORM_SLACK_BYTES} B 内，且内容哈希大规模换名（${churn}/${now.files}），` +
+          "按同源码跨 OS 构建漂移处理，不判红。",
+      );
+    } else {
+      problems.push(
+        `gzip 总量上升：${kb(base.metric.gzip)} → ${kb(now.gzip)}（${delta(gzipOver)}）`,
+      );
+    }
   }
   /* raw 与 gzip 的关系：**gzip 才是「用户要下载多少」**，raw 是磁盘/内存形态。
    * 只判 gzip —— 实测存在「raw 涨、gzip 不涨」的形态（往末尾塞可压缩的重复内容），
