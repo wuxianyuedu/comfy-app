@@ -329,7 +329,7 @@ export function formatRunReport(taskId, contract, events) {
   }
   for (const event of events) {
     const summary = String(event["summary"] ?? "")
-      .replaceAll("|", "\\|")
+      .replaceAll("|", String.raw`\|`)
       .replaceAll("\n", " ");
     lines.push(
       `| ${String(event["ts"] ?? "")} | ${String(event["type"] ?? "")} | ${String(event["stage"] ?? "")} | ${String(event["result"] ?? "")} | ${summary} |`,

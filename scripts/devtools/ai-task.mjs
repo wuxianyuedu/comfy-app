@@ -45,7 +45,7 @@ const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
  * @param {string} suffix
  */
 export function makeTaskId(now, suffix) {
-  const stamp = now.toISOString().replace(/[-:T]/g, "").slice(0, 14);
+  const stamp = now.toISOString().replaceAll(/[-:T]/g, "").slice(0, 14);
   return `task-${stamp}-${suffix}`;
 }
 
@@ -78,15 +78,22 @@ function makeWorktree(root, taskId, baseRef) {
     return { ok: false, error: `隔离 worktree 已存在：${relative}` };
   }
   try {
-    const res = runGateStep("git", ["worktree", "add", target, "-b", `feat/${taskId}`, baseRef], {
-      cwd: root,
-      timeoutMs: 120_000,
-      echo: false,
-      stdio: ["ignore", "pipe", "pipe"],
-    });
+    const res = runGateStep(
+      "git",
+      ["worktree", "add", path.join(root, ".worktrees", taskId), "-b", `feat/${taskId}`, baseRef],
+      {
+        cwd: root,
+        timeoutMs: 120_000,
+        echo: false,
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    );
     if (res.status !== 0) {
       const detail = (res.stderr || res.stdout).trim().split(/\r?\n/).slice(-3).join(" ");
-      return { ok: false, error: `git worktree add 退 ${String(res.status)}：${detail}` };
+      return {
+        ok: false,
+        error: `隔离 worktree 创建失败（git 退 ${String(res.status)}）：${detail}`,
+      };
     }
     return { ok: true, error: "" };
   } catch (error) {

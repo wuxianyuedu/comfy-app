@@ -97,7 +97,7 @@ export function summaryPath(root, taskId) {
  * @returns {string}
  */
 export function redactText(text) {
-  return text.replace(TOKEN_SHAPE, (match) => {
+  return text.replaceAll(TOKEN_SHAPE, (match) => {
     if (/^Bearer\s/i.test(match)) {
       return "Bearer [REDACTED]";
     }

@@ -5,7 +5,7 @@
  * CI 往返、人工介入与首红原因，供后续流程优化使用；只读，不修改账本、不判红。
  *
  * 用法：
- *   pnpm ai:report [--since 7d|24h|YYYY-MM-DD] [--json]
+ *   pnpm ai:report [--since 7d|24h|YYYY-MM-DD] [--json]（按时间窗聚合，可输出 JSON）
  *   pnpm ai:report --help
  *
  * 退出码：0 = 有读数（窗口内没有事件也算有读数，给零值）；2 = 参数读不出 / 目录读不到。
@@ -94,8 +94,7 @@ function recordGateFailures(event, gateFailures) {
  *
  * @param {string} root
  * @param {{sinceMs: number}} options
- * @returns {{taskCount: number, eventCount: number, metrics: Record<string, unknown>,
- *   tasks: Array<Record<string, unknown>>}}
+ * @returns {{taskCount: number, eventCount: number, metrics: Record<string, unknown>, tasks: Array<Record<string, unknown>>}} 任务聚合读数
  */
 export function aggregateRuns(root, { sinceMs }) {
   const dir = runsRoot(root);
