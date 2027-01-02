@@ -394,12 +394,12 @@ export const RUNTIME_SCRIPTS = [
   "renderer/blender/addons/VRM_Addon_for_Blender-4_10_5.zip",
 ];
 RUNTIME_SCRIPTS.push("launcher-core/storage-preflight.mjs", "launcher-core/storage-root.mjs");
-RUNTIME_SCRIPTS.push("db/backup-cas.mjs", "db/backup-manifest.mjs", "db/backup-snapshot.mjs");
-RUNTIME_SCRIPTS.push("db/db-restore-swap.mjs", "db/backup-listing.mjs", "db/restore-marker.mjs");
-RUNTIME_SCRIPTS.push("db/app-data-merge-settings.mjs");
+RUNTIME_SCRIPTS.push("db/backup-cas.mjs", "db/backup-database.mjs", "db/backup-manifest.mjs");
+RUNTIME_SCRIPTS.push("db/backup-snapshot.mjs", "db/db-restore-swap.mjs", "db/backup-listing.mjs");
+RUNTIME_SCRIPTS.push("db/restore-marker.mjs", "db/app-data-merge-settings.mjs");
+RUNTIME_SCRIPTS.push("db/app-data-entries.mjs", "db/restore-pipeline.mjs");
 /**
  * `src-tauri/static`（= 装进安装包的 `bundle.resources`）允许的**顶层条目**。
- *
  * 为什么这里必须是白名单而不是再列一份黑名单：`bundle.resources` 从 ISSUE #1216
  * 起是真的会分发出去的东西（此前 `resources` 段是空的，`static/` 里多脏都没人看见），
  * 而 file tracing 每次升级都可能多带一个目录。**哪几样会在场，每台机、每一趟都不一样**：

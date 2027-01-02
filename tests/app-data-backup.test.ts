@@ -22,11 +22,28 @@ import {
   pruneAppDataBackups,
   restoreAppDataBackup,
 } from "../scripts/db/app-data-backup.mjs";
+import { readAppDataEntries, verifyAppDataBackupDir } from "../scripts/db/app-data-entries.mjs";
 import { DEFAULTS } from "~/lib/app-settings/index";
 import { verifyBackupFile } from "../scripts/db/db-backup-core.mjs";
 
 let root: string;
 let realCwd: string;
+
+/** 失败结果 → 原因文本；成功时给一句空串（断言永远无条件跑，不看分支）。 */
+function reasonOf(result: { ok: boolean; reason?: string }): string {
+  return result.ok ? "" : (result.reason ?? "");
+}
+
+/** 把 `createAppDataBackup` 的产物变成快照清单里 `appData` 那一段的形状。
+ *  （`verifyAppDataBackupDir` 认的是清单段，不是裸的 entries 数组。） */
+function expectationOf(made: {
+  bytes: number;
+  entries: Array<{ bytes: number; name: string; sha256: string }>;
+  files: number;
+  name: string;
+}) {
+  return { dir: made.name, files: made.files, bytes: made.bytes, entries: made.entries };
+}
 
 /** data/ 里放两份应用数据文件（模拟真实内容）。 */
 function seedAppData(): void {
@@ -237,6 +254,149 @@ describe("restoreAppDataBackup", () => {
   it("名字不是备份套 / 目录不存在 ⇒ 拒绝", () => {
     expect(restoreAppDataBackup(root, "not-a-set").ok).toBe(false);
     expect(restoreAppDataBackup(root, "app-data-backup-19700101-000000").ok).toBe(false);
+  });
+
+  it("成功时返回真实拷回的文件数，而不是恒 0", () => {
+    const made = createAppDataBackup(root, {});
+    expect(made.ok).toBe(true);
+    if (!made.ok) {
+      return;
+    }
+    const result = restoreAppDataBackup(root, made.name);
+    expect(result.ok, JSON.stringify(result)).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    expect(result.files).toBe(2);
+  });
+
+  it("备份目录被清空 ⇒ 拒绝，data/ 一个文件都不动", () => {
+    const made = createAppDataBackup(root, {});
+    expect(made.ok).toBe(true);
+    if (!made.ok) {
+      return;
+    }
+    const dir = path.join(root, "data", "backups", made.name);
+    for (const name of fs.readdirSync(dir)) {
+      fs.rmSync(path.join(dir, name));
+    }
+    fs.writeFileSync(path.join(root, "data", "app-settings.json"), '{"v":999}');
+
+    const result = restoreAppDataBackup(root, made.name, { expected: expectationOf(made) });
+    expect(result.ok, JSON.stringify(result)).toBe(false);
+    expect(reasonOf(result)).toContain("校验失败");
+    expect(reasonOf(result)).toContain("一个文件都没有");
+    expect(fs.readFileSync(path.join(root, "data", "app-settings.json"), "utf8")).toBe('{"v":999}');
+  });
+
+  it("缺一份文件 / 文件数不符 ⇒ 拒绝", () => {
+    const made = createAppDataBackup(root, {});
+    expect(made.ok).toBe(true);
+    if (!made.ok) {
+      return;
+    }
+    fs.rmSync(path.join(root, "data", "backups", made.name, "llm-secret.key"));
+    const result = restoreAppDataBackup(root, made.name, { expected: expectationOf(made) });
+    expect(result.ok, JSON.stringify(result)).toBe(false);
+    expect(reasonOf(result)).toContain("缺少文件：llm-secret.key");
+  });
+
+  it("同大小内容被篡改（哈希不符）⇒ 拒绝", () => {
+    const made = createAppDataBackup(root, {});
+    expect(made.ok).toBe(true);
+    if (!made.ok) {
+      return;
+    }
+    const tampered = path.join(root, "data", "backups", made.name, "llm-secret.key");
+    const before = fs.readFileSync(tampered, "utf8");
+    /* 等长改内容：只判大小的话这一档会被放过 */
+    fs.writeFileSync(tampered, "X".repeat(before.length));
+    expect(fs.statSync(tampered).size).toBe(before.length);
+
+    const result = restoreAppDataBackup(root, made.name, { expected: expectationOf(made) });
+    expect(result.ok, JSON.stringify(result)).toBe(false);
+    expect(reasonOf(result)).toContain("内容哈希不符：llm-secret.key");
+  });
+
+  it("目录里多出一份清单外的文件 ⇒ 拒绝", () => {
+    const made = createAppDataBackup(root, {});
+    expect(made.ok).toBe(true);
+    if (!made.ok) {
+      return;
+    }
+    fs.writeFileSync(path.join(root, "data", "backups", made.name, "extra.txt"), "x");
+    const result = restoreAppDataBackup(root, made.name, { expected: expectationOf(made) });
+    expect(result.ok, JSON.stringify(result)).toBe(false);
+    expect(reasonOf(result)).toContain("多出文件：extra.txt");
+  });
+
+  it("复制中途失败：data/ 回滚到恢复前，退路目录名如实返回（不丢退路位置）", async () => {
+    const made = createAppDataBackup(root, {});
+    expect(made.ok).toBe(true);
+    if (!made.ok) {
+      return;
+    }
+    fs.writeFileSync(path.join(root, "data", "app-settings.json"), '{"v":999}');
+
+    /* 让复制「第一份」就失败：只拦应用数据套里那份，其余 copyFileSync 照常。 */
+    const { vi } = await import("vitest");
+    const original = fs.copyFileSync;
+    const spam = vi.spyOn(fs, "copyFileSync").mockImplementation((src, dest, mode) => {
+      if (String(src).includes(made.name)) {
+        const error = new Error("EACCES: 拒绝访问");
+        (error as NodeJS.ErrnoException).code = "EACCES";
+        throw error;
+      }
+      original(src, dest, mode);
+    });
+    const result = restoreAppDataBackup(root, made.name, { expected: expectationOf(made) });
+    spam.mockRestore();
+
+    expect(result.ok, JSON.stringify(result)).toBe(false);
+    /* 退路目录名留在读数里：不然人不知道去哪儿取回旧数据 */
+    expect(result.safety).not.toBeNull();
+    expect(result.safety ?? "").toContain("app-data-pre-restore-");
+    expect(fs.existsSync(path.join(root, "data", "backups", result.safety ?? ""))).toBe(true);
+    /* data/ 回到恢复前的样子（没被备份里那份覆盖） */
+    expect(fs.readFileSync(path.join(root, "data", "app-settings.json"), "utf8")).toBe('{"v":999}');
+  });
+});
+
+describe("readAppDataEntries / verifyAppDataBackupDir", () => {
+  it("清单只收顶层普通文件，按名字排序，含字节与 sha256", () => {
+    const dir = path.join(root, "data", "backups", "app-data-backup-20270101-120000");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "b.txt"), "bb");
+    fs.writeFileSync(path.join(dir, "a.txt"), "a");
+    const read = readAppDataEntries(dir);
+    expect(read.ok, JSON.stringify(read)).toBe(true);
+    if (!read.ok) {
+      return;
+    }
+    expect(read.entries.map((entry) => entry.name)).toEqual(["a.txt", "b.txt"]);
+    expect(read.entries[0]?.bytes).toBe(1);
+    expect(read.entries[0]?.sha256).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("目录里有子目录 / 符号链接等非普通文件项 ⇒ 判失败", () => {
+    const dir = path.join(root, "data", "backups", "app-data-backup-20270101-120000");
+    fs.mkdirSync(path.join(dir, "sub"), { recursive: true });
+    const read = readAppDataEntries(dir);
+    expect(read.ok, JSON.stringify(read)).toBe(false);
+    expect(reasonOf(read)).toContain("非普通文件项");
+  });
+
+  it("旧清单没有逐文件 entries 时退化成「数量 + 总大小」判据", () => {
+    const dir = path.join(root, "data", "backups", "app-data-backup-20270101-120000");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "a.txt"), "abc");
+    expect(verifyAppDataBackupDir(dir, { files: 1, bytes: 3 }).ok).toBe(true);
+    const mismatch = verifyAppDataBackupDir(dir, { files: 2, bytes: 3 });
+    expect(mismatch.ok).toBe(false);
+    expect(reasonOf(mismatch)).toContain("文件数不符");
+    const sizeMismatch = verifyAppDataBackupDir(dir, { files: 1, bytes: 99 });
+    expect(sizeMismatch.ok).toBe(false);
+    expect(reasonOf(sizeMismatch)).toContain("总大小不符");
   });
 });
 

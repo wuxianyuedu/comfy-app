@@ -30,7 +30,12 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 import { resolveSqlitePath } from "./db-schema-state.mjs";
-import { restoreAppDataBackup } from "./app-data-backup.mjs";
+import {
+  applyAppDataAfterSwap,
+  requestRestore,
+  verifyAppDataBeforeSwap,
+  verifyBackupFile,
+} from "./restore-pipeline.mjs";
 import { listBackupsWithAppData } from "./backup-listing.mjs";
 import { removeSnapshotArtifacts, restoreBackupCasObjects } from "./backup-cas.mjs";
 import { auditReferencedArtifacts, restoreBackupArtifacts } from "./backup-artifacts.mjs";
@@ -54,14 +59,16 @@ import {
   writeRestoreReport,
 } from "./db-backup-core-parts.mjs";
 import {
+  RESTORE_MARKER,
   clearRestoreRequest,
   persistRestoreResult,
   readLastRestoreResult,
   readRestoreRequest,
   readRestoreRequestState,
   restoreMarkerPath,
-  writeJsonAtomicSync,
 } from "./restore-marker.mjs";
+
+export { RESTORE_MARKER, requestRestore, restoreMarkerPath, verifyBackupFile };
 
 export {
   BACKUP_DIR,
@@ -94,6 +101,7 @@ export {
  * @typedef {{ ok: true, file: string, name: string, size: number, pruned: string[],
  *              appData?: AppDataBackupResult, blobs?: {count:number,copied:number,skipped:number,casIncluded?:boolean,casDirPresent?:boolean,casEmpty?:{level:"info"|"warn",text:string}|null},
  *              artifacts?: {count:number,copied:number,skipped:number},
+ *              cleanup?: {ok:true,removed:string[],kept:number,freedBytes:number} | {ok:false,reason:string},
  *              copied?: number, skipped?: number, manifest?: unknown, manifestFile?: string|null }
  *         | { ok: false, reason: string }} BackupResult
  */
@@ -195,13 +203,21 @@ export function createBackup(root, options = {}) {
 
   /* 轮转：按次命名 + 轮转是一对（硬规则 4）。删失败不算备份失败 —— 备份已经
    * 落盘可用了，删不掉只意味着磁盘上多留一份，如实记进 `pruned` 之外的通路。 */
-  const pruned = pruneBackups(root, keep, options.onRotateFail, protect);
+  const pendingRestore = readRestoreRequest(root);
+  const protectedNames =
+    pendingRestore === null ? protect : [...new Set([...protect, pendingRestore.file])];
+  const pruned = pruneBackups(root, keep, options.onRotateFail, protectedNames);
+  /* 轮转只删快照元数据 / 数据库 / 应用数据；共享对象库里被轮转掉的那份快照独占的
+   * 素材要在这里按剩余清单的引用面回收，否则 objects/ 只增不减。清理被损坏 / 缺失的
+   * 清单拦下时不让备份本身失败（备份已经可用），但把原因如实挂进结果与提示。 */
+  const objectCleanup = cleanupUnreferencedBackupObjects(root);
   return {
     ok: true,
     file: target,
     name: path.basename(target),
     size: verify.size,
     pruned,
+    cleanup: objectCleanup,
     appData: published.appData,
     blobs: published.blobs,
     copied: published.blobs.copied,
@@ -210,49 +226,6 @@ export function createBackup(root, options = {}) {
     manifest: published.manifest,
     manifestFile: published.manifestPath,
   };
-}
-
-/**
- * 验一份备份文件：只读打开 + `integrity_check` + 数表数。
- *
- * @param {string} file
- * @returns {{ ok: true, size: number, tables: number } | { ok: false, reason: string }}
- */
-export function verifyBackupFile(file) {
-  let size;
-  try {
-    size = fs.statSync(file).size;
-  } catch (error) {
-    return { ok: false, reason: `读不到文件（${messageOf(error)}）` };
-  }
-  let db;
-  try {
-    db = new DatabaseSync(file, { readOnly: true, open: true });
-  } catch (error) {
-    return { ok: false, reason: `打不开（${messageOf(error)}）` };
-  }
-  try {
-    const row = db.prepare("PRAGMA integrity_check").get();
-    /* `integrity_check` 正常时回**一行 `ok`**；有损坏时回一行行的问题描述。 */
-    const verdict = String(row?.["integrity_check"] ?? "");
-    if (verdict !== "ok") {
-      return { ok: false, reason: `integrity_check 回「${verdict}」` };
-    }
-    const count = db
-      .prepare(
-        "SELECT count(*) AS c FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
-      )
-      .get();
-    const tables = Number(count?.["c"] ?? 0);
-    if (tables === 0) {
-      return { ok: false, reason: "产物里一张表都没有（空壳，不是快照）" };
-    }
-    return { ok: true, size, tables };
-  } catch (error) {
-    return { ok: false, reason: `查询失败（${messageOf(error)}）` };
-  } finally {
-    db.close();
-  }
 }
 
 /**
@@ -305,75 +278,15 @@ export function pruneBackups(root, keep = BACKUP_KEEP, onFail, protect = []) {
  */
 
 /**
- * 写待恢复标记。**不检查应用在不在跑** —— 换文件不在这里发生（见上）。
- *
- * 守卫（与 `/api/schema/push` 同款「失败方向是不执行」）：
- *   · 目标必须**是**这个目录里认得出的备份名（不接受任意路径 —— 那等于把
- *     「恢复」变成「用任意文件覆盖数据库」）；
- *   · 目标必须存在且**能读通**（`integrity_check`）—— 让一份坏备份覆盖掉好库
- *     是不可逆的；宁可当场告诉用户「这份备份是坏的」。
- *
- * @param {string} root 应用根
- * @param {unknown} name 备份文件名（**不是路径**，必须是 `listBackups` 里那批之一）
- * @param {{ now?: Date, appDataDir?: string | null }} [options]
- *   `appDataDir`：同套的本机应用数据备份目录名（`app-data-backup-…`）；
- *   恢复时随数据库一起覆盖回 `data/`。缺席 = 这份备份没有应用数据部分。
- * @returns {{ ok: true, marker: string } | { ok: false, reason: string }}
- */
-export function requestRestore(root, name, options = {}) {
-  if (typeof name !== "string" || parseBackupFileName(name) === null) {
-    return { ok: false, reason: `不是一份备份的名字：${String(name)}` };
-  }
-  const file = path.join(backupDir(root), name);
-  if (!fs.existsSync(file)) {
-    return { ok: false, reason: `找不到这份备份：${name}` };
-  }
-  const verify = verifyBackupFile(file);
-  if (!verify.ok) {
-    return { ok: false, reason: `这份备份读不通（${verify.reason}），不能用它覆盖数据库` };
-  }
-  const manifestCheck = validateBackupManifest(root, name, { allowMissing: true });
-  if (!manifestCheck.ok) {
-    return { ok: false, reason: `这份备份的清单或素材校验失败：${manifestCheck.reason}` };
-  }
-  /* 应用数据那一份可选：给了就当场确认目录在（真正覆盖在启动链上，
-   * 那时再逐文件校验并留退路 —— 见 `applyPendingRestore`）。 */
-  let appDataDir =
-    typeof options.appDataDir === "string" && options.appDataDir.startsWith("app-data-backup-")
-      ? options.appDataDir
-      : null;
-  const manifestAppData = manifestCheck.manifest?.appData?.dir ?? null;
-  if (manifestAppData !== null) {
-    if (appDataDir === null) {
-      appDataDir = manifestAppData;
-    } else if (appDataDir !== manifestAppData) {
-      return {
-        ok: false,
-        reason: `指定的应用数据备份（${appDataDir}）与快照清单（${manifestAppData}）不一致`,
-      };
-    }
-  }
-  if (appDataDir !== null && !fs.existsSync(path.join(backupDir(root), appDataDir))) {
-    return { ok: false, reason: `找不到同套的本机应用数据备份：${appDataDir}` };
-  }
-  const marker = restoreMarkerPath(root);
-  try {
-    writeJsonAtomicSync(marker, {
-      file: name,
-      at: (options.now ?? new Date()).toISOString(),
-      ...(appDataDir === null ? {} : { appDataDir }),
-    });
-    return { ok: true, marker };
-  } catch (error) {
-    return { ok: false, reason: `写不了待恢复标记：${messageOf(error)}` };
-  }
-}
-
-/**
  * @typedef {{ status: "nothing-to-do" }
- *         | { status: "restored", from: string, safetyBackup: string | null, appDataNote?: string,
+ *         | { status: "restored", from: string, safetyBackup: string | null, appDataNote: string,
+ *             appDataDir?: string | null, appDataFiles?: number | null,
+ *             manifestWarning?: string,
  *             artifactsNote?: string, artifactsRestored?: number, missingArtifacts?: string[] }
- *         | { status: "failed", reason: string, from: string | null, databaseRestored?: boolean }} RestoreResult
+ *         | { status: "failed", reason: string, from: string | null, databaseRestored?: boolean,
+ *             appDataDir?: string | null, appDataReason?: string | null,
+ *             appDataSafety?: string | null,
+ *             artifactsNote?: string, artifactsRestored?: number, missingArtifacts?: string[] }} RestoreResult
  */
 
 /**
@@ -430,13 +343,28 @@ function restorePending(root, options = {}) {
       reason: `待恢复的那份备份读不通（${verify.reason}）`,
     };
   }
-  const manifestCheck = validateBackupManifest(root, from, { allowMissing: true });
+  const manifestCheck = validateBackupManifest(root, from, {
+    allowMissing: true,
+    dbVerify: verify,
+  });
   if (!manifestCheck.ok) {
     return {
       status: "failed",
       from,
       reason: `待恢复快照的清单或素材校验失败（${manifestCheck.reason}）`,
     };
+  }
+
+  /* 应用数据那一半**在换数据库之前**就校验完：目录实物（逐文件名字 / 字节 / sha256）
+   * 对不上清单就直接拒，库与 data/ 都不动。否则会出现「库换了、应用数据没换」的
+   * 半恢复现场，而那时再回退数据库已经晚了。 */
+  const appDataExpected =
+    manifestCheck.manifest?.appData?.dir === request.appDataDir
+      ? manifestCheck.manifest.appData
+      : null;
+  const appDataCheck = verifyAppDataBeforeSwap(root, request.appDataDir, appDataExpected);
+  if (!appDataCheck.ok) {
+    return { status: "failed", from, reason: appDataCheck.reason };
   }
 
   const dbFile = resolveSqlitePath(root, options.databaseUrl);
@@ -493,27 +421,29 @@ function restorePending(root, options = {}) {
     return { status: "failed", from, reason: swapped.reason };
   }
 
-  /* 本机应用数据随同恢复：数据库换完之后，把同套备份里的 `data/` 文件也覆盖回去
+  /* 本机应用数据随同恢复：数据库换完之后，把同套备份里的 `data/` 文件覆盖回去
    * （`data/storage.json` 与设置里的本机安装路径不覆盖，口径见 `app-data-backup.mjs`）。
    * 这一半失败**不算恢复成功**：据实报失败、标记留着，下次启动只重试这一段 ——
    * 库内容与这份备份一致，再换一次是幂等的。 */
-  let appDataNote = "";
-  if (request.appDataDir) {
-    const appData = restoreAppDataBackup(root, request.appDataDir, {
-      now: options.now,
-    });
-    if (!appData.ok) {
-      /* 库已换好，但整件事不算 `restored`、也不删标记（下次启动重试这一段）。 */
-      return {
-        status: "failed",
-        from,
-        databaseRestored: true,
-        reason:
-          `本机应用数据没能恢复：${appData.reason}` +
-          `（恢复前的 data/ 已存进 ${appData.safety ?? "退路目录"}；标记保留，下次启动重试）`,
-      };
-    }
-    appDataNote = appData.note;
+  const appDataSwap = applyAppDataAfterSwap(root, {
+    appDataDir: request.appDataDir,
+    expected: appDataExpected,
+    now: options.now,
+  });
+  if (appDataSwap.reason !== "") {
+    /* 库已换好，但整件事不算 `restored`、也不删标记（下次启动重试这一段）。
+     * 落盘读数里同样带上「库已换好」与失败原因：设置页读得到，不只留一行 stderr。 */
+    return {
+      status: "failed",
+      from,
+      databaseRestored: true,
+      appDataDir: request.appDataDir,
+      appDataReason: appDataSwap.reason,
+      appDataSafety: appDataSwap.safety,
+      reason:
+        `本机应用数据没能恢复：${appDataSwap.reason}` +
+        `（恢复前的 data/ 已存进 ${appDataSwap.safety ?? "退路目录"}；标记保留，下次启动重试）`,
+    };
   }
 
   /* 库换好之后回头点一遍：库里引用的产物在盘上是不是都在。备份没覆盖到的（旧快照 /
@@ -537,14 +467,21 @@ function restorePending(root, options = {}) {
      * 当时的库备份下来 —— 数据不丢，只是多一步。 */
   }
 
+  const artifactsReading = {
+    artifactsNote,
+    artifactsRestored: artifactsRestore.restored,
+    missingArtifacts: missing.ok ? missing.missing : [],
+  };
+  const manifestWarning = manifestCheck.warning ?? "";
   return {
     status: "restored",
     from,
     safetyBackup: safety,
-    appDataNote,
-    artifactsNote,
-    artifactsRestored: artifactsRestore.restored,
-    missingArtifacts: missing.ok ? missing.missing : [],
+    appDataDir: request.appDataDir,
+    appDataNote: appDataSwap.note,
+    appDataFiles: appDataSwap.files,
+    ...(manifestWarning === "" ? {} : { manifestWarning }),
+    ...artifactsReading,
   };
 }
 

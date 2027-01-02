@@ -19,8 +19,9 @@ import { fmtBytes } from "~/lib/format-bytes";
 import { formatLocalStamp } from "~/lib/time-format";
 
 import { StatusButton } from "~/components/ui/service-status-row";
-import type { BackupEntry, LastRestore } from "../hooks/use-settings-page-backup";
+import type { BackupEntry } from "../hooks/use-settings-page-backup";
 import type { ReadySettingsPageController } from "../hooks/use-settings-page";
+import { LastRestoreAlert, PartialRestoreNotice } from "./BackupRestoreAlerts";
 
 /** 一份备份的展示行：名字（= 认人用的那个标识）+ 时刻 + 大小。 */
 const BackupRow = ({
@@ -182,29 +183,6 @@ const ArtifactsCheckBlock = ({ c }: { c: ReadySettingsPageController }) => {
   );
 };
 
-/** 上一次恢复之后库里引用的产物有缺时的那一段提示。
- *
- *  恢复的结论落在启动链（`data/backups/last-restore.json`）—— 那时还没有界面，所以
- *  「记录都在、图没了」这件事只能在这里讲出来，而不是让用户翻历史页自己去发现。 */
-const LastRestoreAlert = ({ lastRestore }: { lastRestore: LastRestore | null }) => {
-  if (lastRestore === null || lastRestore.missingArtifacts.length === 0) {
-    return null;
-  }
-  const missing = lastRestore.missingArtifacts;
-  return (
-    <div
-      className="border-warning/30 bg-warning/10 text-warning-strong mb-3 rounded-lg border px-3 py-2 text-xs"
-      role="alert"
-    >
-      上一次恢复（{lastRestore.from ?? "未知快照"}）之后，库里引用的产物有{" "}
-      <strong>{missing.length}</strong> 个在盘上缺失（备份没覆盖到 / 已被清理）：
-      <code className="break-all">{missing.slice(0, 3).join("、")}</code>
-      {missing.length > 3 ? " …" : ""}。请检查 <code className="text-ink/80">generated/</code>{" "}
-      目录是否完整，再重新做一份备份。
-    </div>
-  );
-};
-
 /** 「创建备份」那一卡：备份覆盖范围与自动备份的时机都写在这儿。
  *
  *  文案与实现同批改（覆盖边界变了就得改这一句）—— 用户按这一屏理解
@@ -334,6 +312,7 @@ export const BackupSection = ({ c }: { c: ReadySettingsPageController }) => {
         <RestoreNotices c={c} />
         <ArtifactsCheckBlock c={c} />
         <LastRestoreAlert lastRestore={c.lastRestore} />
+        <PartialRestoreNotice lastRestore={c.lastRestore} />
 
         {c.backupListLoading ? (
           <div aria-live="polite" className="flex flex-col gap-2" role="status">
