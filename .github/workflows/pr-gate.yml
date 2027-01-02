@@ -435,6 +435,46 @@ jobs:
           COMFY_PATCH_COVERAGE_STRICT: "60"
         run: node scripts/gates/check-patch-coverage.mjs --lcov-dir coverage-patch --base "$MIRROR_BASE_SHA" --strict "$COMFY_PATCH_COVERAGE_STRICT"
 
+      # ── 构建 / 体积预算 / 关键 E2E 回到 PR 档 ──────────────────────────────
+      # 在此之前这三件只在每日档跑，回归要等第二天才红：`pnpm run build` 链里的
+      # `check-bundle-budget` 判定被暂撤（只读），`E2E 关键流程` 撤到每日全量档。
+      # 现在同一条链在 PR 上跑一遍：`pnpm run build` 收尾的 `check-bundle-budget`
+      # 是硬档判定（gzip 总量与 chunk 文件数超基线即红），`关键 E2E` 只跑 `@critical`
+      # 子集（全量仍在每日档）；每日档两格保留，判的是「今天的 master」。
+      - name: 生产构建与 bundle 预算（PR 档：next build + 体积预算判定）
+        timeout-minutes: 30
+        run: pnpm run build
+
+      # 代码成片的「快速预览」把逐帧 PNG 合成 mp4 要 ffmpeg；Ubuntu runner 镜像不带它，
+      # 浏览器安装那一步只取 headless shell —— 缺它时 codefilm-workbench 等视频 150s 三次全红。
+      - name: 装 ffmpeg（关键 E2E 前置）
+        timeout-minutes: 10
+        run: |
+          for attempt in 1 2; do
+            if sudo timeout 180 apt-get update -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o DPkg::Lock::Timeout=120 \
+              && sudo timeout 480 apt-get install -y --no-install-recommends -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o DPkg::Lock::Timeout=120 ffmpeg; then
+              exit 0
+            fi
+            if [ "$attempt" = "2" ]; then
+              exit 1
+            fi
+            sudo rm -rf /var/lib/apt/lists/*
+            sudo dpkg --configure -a || true
+          done
+
+      - name: 浏览器安装（关键 E2E 前置）
+        timeout-minutes: 20
+        env:
+          PLAYWRIGHT_DOWNLOAD_HOST: "https://cdn.npmmirror.com/binaries/playwright"
+          PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT: "120000"
+        run: node scripts/ci/ci-toolchain-selfcheck.mjs --playwright-only
+
+      - name: 关键 E2E（PR 档 @critical 子集；全量仍在每日档）
+        timeout-minutes: 45
+        env:
+          COMFY_E2E_SERVER: "start"
+        run: node scripts/e2e/e2e-run.mjs --grep @critical
+
       - name: 失败时上传诊断产物
         if: failure()
         uses: actions/upload-artifact@v7

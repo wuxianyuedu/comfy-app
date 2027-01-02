@@ -57,6 +57,10 @@ export const GA_PR_INFRA_STEPS: ReadonlyArray<string> = [
    * 下一格「类型检查（cnb 同款判据一字不改）」。 */
   "生成路由类型（typedRoutes 的前置，ISSUE \u00236327）",
   "Storybook 开发期资源（postinstall 不重跑时现生成）",
+  /* 关键 E2E 的两步前置（PR 档）：ffmpeg 与浏览器只铺环境、自己不判红 ——
+   * 判红的是后面的「关键 E2E（PR 档 @critical 子集）」。 */
+  "装 ffmpeg（关键 E2E 前置）",
+  "浏览器安装（关键 E2E 前置）",
   "失败时上传诊断产物",
   "把 GA 判红日志正文搬到 CNB",
 ];
