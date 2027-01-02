@@ -19,6 +19,10 @@ function makeDb(dir: string): string {
   return dbPath;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
 async function runBackupOnce(
   cwd: string,
 ): Promise<{ code: number | null; stderr: string; stdout: string }> {
@@ -64,14 +68,13 @@ describe("createBackup 并发互斥", () => {
     const parse = (out: string): { name?: string; ok: boolean; reason?: string } => {
       const line = out.trim().split(/\r?\n/).filter(Boolean).at(-1) ?? "{}";
       const raw: unknown = JSON.parse(line);
-      if (!raw || typeof raw !== "object") {
+      if (!isRecord(raw)) {
         return { ok: false, reason: "bad json" };
       }
-      const rec = raw as Record<string, unknown>;
-      const name = typeof rec["name"] === "string" ? rec["name"] : undefined;
-      const reason = typeof rec["reason"] === "string" ? rec["reason"] : undefined;
+      const name = typeof raw["name"] === "string" ? raw["name"] : undefined;
+      const reason = typeof raw["reason"] === "string" ? raw["reason"] : undefined;
       return {
-        ok: rec["ok"] === true,
+        ok: raw["ok"] === true,
         ...(name === undefined ? {} : { name }),
         ...(reason === undefined ? {} : { reason }),
       };

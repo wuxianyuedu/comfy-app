@@ -520,21 +520,21 @@ export function importBackupFromDir(root, fromDir, options) {
           continue;
         }
         const res = importDbEntry(source, entry, target, verify);
-        if (!res.ok) {
-          if (res.skipped) {
-            skipped.push(`${entry.name}（${res.reason}）`);
-            continue;
-          }
-          rollback();
-          return {
-            ok: false,
-            reason: `导入 ${entry.name} 失败：${res.reason}`,
-            imported: [],
-            skipped,
-          };
+        if (res.ok) {
+          imported.push(entry.name);
+          continue;
         }
-        imported.push(entry.name);
-        continue;
+        if (res.skipped) {
+          skipped.push(`${entry.name}（${res.reason}）`);
+          continue;
+        }
+        rollback();
+        return {
+          ok: false,
+          reason: `导入 ${entry.name} 失败：${res.reason}`,
+          imported: [],
+          skipped,
+        };
       }
       if (entry.isDirectory() && APP_DATA_DIR_RE.test(entry.name)) {
         const res = importDirEntry(source, entry, target);
