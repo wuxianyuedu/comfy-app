@@ -3,7 +3,7 @@
 > 「代码成片」是工作台里与工坊并列的成片入口：先写一份结构化**制片合同**，
 > 过静态 QA 后由程序化后端逐镜渲染、挑版、合成。需求编号与状态以
 > [feature-catalog §2.26](../product/feature-catalog.md) 为准，逐条验收以
-> [feature-specs §25](../product/feature-specs.md) 为准；本篇只讲「怎么用、
+> [feature-specs FR-CF](../product/feature-specs/specs-26-cf.md) 为准；本篇只讲「怎么用、
 > 怎么估代价」，不复制规范正文，术语按 [术语表 §9](../glossary.md)。
 
 ## 1. 什么时候用
@@ -123,6 +123,6 @@ blender -b --factory-startup --python scripts/renderer/blender/score.py -- out.w
 ## 5. 关联
 
 - 需求与状态：[feature-catalog §2.26](../product/feature-catalog.md)
-- 逐条验收：[feature-specs §25](../product/feature-specs.md)
+- 逐条验收：[feature-specs FR-CF](../product/feature-specs/specs-26-cf.md)
 - 术语：[术语表 §9](../glossary.md)
 - 合同与渲染计划实现：`src/lib/codefilm/`、`src/server/codefilm/`

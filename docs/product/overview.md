@@ -306,4 +306,4 @@ kind 存实体，集经 `episode_asset` 引用而非拷贝，带版本号与引�
   `docs/guides/feature-workflow-library-flow.md`
 - 开发规范（总纲 + 细则）：`docs/standards/README.md`
 - 未竟事项台账：`docs/guides/PRODUCTION-GAPS.md`
-- 需求清单与详述：本目录 `feature-catalog.md` / `feature-specs.md`
+- 需求清单与详述：本目录 `feature-catalog.md` / `feature-specs.md`（导航）+ `feature-specs/`（26 篇分域详述）

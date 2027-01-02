@@ -18,7 +18,7 @@ import { buildReviewCall, reviewActionOf } from "../scripts/platform/agent-film-
 const ROOT = path.resolve(import.meta.dirname, "..");
 const read = (rel: string) => readFileSync(path.join(ROOT, rel), "utf8");
 
-const SPECS = read("docs/product/feature-specs.md");
+const SPECS = read("docs/product/feature-specs/specs-17-ag.md");
 const RUN_SRC = ["run.ts", "run-approve.ts"]
   .map((file) => read(path.join("src/server/api/routers", file)))
   .join("\n");

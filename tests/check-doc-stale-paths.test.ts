@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { createDocGateProbe } from "./helpers/probe-worktree.ts";
+import { FEATURE_SPECS_FILES } from "../scripts/docs/doc-facts.cjs";
 
 const PROBE = createDocGateProbe(process.cwd());
 const REPO_ROOT = PROBE.dir;
@@ -121,8 +122,10 @@ describe("文档代码落点的陈旧判据（checkDocStalePaths）", () => {
   it("当前仓库基线为绿，且绿不是靠「面内没有落点」换来的", () => {
     const { code, output } = runCheck();
     expect(code, output).toBe(0);
-    const spec = readFileSync(join(REPO_ROOT, "docs/product/feature-specs.md"), "utf8");
-    const landed = spec.match(/`src\/[A-Za-z0-9_./-]+\.(?:ts|tsx)`/g) ?? [];
+    const specs = FEATURE_SPECS_FILES.map((rel) => readFileSync(join(REPO_ROOT, rel), "utf8")).join(
+      "\n",
+    );
+    const landed = specs.match(/`src\/[A-Za-z0-9_./-]+\.(?:ts|tsx)`/g) ?? [];
     expect(landed.length).toBeGreaterThan(50);
   });
 });

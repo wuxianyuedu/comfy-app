@@ -30,10 +30,14 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
+const { FEATURE_SPECS_FILES } = require("../docs/doc-facts.cjs");
 
-/** 三份文档的落点（与 docs/product/README.md 的索引一致）。 */
+/** 三份文档的落点（与 docs/product/README.md 的索引一致）。
+ *  specs 主篇 `feature-specs.md` 是导航，逐条 `- 状态：` 行在 `FEATURE_SPECS_FILES`
+ *  这 26 篇分域详述里 —— 与 `SCOPED_DOCS` / 编号对账用例同源，不另抄名单。 */
 const CATALOG = "docs/product/feature-catalog.md";
 const SPECS = "docs/product/feature-specs.md";
+const SPECS_FILES = FEATURE_SPECS_FILES;
 const ROADMAP = "docs/product/team-architecture-roadmap.md";
 
 /** §3 的三组（`已上线` / `已退役` 不进缺口索引）。 */
@@ -92,17 +96,25 @@ function readCatalogStatuses(catalogText) {
   return out;
 }
 
-/** `feature-specs.md`：每条 `#### FR-…` 小节里的 `- 状态：` 原文。 */
-/** @param {string} specsText @returns {Map<string, string>} */
-function readSpecStatuses(specsText) {
+/**
+ * 分域详述篇里每条 `#### FR-…` 小节的 `- 状态：` 原文（带出处文件名）。
+ * @param {Array<{rel: string, text: string}> | string} specs 26 篇分域篇，或单篇正文（用例夹具）
+ * @returns {Map<string, { status: string, rel: string }>}
+ */
+function readSpecStatuses(specs) {
+  /** @type {Array<{rel: string, text: string}>} */
+  const docs = typeof specs === "string" ? [{ rel: SPECS, text: specs }] : specs;
+  /** @type {Map<string, { status: string, rel: string }>} */
   const out = new Map();
-  for (const section of specsText.split(/^#### /m).slice(1)) {
-    const id = /^(?<id>FR-[A-Z]+-\d+)/.exec(section)?.groups?.["id"] ?? "";
-    if (id === "") {
-      continue;
+  for (const doc of docs) {
+    for (const section of doc.text.split(/^#### /m).slice(1)) {
+      const id = /^(?<id>FR-[A-Z]+-\d+)/.exec(section)?.groups?.["id"] ?? "";
+      if (id === "") {
+        continue;
+      }
+      const status = /^- 状态：(?<raw>.*)$/m.exec(section)?.groups?.["raw"] ?? "";
+      out.set(id, { status, rel: doc.rel });
     }
-    const status = /^- 状态：(?<raw>.*)$/m.exec(section)?.groups?.["raw"] ?? "";
-    out.set(id, status);
   }
   return out;
 }
@@ -166,7 +178,7 @@ function readCatalogGaps(catalogText) {
 /**
  * 纯判定：喂三份文档全文，出问题清单。
  *
- * @param {{ catalog: string, specs: string, roadmap: string }} docs
+ * @param {{ catalog: string, specs: Array<{rel: string, text: string}> | string, roadmap: string }} docs
  * @returns {string[]}
  */
 function judgeProductStatusConsistency(docs) {
@@ -197,19 +209,19 @@ function judgeProductStatusConsistency(docs) {
     statusOf.set(id, word);
   }
 
-  for (const [id, raw] of specs) {
+  for (const [id, { status: raw, rel }] of specs) {
     const word = statusWord(raw, vocab);
     const fromCatalog = statusOf.get(id);
     if (word === null) {
       problems.push(
-        `[${SPECS}] ${id} 的「- 状态：」行「${raw.trim().slice(0, 40)}」不以词表内状态词起头 —— ` +
+        `[${rel}] ${id} 的「- 状态：」行「${raw.trim().slice(0, 40)}」不以词表内状态词起头 —— ` +
           `词表只有 ${vocab.join(" / ")}。`,
       );
       continue;
     }
     if (fromCatalog !== undefined && fromCatalog !== word) {
       problems.push(
-        `[${SPECS}] ${id} 的状态是「${word}」，而 [${CATALOG}] §2 写的是「${fromCatalog}」—— ` +
+        `[${rel}] ${id} 的状态是「${word}」，而 [${CATALOG}] §2 写的是「${fromCatalog}」—— ` +
           `状态只有一处出处（catalog §2 状态列），同编号不允许两种状态。`,
       );
     }
@@ -263,40 +275,42 @@ function judgeProductStatusConsistency(docs) {
 }
 
 /**
- * 入口：读三份文档再判，把问题 push 进调用方的 `problems`。
+ * 入口：读 catalog / roadmap 与 26 篇分域详述再判，把问题 push 进调用方的 `problems`。
  *
  * @param {string[]} problems @param {string} [root] 仓库根
  */
 function checkProductStatusConsistency(problems, root = process.cwd()) {
-  /** @type {{ catalog?: string, specs?: string, roadmap?: string }} */
-  const texts = {};
-  /** @type {Array<[keyof typeof texts, string]>} */
-  const faces = [
-    ["catalog", CATALOG],
-    ["specs", SPECS],
-    ["roadmap", ROADMAP],
-  ];
-  for (const [key, rel] of faces) {
+  /** @param {string} rel @returns {string | null} */
+  const readOrProblem = (rel) => {
     try {
-      texts[key] = fs.readFileSync(path.join(root, rel), "utf8");
+      return fs.readFileSync(path.join(root, rel), "utf8");
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       problems.push(`[${rel}] 读不到这份产品文档，状态一致性判据判不成：${reason}`);
+      return null;
+    }
+  };
+  const catalog = readOrProblem(CATALOG);
+  const roadmap = readOrProblem(ROADMAP);
+  if (catalog === null || roadmap === null) {
+    return;
+  }
+  /** @type {Array<{rel: string, text: string}>} */
+  const specs = [];
+  for (const rel of SPECS_FILES) {
+    const text = readOrProblem(rel);
+    if (text === null) {
       return;
     }
+    specs.push({ rel, text });
   }
-  problems.push(
-    ...judgeProductStatusConsistency({
-      catalog: texts["catalog"] ?? "",
-      specs: texts["specs"] ?? "",
-      roadmap: texts["roadmap"] ?? "",
-    }),
-  );
+  problems.push(...judgeProductStatusConsistency({ catalog, specs, roadmap }));
 }
 
 module.exports = {
   CATALOG,
   SPECS,
+  SPECS_FILES,
   ROADMAP,
   GAP_GROUPS,
   readVocab,

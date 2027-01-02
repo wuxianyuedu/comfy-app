@@ -25,7 +25,7 @@ const PROBE = createDocGateProbe(REAL_ROOT);
 const REPO_ROOT = PROBE.dir;
 const CHECK = join(REPO_ROOT, "scripts", "gates/check-doc-references.cjs");
 const CATALOG_DOC = "docs/product/feature-catalog.md";
-const SPECS_DOC = "docs/product/feature-specs.md";
+const SPECS_DOC = "docs/product/feature-specs/specs-25-tm.md";
 const ROADMAP_DOC = "docs/product/team-architecture-roadmap.md";
 
 afterAll(() => {
@@ -286,6 +286,8 @@ describe("真仓库 + 一次性克隆的正控", () => {
       );
       expect(code, "同编号两种状态必须让 doc:check 红").not.toBe(0);
       expect(output).toContain("FR-TM-03");
+      /* 点名的是分域篇本身 —— 状态判据读的是 26 篇分域详述，不是空壳主篇。 */
+      expect(output).toContain("specs-25-tm.md");
     },
   );
 

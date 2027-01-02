@@ -106,9 +106,10 @@ describe("doc-lines —— 行数口径与软预算分档", () => {
     expect(got.rows).toEqual([]);
   });
 
-  test("软预算只适用于规范正文（docs/standards/**），产品规格与指南不在这一档", () => {
+  test("软预算适用于规范正文与产品规格（docs/standards/** + docs/product/**），指南不在这一档", () => {
     expect(inBudgetScope("docs/standards/07-日志系统.md")).toBe(true);
-    expect(inBudgetScope("docs/product/feature-specs.md")).toBe(false);
+    expect(inBudgetScope("docs/product/feature-specs.md")).toBe(true);
+    expect(inBudgetScope("docs/product/feature-specs/specs-05-wf.md")).toBe(true);
     expect(inBudgetScope("docs/guides/PRODUCTION-GAPS.md")).toBe(false);
   });
 

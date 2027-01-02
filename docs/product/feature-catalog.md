@@ -1,7 +1,7 @@
 # 功能需求清单（Feature Catalog）
 
 > 每个需求一条编号；「是什么、怎么算做完」的详述在
-> [feature-specs.md](feature-specs.md) 对应条（同编号同标题）。
+> [feature-specs.md](feature-specs.md) 的分域详述对应条（同编号同标题）。
 > 状态词义与变更规则见 §1；做改动前先读本文件定位，再进 specs 读验收口径。
 
 ## 1. 编号与状态词表

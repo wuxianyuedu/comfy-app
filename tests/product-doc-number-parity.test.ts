@@ -29,11 +29,14 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import oxlintParityConfig from "@/../oxlint.parity.config.mjs";
+import { FEATURE_SPECS_FILES } from "../scripts/docs/doc-facts.cjs";
 
 const ROOT = process.cwd();
 /** 权威源：产品功能目录与规格（编号集合的对账对象）。 */
 const CATALOG = "docs/product/feature-catalog.md";
 const SPECS = "docs/product/feature-specs.md";
+/** 26 篇分域详述（逐条四格与编号标题的权威源，与 SCOPED_DOCS 同源）。 */
+const SPECS_PARTS = FEATURE_SPECS_FILES;
 const OVERVIEW = "docs/product/overview.md";
 /** 工坊 MCP 工具清单的唯一出处（工具表逐条列全，不写死数字）。 */
 const MCP_DOC = "docs/workshop-mcp.md";
@@ -44,6 +47,11 @@ const ASSET_CATEGORIES_SOURCE = "src/components/studio/assets/asset-categories.t
 
 function read(rel: string): string {
   return readFileSync(join(ROOT, rel), "utf8");
+}
+
+/** 26 篇分域详述拼起来的全文（逐条四格 / 编号标题的对账面）。 */
+function readSpecsParts(): string {
+  return SPECS_PARTS.map((rel) => read(rel)).join("\n");
 }
 
 /** 去掉 markdown 围栏代码块（示例不是口径），保留其余正文。 */
@@ -136,7 +144,7 @@ function assetCategoryCount(): number {
 
 describe("工坊 MCP 工具清单：产品文档不写死数量", () => {
   it("产品文档不再写死工具数（权威清单是 docs/workshop-mcp.md 工具表）", () => {
-    for (const doc of [CATALOG, OVERVIEW, SPECS]) {
+    for (const doc of [CATALOG, OVERVIEW, SPECS, ...SPECS_PARTS]) {
       expect(numbersMatching(read(doc), /工坊 MCP（(?<count>\d+)\s*工具/g), doc).toEqual([]);
       expect(numbersMatching(read(doc), /工坊 MCP (?<count>\d+)\s*工具/g), doc).toEqual([]);
       expect(
@@ -159,7 +167,7 @@ describe("工作区视图数：文档 == 导航注册表", () => {
     const live = navFacts();
     const stated = [
       ...numbersMatching(read(CATALOG), /工作区容器与 (?<count>\d+)\s*视图注册表/g),
-      ...numbersMatching(read(SPECS), /工作区容器与 (?<count>\d+)\s*视图注册表/g),
+      ...numbersMatching(readSpecsParts(), /工作区容器与 (?<count>\d+)\s*视图注册表/g),
       ...numbersMatching(read(OVERVIEW), /工作区视图（(?<count>\d+)\s*个）/g),
     ];
     expect(stated.length, "三处至少各写一次视图数").toBe(3);
@@ -174,7 +182,7 @@ describe("工作区视图数：文档 == 导航注册表", () => {
     expect(globalItems).toEqual([live.globalItems]);
     expect(sidebarItems).toEqual([live.sidebarItems]);
     /* 配置面那一句写在 FR-WS-10 的验收里（`configurableTabViews()` 的口径）。 */
-    const configurable = numbersMatching(read(SPECS), /全部 (?<count>\d+)\s*个全局视图/g);
+    const configurable = numbersMatching(readSpecsParts(), /全部 (?<count>\d+)\s*个全局视图/g);
     expect(configurable).toEqual([live.configurable]);
   });
 
@@ -210,9 +218,10 @@ describe("资产分类数：文档 == ASSET_CATEGORIES", () => {
       ...tokensMatching(read(CATALOG), /\+ (?<count>[一二三四五六七八九十\d]+)分类（/g).map(
         chineseToNumber,
       ),
-      ...tokensMatching(read(SPECS), /(?<count>[一二三四五六七八九十\d]+)个分类（参考素材/g).map(
-        chineseToNumber,
-      ),
+      ...tokensMatching(
+        readSpecsParts(),
+        /(?<count>[一二三四五六七八九十\d]+)个分类（参考素材/g,
+      ).map(chineseToNumber),
     ];
     expect(stated.length, "至少两处写了分类数").toBeGreaterThanOrEqual(2);
     expect(new Set(stated)).toEqual(new Set([live]));
@@ -243,7 +252,7 @@ describe("目录 ↔ 规格的编号集合相等（同编号同标题）", () =>
     );
   }
   function specIds(): Array<string> {
-    return [...read(SPECS).matchAll(/^####\s+(?<id>FR-[A-Z]+-\d+)/gm)].map(
+    return [...readSpecsParts().matchAll(/^####\s+(?<id>FR-[A-Z]+-\d+)/gm)].map(
       (m) => m.groups?.["id"] ?? "",
     );
   }
@@ -259,7 +268,7 @@ describe("目录 ↔ 规格的编号集合相等（同编号同标题）", () =>
   });
 
   it("规格里每条编号都有「状态」行（标题下紧跟的四格之一）", () => {
-    const text = read(SPECS);
+    const text = readSpecsParts();
     const sections = text.split(/^####\s+FR-[A-Z]+-\d+\s.*$/m).slice(1);
     const withoutStatus = sections.filter((body) => !/^- 状态：/m.test(body));
     expect(sections.length).toBe(specIds().length);

@@ -10,6 +10,7 @@ import { dirname, join } from "node:path";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { snapshotPaths } from "./helpers/probe-restore.ts";
 import { createDocGateProbe } from "./helpers/probe-worktree.ts";
+import { FEATURE_SPECS_FILES } from "../scripts/docs/doc-facts.cjs";
 
 /** 真实仓库根 —— 只用来**核对它没被写过**，本文件一次都不往它上面写（ISSUE #2665）。 */
 const REAL_ROOT = process.cwd();
@@ -109,6 +110,11 @@ function runCheck(): { code: number; output: string } {
 }
 
 const docText = (rel: string) => readFileSync(join(REPO_ROOT, rel), "utf8");
+
+/** 26 篇分域详述的全文拼合（逐条内容在分域篇里，不在主篇导航）。 */
+function specsPartsText(): string {
+  return FEATURE_SPECS_FILES.map((rel) => docText(rel)).join("\n");
+}
 
 /**
  * #3586 后干净检出上没有 `docs/generated/**`：想读「带真实值的原文」的人得自己本地
@@ -1457,7 +1463,7 @@ describe("产物路径布局的字面量核对（artifact.layout）", () => {
     const { code, output } = runCheck();
     expect(code, output).toBe(0);
     // 反向保护：扫描面上确实有 `generated/…` 字面量（有东西可判），否则这条绿是空转
-    const hits = docText("docs/product/feature-specs.md").match(/generated\/[^\s`]+/g) ?? [];
+    const hits = specsPartsText().match(/generated\/[^\s`]+/g) ?? [];
     expect(hits.length).toBeGreaterThan(3);
   });
 });
@@ -1523,6 +1529,7 @@ describe("相对 markdown 链接的存在性（checkRelativeDocLinks）", () => 
     expect(code, output).toBe(0);
     const rel = [
       ...docText("docs/product/feature-specs.md").matchAll(/\]\((?<t>\.\.\/[^)\s]+)\)/g),
+      ...specsPartsText().matchAll(/\]\((?<t>\.\.\/[^)\s]+)\)/g),
     ];
     expect(rel.length).toBeGreaterThan(3);
   });
