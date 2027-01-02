@@ -6,8 +6,6 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { clampInt } from "~/lib/clamp";
-import { assertBaselineMatches } from "./change-request-conflict";
-export { ChangeRequestConflictError } from "./change-request-conflict";
 import { logger } from "~/lib/core/logger";
 import { syncProductionEntities } from "~/lib/core/production-entities";
 import type { db as AppDb } from "~/server/db";
@@ -23,6 +21,9 @@ import {
   type ChangeRequestStatus,
   type ContentPatch,
 } from "./change-request-fields";
+import { assertBaselineMatches } from "./change-request-conflict";
+
+export { ChangeRequestConflictError } from "./change-request-conflict";
 
 export type ChangeRequestDb = Pick<typeof AppDb, "delete" | "insert" | "select" | "update">;
 export type { ChangeRequestStatus, ContentPatch } from "./change-request-fields";
