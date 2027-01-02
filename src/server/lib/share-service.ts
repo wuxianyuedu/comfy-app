@@ -262,7 +262,7 @@ export async function revokeShareLink(input: {
         headers: input.headers,
         objectId: row.id,
         objectType: "share_link",
-        path: "/share.revoke",
+        path: "/share/revoke",
         projectId: row.projectId,
         reason: "forbidden",
         role,
