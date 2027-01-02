@@ -72,8 +72,8 @@ describe("createBackup 并发互斥", () => {
       const reason = typeof rec["reason"] === "string" ? rec["reason"] : undefined;
       return {
         ok: rec["ok"] === true,
-        ...(name !== undefined ? { name } : {}),
-        ...(reason !== undefined ? { reason } : {}),
+        ...(name === undefined ? {} : { name }),
+        ...(reason === undefined ? {} : { reason }),
       };
     };
     const ra = parse(a.stdout);

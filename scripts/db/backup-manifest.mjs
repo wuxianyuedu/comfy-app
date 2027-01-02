@@ -420,4 +420,3 @@ export function discardStagedBackupManifest(tempDir) {
     /* catch-ignore: 临时目录清理失败不覆盖原错误 */
   }
 }
-
