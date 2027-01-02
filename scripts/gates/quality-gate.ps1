@@ -320,7 +320,8 @@ function Get-DepDrift {
   $diffCliFiles = @(
     (Join-Path $root "scripts\lockfile\diff-cli.mjs"),
     (Join-Path $root "scripts\lockfile\lock-diff.mjs"),
-    (Join-Path $root "scripts\lockfile\render-lock-diff.mjs")
+    (Join-Path $root "scripts\lockfile\render-lock-diff.mjs"),
+    (Join-Path $root "scripts\lib\cli.mjs")
   )
   $missing = @($diffCliFiles | Where-Object { -not (Test-Path -LiteralPath $_) })
   if ($missing.Count -gt 0) {
