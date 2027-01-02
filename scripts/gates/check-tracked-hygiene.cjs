@@ -19,7 +19,7 @@ const TAG = "[tracked-hygiene]";
 const VARIABLE_PATH_RE = /%[A-Za-z_][A-Za-z0-9_]*%|\$\{[^}]+\}|\$[A-Za-z_][A-Za-z0-9_]*/;
 const DATABASE_EXT_RE = /\.(?:db|sqlite|sqlite3|ldb)$/i;
 /** 5 MB；写成字面量便于阈值账提取（见 .gate-thresholds.json）。 */
-const LARGE_BINARY_BYTES = 5242880;
+const LARGE_BINARY_BYTES = 5_242_880;
 /** 资产目录：真实图片 / 字体 / 模型 / 图标等允许二进制与数据库类夹具。 */
 const ASSET_PREFIXES = [
   "public/",
