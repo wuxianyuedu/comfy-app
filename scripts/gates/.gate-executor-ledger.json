@@ -2013,6 +2013,10 @@
       "what": "一次增量快照的原子发布与失败回滚实现，由 db-backup-core.mjs 的 createBackup 调用",
       "why": "模块件：被 db-backup-core.mjs 静态 import，没有独立命令行入口或门禁判决。"
     },
+    "backup-database.mjs": {
+      "what": "备份快照的数据库完整性校验、清单 database 段实物比对与跨目录导入实现，由 backup-manifest.mjs / restore-pipeline.mjs 静态 import",
+      "why": "模块件：只提供校验与导入的纯函数，没有独立命令行入口或门禁判决（判据在 tests/db-backup-manifest-integrity.test.ts）。"
+    },
     "app-data-entries.mjs": {
       "what": "应用数据备份的逐文件清单（名字 / 字节 / sha256）与实物比对，外加「机器本地文件不覆盖 / 设置里的本机键按目标机当前值合并」的恢复写入实现；由 app-data-backup.mjs 与 backup-manifest.mjs 静态 import",
       "why": "模块件：只提供校验与写入的纯函数，没有独立命令行入口，也不自行判决某件事的成败（判决在调用方），所以不占判据表那一格。"

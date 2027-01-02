@@ -46,8 +46,6 @@ export type LastRestore = {
   appDataReason: string | null;
   /** 应用数据退路目录名（恢复前的 `data/` 存在这儿）。 */
   appDataSafety: string | null;
-  /** 旧备份没有清单时的降级提示（无法校验 / 恢复 CAS 素材）；正常快照为空串。 */
-  manifestWarning?: string;
   artifactsNote: string;
   /** 库里引用的产物总数。 */
   artifactsRestored: number;
@@ -55,6 +53,8 @@ export type LastRestore = {
   /** 库已换好（`status: "failed"` 时靠它区分「只成了一半」与「什么都没成」）。 */
   databaseRestored: boolean;
   from: string | null;
+  /** 旧备份没有清单时的降级提示（无法校验 / 恢复 CAS 素材）；正常快照为空串。 */
+  manifestWarning?: string;
   /** 恢复后库里引用的产物有多少在盘上缺失（备份没覆盖 / 被清理）。 */
   missingArtifacts: Array<string>;
   reason: string | null;
