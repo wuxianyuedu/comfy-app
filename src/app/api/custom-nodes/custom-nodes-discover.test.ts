@@ -67,9 +67,9 @@ beforeEach(() => {
 });
 
 describe("子包发现的单飞", () => {
-  it("同一父目录的并发流式探测 → 只起一组子进程，两边都拿到同一份结果", async () => {
+  it("同一父目录的并发流式探测 → 只起一组子进程，两边拿到同一份结果与同形进度事件", async () => {
     const parent = "C:/Concurrent-1/custom_nodes";
-    queueChild([PKG_LINE]);
+    queueChild(["PROGRESS::scan|msg=扫描中|discovered=1", PKG_LINE]);
     const eventsOf =
       (buf: Array<SettingsStreamEvent>) =>
       (ev: SettingsStreamEvent): void => {
@@ -83,8 +83,10 @@ describe("子包发现的单飞", () => {
     ]);
     expect(spawnMock).toHaveBeenCalledTimes(1);
     for (const events of [aEvents, bEvents]) {
+      expect(events.some((e) => e.type === "progress")).toBe(true);
       expect(events.some((e) => e.type === "discover_done")).toBe(true);
     }
+    expect(bEvents).toEqual(aEvents);
   });
 
   it("并发 runDiscover（聚合形态）→ 只起一组子进程", async () => {
