@@ -267,6 +267,13 @@
       "when": 1798697892998,
       "tag": "0037_shot_camera_angle",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "6",
+      "when": 1798851856237,
+      "tag": "0038_team_role_assignment_unique",
+      "breakpoints": true
     }
   ]
 }

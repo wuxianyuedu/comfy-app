@@ -238,6 +238,25 @@ export function sweepDuplicateRowsForUniqueIndexes(
       summary.deleted += Number(r.changes);
     }
 
+    // ⑧ 同一用户同一作用域的角色授权：保留最早一行，删后到的重复行。
+    if (hasTable(db, "teamRoleAssignment")) {
+      const r = db
+        .prepare(
+          `DELETE FROM teamRoleAssignment
+           WHERE rowid > (
+             SELECT MIN(a2.rowid) FROM teamRoleAssignment AS a2
+             WHERE a2.userId = teamRoleAssignment.userId
+               AND a2.scopeType = teamRoleAssignment.scopeType
+               AND a2.scopeId = teamRoleAssignment.scopeId
+           )`,
+        )
+        .run();
+      if (r.changes > 0) {
+        forward(`[db:unique-sweep] ✓ 角色授权：删 ${r.changes} 行重复作用域（各保留最早一行）\n`);
+      }
+      summary.deleted += Number(r.changes);
+    }
+
     if (summary.deleted + summary.renumbered + summary.cancelled === 0) {
       forward("[db:unique-sweep] 没有存量重复行，跳过\n");
     }

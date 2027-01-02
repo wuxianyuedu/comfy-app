@@ -3,6 +3,7 @@
  * 美术能改镜头不能改剧本、撤销后越权被拒、无成员记录保留本机单用户路径。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 vi.mock("~/server/db", async () =>
@@ -216,5 +217,73 @@ describe("FR-TM-03 rbac 路由执行者登记", () => {
       userId: "producer-1",
     });
     expect(revoked.removed).toBe(true);
+  });
+});
+
+describe("FR-TM-03 角色授权唯一性与并发 upsert", () => {
+  it("并发重复 assign 同一 (userId, scopeType, scopeId) 只留一行，角色为原子覆盖结果", async () => {
+    const owner = callerOf("owner");
+    const roles = ["artist", "post", "producer", "observer"] as const;
+    await Promise.all(
+      roles.map((role) =>
+        owner.rbac.assignRole({
+          role,
+          scopeId: "proj-1",
+          scopeType: "project",
+          userId: "artist-1",
+        }),
+      ),
+    );
+    const rows = await getTestDb()
+      .select()
+      .from(schema.teamRoleAssignment)
+      .then((all) => all.filter((row) => row.userId === "artist-1"));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.scopeId).toBe("proj-1");
+
+    await owner.rbac.assignRole({
+      role: "producer",
+      scopeId: "proj-1",
+      scopeType: "project",
+      userId: "artist-1",
+    });
+    const after = await getTestDb()
+      .select()
+      .from(schema.teamRoleAssignment)
+      .then((all) => all.filter((row) => row.userId === "artist-1"));
+    expect(after).toHaveLength(1);
+    expect(after[0]?.role).toBe("producer");
+  });
+
+  it("历史重复行（旧库缺唯一约束）下 revokeRole 按三元组一次清干净并写审计", async () => {
+    const tdb = getTestDb();
+    const now = new Date().toISOString();
+    try {
+      await tdb.run(sql`DROP INDEX IF EXISTS team_role_assignment_user_scope_uniq`);
+      await tdb.run(
+        sql`INSERT INTO teamRoleAssignment (id, userId, role, scopeType, scopeId, assignedBy, createdAt, updatedAt) VALUES
+          ('dup-1', 'artist-1', 'artist', 'project', 'proj-1', 'owner', ${now}, ${now}),
+          ('dup-2', 'artist-1', 'producer', 'project', 'proj-1', 'owner', ${now}, ${now})`,
+      );
+      const owner = callerOf("owner");
+      const removed = await owner.rbac.revokeRole({
+        scopeId: "proj-1",
+        scopeType: "project",
+        userId: "artist-1",
+      });
+      expect(removed).toEqual({ removed: true });
+      const left = await tdb
+        .select()
+        .from(schema.teamRoleAssignment)
+        .then((all) => all.filter((row) => row.userId === "artist-1"));
+      expect(left).toHaveLength(0);
+      const auditRows = await tdb.select().from(schema.auditLog);
+      expect(auditRows.some((row) => row.event === "role_changed")).toBe(true);
+    } finally {
+      await tdb.run(sql`DELETE FROM teamRoleAssignment WHERE id IN ('dup-1', 'dup-2')`);
+      await tdb.run(
+        sql`CREATE UNIQUE INDEX IF NOT EXISTS team_role_assignment_user_scope_uniq ON teamRoleAssignment (userId, scopeType, scopeId)`,
+      );
+    }
   });
 });

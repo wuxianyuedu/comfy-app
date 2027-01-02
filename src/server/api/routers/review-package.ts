@@ -106,6 +106,7 @@ export const reviewPackageRouter = createTRPCRouter({
         result = await buildReviewPackageForProject(ctx.user.id, input.projectId, {
           auditPath: "/reviewPackage.exportReviewPackage",
           headers: ctx.headers,
+          requiredAction: "edit",
         });
       } catch (error) {
         if (error instanceof StorageAccessDeniedError) {
@@ -135,7 +136,7 @@ export const reviewPackageRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const row = await productionRepository.getForUser(ctx.user.id, input.projectId);
+      const row = await productionRepository.getByProjectId(input.projectId);
       if (!row) {
         throw missingProductionError();
       }
@@ -187,10 +188,10 @@ export const reviewPackageRouter = createTRPCRouter({
         throw new TRPCError({ code: "NOT_FOUND", message: "项目不存在" });
       }
       const authorizer = await createStorageAuthzContext(ctx.user.id);
-      const projectAccess = authorizer.checkProject(input.projectId);
+      const projectAccess = authorizer.checkProject(input.projectId, "edit", "project");
       if (!projectAccess.allowed) {
         await auditPermissionDenied({
-          action: "view",
+          action: "edit",
           headers: ctx.headers,
           objectId: input.projectId,
           objectType: "project",

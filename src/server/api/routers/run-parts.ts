@@ -7,19 +7,25 @@ import { normalizeProductionRun, planNextRunAction, toRunView } from "~/lib/prod
 import type { ProductionRun, RunAction } from "~/lib/production/run-types";
 import { approvePendingChangesForProject } from "~/server/lib/change-request";
 
-/** run.approve 前置：仅在 awaiting_approval 时批准当前 run 的 pending 变更单。 */
-export async function approveRunPendingIfNeeded(userId: string, projectId: string): Promise<void> {
-  const row = await productionRepository.getForUser(userId, projectId);
-  const run = normalizeProductionRun(row?.run);
-  if (run.status !== "awaiting_approval") {
-    return;
+/** run.approve 前置：仅在 awaiting_approval 时批准当前 run 的 pending 变更单，并返回生产行 owner。 */
+export async function approveRunPendingIfNeeded(
+  userId: string,
+  projectId: string,
+): Promise<string | null> {
+  const row = await productionRepository.getByProjectId(projectId);
+  if (!row) {
+    return null;
   }
-  await approvePendingChangesForProject({
-    userId,
-    projectId,
-    decidedBy: userId,
-    runId: run.runId.length > 0 ? run.runId : undefined,
-  });
+  const run = normalizeProductionRun(row.run);
+  if (run.status === "awaiting_approval") {
+    await approvePendingChangesForProject({
+      userId,
+      projectId,
+      decidedBy: userId,
+      runId: run.runId.length > 0 ? run.runId : undefined,
+    });
+  }
+  return row.userId;
 }
 
 /** fire-and-forget 拉起执行引擎推进 run（动态 import 解耦；引擎自带异常兜底，不外抛）。
@@ -46,12 +52,8 @@ export function missingProductionError(): TRPCError {
   });
 }
 
-export async function planForRun(
-  userId: string,
-  projectId: string,
-  run: ProductionRun,
-): Promise<RunAction> {
-  const row = await productionRepository.getForUser(userId, projectId);
+export async function planForRun(projectId: string, run: ProductionRun): Promise<RunAction> {
+  const row = await productionRepository.getByProjectId(projectId);
   return planNextRunAction(toRunView(row ?? null), run);
 }
 
@@ -60,11 +62,10 @@ export type ControlDecision =
   | { next: ProductionRun; noop: false };
 
 export async function applyControlMutation(
-  userId: string,
   projectId: string,
   decide: (current: ProductionRun) => ControlDecision,
-): Promise<{ action: RunAction; run: ProductionRun; wrote: boolean }> {
-  const outcome = await productionRepository.mutateRun(userId, projectId, (current) => {
+): Promise<{ action: RunAction; ownerUserId: string; run: ProductionRun; wrote: boolean }> {
+  const outcome = await productionRepository.mutateRunByProjectId(projectId, (current) => {
     const decision = decide(current);
     if (decision.noop) {
       return null;
@@ -75,8 +76,6 @@ export async function applyControlMutation(
     throw missingProductionError();
   }
   const run = outcome.next;
-  const action = outcome.wrote
-    ? await planForRun(userId, projectId, run)
-    : { kind: "idle" as const };
-  return { action, run, wrote: outcome.wrote };
+  const action = outcome.wrote ? await planForRun(projectId, run) : { kind: "idle" as const };
+  return { action, ownerUserId: outcome.ownerUserId, run, wrote: outcome.wrote };
 }

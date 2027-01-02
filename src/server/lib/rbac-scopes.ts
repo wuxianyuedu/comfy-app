@@ -5,7 +5,17 @@ import { eq, or } from "drizzle-orm";
 import type { RbacResource, RbacScopeType } from "~/lib/auth/rbac";
 import { isPlainRecord } from "~/lib/is-record";
 import { db } from "~/server/db";
-import { asset, episode, filmProject, filmShot, project, season, series } from "~/server/db/schema";
+import {
+  asset,
+  changeRequest,
+  episode,
+  filmProject,
+  filmShot,
+  project,
+  season,
+  series,
+  shareLink,
+} from "~/server/db/schema";
 
 export type RbacScope = { id: string; type: RbacScopeType };
 
@@ -197,6 +207,8 @@ type ScopeIds = {
   episodeId: string | null;
   filmId: string | null;
   genericId: string | null;
+  objectId: string | null;
+  objectType: string | null;
   projectId: string | null;
   seasonId: string | null;
   seriesId: string | null;
@@ -210,11 +222,64 @@ function collectScopeIds(input: Record<string, unknown>): ScopeIds {
     episodeId: id("episodeId"),
     filmId: id("filmId"),
     genericId: id("id"),
+    objectId: id("objectId"),
+    objectType: id("objectType"),
     projectId: id("projectId"),
     seasonId: id("seasonId"),
     seriesId: id("seriesId"),
     shotId: id("shotId"),
   };
+}
+
+async function addShareObjectScope(
+  collector: ScopeCollector,
+  objectType: string,
+  objectId: string,
+): Promise<void> {
+  if (objectType === "review_package") {
+    await addProject(collector, objectId);
+    return;
+  }
+  if (objectType === "film") {
+    await addFilm(collector, objectId);
+    return;
+  }
+  await addShot(collector, objectId);
+}
+
+async function addShareLinkScope(collector: ScopeCollector, id: string): Promise<void> {
+  const rows = await db
+    .select({
+      objectId: shareLink.objectId,
+      objectType: shareLink.objectType,
+      projectId: shareLink.projectId,
+      userId: shareLink.userId,
+    })
+    .from(shareLink)
+    .where(eq(shareLink.id, id))
+    .limit(1);
+  const row = rows[0];
+  if (!row) {
+    return;
+  }
+  if (row.projectId) {
+    await addProject(collector, row.projectId);
+  } else {
+    await addShareObjectScope(collector, row.objectType, row.objectId);
+  }
+  collector.setOwner(row.userId);
+}
+
+async function addChangeRequestScope(collector: ScopeCollector, id: string): Promise<void> {
+  const rows = await db
+    .select({ projectId: changeRequest.projectId })
+    .from(changeRequest)
+    .where(eq(changeRequest.id, id))
+    .limit(1);
+  const projectId = rows[0]?.projectId;
+  if (projectId) {
+    await addProject(collector, projectId);
+  }
 }
 
 async function addExplicitScopes(collector: ScopeCollector, ids: ScopeIds): Promise<void> {
@@ -285,12 +350,67 @@ async function addGenericScope(
  * episodeId / filmId / shotId / assetId 等归属 id 回溯到上级对象，并把归属人
  * 作为「导演」候选；返回按「最具体 → 上层 → 全局」排好序的 scope 列表。
  */
+function isShareLikeCall(namespace: string, procedure: string, ids: ScopeIds): boolean {
+  if (namespace === "share") {
+    return true;
+  }
+  if (namespace !== "") {
+    return false;
+  }
+  if (procedure === "revoke") {
+    return true;
+  }
+  return procedure === "create" && ids.objectType !== null;
+}
+
+async function addShareScopes(
+  collector: ScopeCollector,
+  namespace: string,
+  procedure: string,
+  ids: ScopeIds,
+): Promise<void> {
+  if (!isShareLikeCall(namespace, procedure, ids)) {
+    return;
+  }
+  if (procedure === "create") {
+    if (ids.objectId !== null && ids.objectType !== null) {
+      await addShareObjectScope(collector, ids.objectType, ids.objectId);
+    }
+    return;
+  }
+  if (procedure === "revoke" && ids.genericId) {
+    await addShareLinkScope(collector, ids.genericId);
+  }
+}
+
+async function addProcedureSpecificScopes(
+  collector: ScopeCollector,
+  namespace: string,
+  procedure: string,
+  ids: ScopeIds,
+  resource: RbacResource,
+): Promise<void> {
+  await addShareScopes(collector, namespace, procedure, ids);
+  if (
+    namespace === "changeRequest" &&
+    (procedure === "approve" || procedure === "reject") &&
+    ids.genericId
+  ) {
+    await addChangeRequestScope(collector, ids.genericId);
+  }
+  if (ids.genericId && SPECIFIC_NAMESPACES.has(namespace)) {
+    await addGenericScope(collector, resource, namespace, ids.genericId);
+  }
+}
+
 export async function resolveScopes(
   path: string,
   resource: RbacResource,
   input: Record<string, unknown>,
 ): Promise<{ ownerUserId: string | null; scopes: Array<RbacScope> }> {
-  const namespace = path.split(".")[0] ?? "";
+  const dot = path.indexOf(".");
+  const namespace = dot === -1 ? "" : path.slice(0, dot);
+  const procedure = dot === -1 ? path : path.slice(dot + 1);
   const collector = createScopeCollector();
 
   if (resource === "settings" || namespace === "rbac") {
@@ -301,10 +421,7 @@ export async function resolveScopes(
 
   const ids = collectScopeIds(input);
   await addExplicitScopes(collector, ids);
-  if (ids.genericId && SPECIFIC_NAMESPACES.has(namespace)) {
-    await addGenericScope(collector, resource, namespace, ids.genericId);
-  }
-
+  await addProcedureSpecificScopes(collector, namespace, procedure, ids, resource);
   collector.add("global", "");
   collector.scopes.sort((left, right) => SCOPE_RANK[left.type] - SCOPE_RANK[right.type]);
   return { ownerUserId: collector.getOwner(), scopes: collector.scopes };

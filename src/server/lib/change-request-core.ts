@@ -54,12 +54,8 @@ function jsonText(value: unknown): string {
   return JSON.stringify(value ?? null);
 }
 
-async function readProduction(exec: ChangeRequestDb, userId: string, projectId: string) {
-  const rows = await exec
-    .select()
-    .from(production)
-    .where(and(eq(production.id, projectId), eq(production.userId, userId)))
-    .limit(1);
+async function readProduction(exec: ChangeRequestDb, projectId: string) {
+  const rows = await exec.select().from(production).where(eq(production.id, projectId)).limit(1);
   return rows[0];
 }
 
@@ -110,7 +106,7 @@ export async function proposeChangeWith(
 ): Promise<
   { request: null; status: "noop" } | { request: ChangeRequestRow; status: ChangeRequestStatus }
 > {
-  const row = await readProduction(exec, input.userId, input.projectId);
+  const row = await readProduction(exec, input.projectId);
   if (!row) {
     throw new Error(`找不到生产数据：${input.projectId}`);
   }
@@ -130,7 +126,7 @@ export async function proposeChangeWith(
     .insert(changeRequest)
     .values({
       id,
-      userId: input.userId,
+      userId: row.userId,
       projectId: input.projectId,
       objectType: "project_content",
       objectId: input.projectId,
@@ -198,7 +194,7 @@ async function auditWithSafe(
 
 /**
  * 审批/驳回：批准才把 patch 写进 production，且以审批瞬间的最新行为底；驳回一行不改。
- * 仍只允许本人项目（userId 过滤），团队 RBAC 由路由层决定谁可调用。
+ * 对象级 RBAC 由路由层决定谁可调用；数据层按变更单 / 项目定位，不再以操作者 userId 过滤。
  */
 export async function decideChangeWith(
   exec: ChangeRequestDb,
@@ -207,7 +203,7 @@ export async function decideChangeWith(
   const rows = await exec
     .select()
     .from(changeRequest)
-    .where(and(eq(changeRequest.id, input.requestId), eq(changeRequest.userId, input.userId)))
+    .where(eq(changeRequest.id, input.requestId))
     .limit(1);
   const request = rows[0];
   if (!request) {
@@ -256,7 +252,7 @@ export async function decideChangeWith(
     return updated[0] ?? { ...request, status: "rejected" };
   }
 
-  const current = await readProduction(exec, input.userId, request.projectId);
+  const current = await readProduction(exec, request.projectId);
   if (!current) {
     throw new Error(`项目生产数据已不存在，无法应用变更单：${request.projectId}`);
   }
@@ -266,7 +262,7 @@ export async function decideChangeWith(
   await exec
     .update(production)
     .set(toPatchValues(request.projectId, patch))
-    .where(and(eq(production.id, request.projectId), eq(production.userId, input.userId)));
+    .where(eq(production.id, request.projectId));
   await syncPatchEntities(exec, request.projectId, patch);
   const updated = await exec
     .update(changeRequest)
@@ -326,10 +322,9 @@ export async function listChangeRequestsWith(
     userId: string;
   },
 ): Promise<Array<ChangeRequestRow>> {
-  const conditions = [eq(changeRequest.userId, filters.userId)];
-  if (filters.projectId) {
-    conditions.push(eq(changeRequest.projectId, filters.projectId));
-  }
+  const conditions = filters.projectId
+    ? [eq(changeRequest.projectId, filters.projectId)]
+    : [eq(changeRequest.userId, filters.userId)];
   if (filters.status) {
     conditions.push(eq(changeRequest.status, filters.status));
   }
@@ -352,7 +347,6 @@ export async function pendingChangesForProjectWith(
   input: { projectId: string; runId?: string | undefined; userId: string },
 ): Promise<Array<ChangeRequestRow>> {
   const conditions = [
-    eq(changeRequest.userId, input.userId),
     eq(changeRequest.projectId, input.projectId),
     eq(changeRequest.status, "pending"),
   ];
@@ -382,10 +376,9 @@ export async function listAuditRecordsWith(
   exec: ChangeRequestDb,
   filters: AuditRecordFilters,
 ): Promise<Array<typeof auditLog.$inferSelect>> {
-  const conditions = [eq(auditLog.userId, filters.userId)];
-  if (filters.projectId) {
-    conditions.push(eq(auditLog.projectId, filters.projectId));
-  }
+  const conditions = filters.projectId
+    ? [eq(auditLog.projectId, filters.projectId)]
+    : [eq(auditLog.userId, filters.userId)];
   if (filters.objectType) {
     conditions.push(eq(auditLog.objectType, filters.objectType));
   }

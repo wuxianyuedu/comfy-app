@@ -105,6 +105,8 @@ const REQUIRED_UNIQUE_KEYS: Record<string, Array<{ columns: Array<string> }>> = 
   // 跨集资产实体（ISSUE #5215）：系列内同名同类资产、同集同资产都不能重复引用。
   seriesAsset: [{ columns: ["seriesId", "kind", "name"] }],
   episodeAsset: [{ columns: ["episodeId", "assetId"] }],
+  // 同一用户在同一作用域只允许一条角色授权。
+  teamRoleAssignment: [{ columns: ["userId", "scopeType", "scopeId"] }],
 };
 
 const sorted = (cols: Array<string>): string => [...cols].sort().join("+");

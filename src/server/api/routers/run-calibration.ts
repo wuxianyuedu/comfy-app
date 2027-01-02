@@ -13,8 +13,8 @@ export const runCalibrationProcedure = {
    */
   reviewCalibration: authedProcedure
     .input(z.object({ projectId: z.string().min(1) }))
-    .query(async ({ ctx, input }) => {
-      const row = await productionRepository.getForUser(ctx.user.id, input.projectId);
+    .query(async ({ input }) => {
+      const row = await productionRepository.getByProjectId(input.projectId);
       const shots: Array<unknown> = row && Array.isArray(row.shots) ? row.shots : [];
       return calibrateFromShots(shots);
     }),

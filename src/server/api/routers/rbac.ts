@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { RBAC_ROLES, RBAC_SCOPE_TYPES } from "~/lib/auth/rbac";
 import { createTRPCRouter, authedProcedure } from "~/server/api/trpc";
@@ -38,30 +38,43 @@ export const rbacRouter = createTRPCRouter({
   assignRole: authedProcedure.input(assignInput).mutation(async ({ ctx, input }) => {
     const scopeId = normalizeScope(input.scopeType, input.scopeId);
     await ensureTeamMember(input.userId, ctx.user.id);
-    const existing = await findAssignment(input.userId, input.scopeType, scopeId);
-    if (existing) {
-      await db
-        .update(teamRoleAssignment)
-        .set({ assignedBy: ctx.user.id, role: input.role, updatedAt: new Date() })
-        .where(eq(teamRoleAssignment.id, existing.id));
-    } else {
-      await db.insert(teamRoleAssignment).values({
+    const now = new Date();
+    await db
+      .insert(teamRoleAssignment)
+      .values({
         assignedBy: ctx.user.id,
+        createdAt: now,
         role: input.role,
         scopeId,
         scopeType: input.scopeType,
+        updatedAt: now,
         userId: input.userId,
+      })
+      .onConflictDoUpdate({
+        target: [
+          teamRoleAssignment.userId,
+          teamRoleAssignment.scopeType,
+          teamRoleAssignment.scopeId,
+        ],
+        set: { assignedBy: ctx.user.id, role: input.role, updatedAt: now },
       });
-    }
     return findAssignment(input.userId, input.scopeType, scopeId);
   }),
 
   revokeRole: authedProcedure.input(revokeInput).mutation(async ({ input }) => {
     const scopeId = normalizeScope(input.scopeType, input.scopeId);
-    const existing = await findAssignment(input.userId, input.scopeType, scopeId);
-    if (existing) {
-      await db.delete(teamRoleAssignment).where(eq(teamRoleAssignment.id, existing.id));
+    const condition = and(
+      eq(teamRoleAssignment.userId, input.userId),
+      eq(teamRoleAssignment.scopeType, input.scopeType),
+      eq(teamRoleAssignment.scopeId, scopeId),
+    );
+    const existing = await db
+      .select({ id: teamRoleAssignment.id })
+      .from(teamRoleAssignment)
+      .where(condition);
+    if (existing.length > 0) {
+      await db.delete(teamRoleAssignment).where(condition);
     }
-    return { removed: existing !== null };
+    return { removed: existing.length > 0 };
   }),
 });

@@ -59,6 +59,11 @@ export const env = createEnv({
     BETTER_AUTH_SECRET:
       process.env["NODE_ENV"] === "production" ? z.string().min(32) : z.string().min(32).optional(),
     BETTER_AUTH_URL: z.url().optional(),
+    /* 分享链接的独立公共基址：空或被显式置空时按可信请求来源生成，
+     * 不能复用固定环回的 BETTER_AUTH_URL。 */
+    SHARE_PUBLIC_BASE_URL: z.url().optional(),
+    /* 分享预览水印的中文字体文件：不设时按平台已知 CJK 字体路径查找。 */
+    COMFYAPP_WATERMARK_FONT: z.string().optional(),
     BETTER_AUTH_GITHUB_CLIENT_ID: z.string(),
     BETTER_AUTH_GITHUB_CLIENT_SECRET: z.string(),
     DATABASE_URL: z.url(),
@@ -107,6 +112,8 @@ export const env = createEnv({
   runtimeEnv: {
     BETTER_AUTH_SECRET: process.env["BETTER_AUTH_SECRET"],
     BETTER_AUTH_URL: process.env["BETTER_AUTH_URL"],
+    SHARE_PUBLIC_BASE_URL: process.env["SHARE_PUBLIC_BASE_URL"],
+    COMFYAPP_WATERMARK_FONT: process.env["COMFYAPP_WATERMARK_FONT"],
     BETTER_AUTH_GITHUB_CLIENT_ID: process.env["BETTER_AUTH_GITHUB_CLIENT_ID"],
     BETTER_AUTH_GITHUB_CLIENT_SECRET: process.env["BETTER_AUTH_GITHUB_CLIENT_SECRET"],
     DATABASE_URL: process.env["DATABASE_URL"],

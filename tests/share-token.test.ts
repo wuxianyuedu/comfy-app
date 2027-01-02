@@ -15,6 +15,7 @@ import {
   buildShareWatermarkText,
   buildWatermarkFfmpegArgs,
   buildWatermarkFilter,
+  buildWatermarkFontCandidates,
   escapeDrawtextPath,
 } from "~/lib/share-token/watermark";
 
@@ -176,27 +177,45 @@ describe("share-token/watermark", () => {
     ).toContain("未署名");
   });
 
-  it("drawtext 路径转义冒号、反斜杠与引号", () => {
+  it("drawtext 路径转义冒号、反斜杠与引号，并显式带 CJK 字体", () => {
     const raw = String.raw`C:\temp\it's\file.txt`;
+    const font = String.raw`C:\Windows\Fonts\msyh.ttc`;
     const escaped = escapeDrawtextPath(raw);
     expect(escaped).toBe(String.raw`C\:/temp/it\'s/file.txt`);
-    const filter = buildWatermarkFilter(raw);
+    const filter = buildWatermarkFilter(raw, font);
     expect(filter).toContain(`textfile='${escaped}'`);
+    expect(filter).toContain(`fontfile='${escapeDrawtextPath(font)}'`);
     expect(filter).toContain("expansion=none");
     expect(filter).not.toContain("text='");
   });
 
   it("ffmpeg 参数保留音轨、H.264 重编码并落目标文件", () => {
     const args = buildWatermarkFfmpegArgs({
+      fontFilePath: "/tmp/font.ttf",
       sourcePath: "/tmp/source.mp4",
       targetPath: "/tmp/target.mp4",
       textFilePath: "/tmp/watermark.txt",
     });
     expect(args.slice(0, 4)).toEqual(["-y", "-i", "/tmp/source.mp4", "-vf"]);
     expect(args[args.indexOf("-vf") + 1]).toContain("textfile='/tmp/watermark.txt'");
+    expect(args[args.indexOf("-vf") + 1]).toContain("fontfile='/tmp/font.ttf'");
     expect(args).toContain("0:v:0");
     expect(args).toContain("0:a?");
     expect(args).toContain("libx264");
     expect(args.at(-1)).toBe("/tmp/target.mp4");
+  });
+
+  it("CJK 字体候选：显式配置优先，各平台带已知中文字体路径", () => {
+    const explicit = buildWatermarkFontCandidates(
+      { COMFYAPP_WATERMARK_FONT: "/custom/font.otf", NODE_ENV: "test", WINDIR: "D:\\Windows" },
+      "win32",
+    );
+    expect(explicit[0]).toBe("/custom/font.otf");
+    expect(explicit).toContain("D:\\Windows\\Fonts\\msyh.ttc");
+    const linux = buildWatermarkFontCandidates({ NODE_ENV: "test" }, "linux");
+    expect(linux.some((item) => item.includes("NotoSansCJK"))).toBe(true);
+    expect(linux.some((item) => item.includes("wqy"))).toBe(true);
+    const darwin = buildWatermarkFontCandidates({ NODE_ENV: "test" }, "darwin");
+    expect(darwin.some((item) => item.includes("PingFang"))).toBe(true);
   });
 });
