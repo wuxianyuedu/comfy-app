@@ -92,6 +92,11 @@ const SCOPED_DOCS = [
   "docs/standards/testing-ratchets-inventory.md",
   "docs/standards/launch-preflight-and-process.md",
   "docs/standards/launch-logs-and-troubleshooting.md",
+  /* §4–§5 按题拆出的分篇（原单篇超体量预算）：与导航篇同样纳入值类/路径/命令引用校验。 */
+  "docs/standards/launch-log-layout.md",
+  "docs/standards/launch-troubleshooting-startup.md",
+  "docs/standards/launch-troubleshooting-runtime.md",
+  "docs/standards/launch-troubleshooting-ui-and-gates.md",
   "docs/standards/build-pipeline.md",
   "docs/standards/desktop-packaging.md",
   "docs/standards/windows-and-cross-platform.md",

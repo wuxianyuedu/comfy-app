@@ -91,10 +91,10 @@ export const READING_TABLE_FACE = [
 ];
 
 /**
- * `doc-lines.mjs --check` 的输入面：规范正文（`docs/standards/**`）。
+ * `doc-lines.mjs --check` 的输入面：预算适用面（规范正文 + 产品规格）。
  * 只有改动面碰到这份面才需要判体量软预算（`verify:changed` 的 doc-lines 档）。
  */
-export const DOC_LINES_FACE = ["docs/standards/**"];
+export const DOC_LINES_FACE = ["docs/standards/**", "docs/product/**"];
 
 /**
  * 改动面有没有碰到这份「面」。

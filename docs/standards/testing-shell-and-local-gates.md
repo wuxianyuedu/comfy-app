@@ -366,7 +366,8 @@ pwsh -File .\tools\start\run-tests.ps1 -- --reporter=verbose  透传 vitest 参�
   未装会给出明确提示而非一串看不懂的报错）。
 - **依赖与 lockfile 脱节时会先被拦下**：拉取更新若新增/删改了依赖却没重装，老代码里
   import 的包（如 msw）在新 `node_modules` 里不存在，各项门禁会各自抛一串晦涩的
-  `Failed to resolve import xxx`。`quality-gate.ps1` 开跑前会对比仓库根 `pnpm-lock.yaml`
+  `Failed to resolve import xxx`。`quality-gate.mjs`（Windows 薄入口 `quality-gate.ps1`
+  转发它）开跑前会对比仓库根 `pnpm-lock.yaml`
   与 `node_modules\.pnpm\lock.yaml`（pnpm 保存的「最近一次成功安装」快照），不一致即判定
   依赖陈旧，直接给出中文提示并退出，指引执行 `pnpm install`（或重跑 `run-local.ps1`）。
   `scripts/devtools/prepare-local-run.ps1` 的依赖检查同样并入该判定，双击 `run-local.ps1` 遇到
@@ -446,9 +447,9 @@ master 基线可复现地失败（与当次改动无关）。若不加隔离，�
 1. **新增测试**：只需把测试文件放进 vitest 默认 include（`src/**/*.test.{ts,tsx}`），
    `test` 模式自动收录，**无需改脚本**。
 2. **新增一条门禁项**（如 oxfmt、build、新契约测试命令）：编辑
-   `scripts/gates/quality-gate.ps1` 头部的 `$Blocks` 清单数组，按既有条目格式追加
-   `@{ Name; Cmd; Args }` 即可；入口 `tools/start/verify-quality.ps1` 无需改动（仅当新增 Mode
-   时同步补 `ValidateSet`）。
+   `scripts/gates/quality-gate.mjs` 的 `GATES` 表，按既有条目格式追加；Windows 薄入口
+   `scripts/gates/quality-gate.ps1` 只转发 `--mode`，把新档名同步补进它的 `ValidateSet`
+   （`tests/ps1-consistency.test.ts` 对账两侧集合）；入口 `tools/start/verify-quality.ps1` 无需改动。
 3. **既有失败被修复**：把该文件从 `KNOWN_FAILED_FILES` 删除，让它回到门禁里被强制
    拦截，避免悄悄退化。
 4. 约定：`KNOWN_FAILED_FILES` 只放"确证与本次改动无关的历史基线失败"，任何新失败

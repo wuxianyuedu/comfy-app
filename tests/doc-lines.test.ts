@@ -17,9 +17,12 @@ import {
   collect,
   inBudgetScope,
   judgeBudget,
+  judgeVolume,
   linesFromText,
+  metricsFromText,
   resolveDoc,
   SOFT_BUDGET,
+  VOLUME_BUDGET,
 } from "../scripts/docs/doc-lines.mjs";
 
 const SCRIPT = join(process.cwd(), "scripts", "docs", "doc-lines.mjs");
@@ -44,6 +47,10 @@ function run(args: Array<string> = [], env: Record<string, string> = {}) {
     };
   }
 }
+
+/** 读数形状的运行时守卫：不把 `JSON.parse` 的结果按 `as` 断言成具体类型。 */
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** 建一个一次性 git 仓库（`docs/standards/a.md` 先按给定行数入库），用完删掉。 */
 function makeDocRepo(baselineLines: number): string {
@@ -129,10 +136,6 @@ describe("doc-lines —— 现实仓库与入口", () => {
     const { output } = run([]);
     expect(output).toContain("超预算 0 篇");
   });
-
-  /** 读数形状的运行时守卫：不把 `JSON.parse` 的结果按 `as` 断言成具体类型。 */
-  const isRecord = (v: unknown): v is Record<string, unknown> =>
-    typeof v === "object" && v !== null && !Array.isArray(v);
 
   test("`--json` 有 budget / rows / overBudget 三段，机器可读", () => {
     const { code, output } = run(["--json"]);
@@ -265,5 +268,138 @@ describe("doc-lines --check —— 软预算的判定档（8047）", () => {
     expect(run(["--check", "--all"]).code).toBe(2);
     expect(run(["--check", "--top", "3"]).code).toBe(2);
     expect(run(["--check", "07"]).code).toBe(2);
+  });
+});
+
+describe("doc-lines —— 字节与行宽预算（19 章 §19.3）", () => {
+  test("VOLUME_BUDGET 与 judgeVolume：阈值边界、存量按基线挂账只降不升、删除放行", () => {
+    expect(VOLUME_BUDGET).toEqual({ bytes: 204_800, maxLine: 300 });
+    // 新增文档：bytes ≤ 204_800 且 maxLine ≤ 300，边界归绿
+    expect(judgeVolume("x.md", null, { bytes: 204_800, maxLine: 300 }).ok).toBe(true);
+    expect(judgeVolume("x.md", null, { bytes: 204_801, maxLine: 300 }).ok).toBe(false);
+    expect(judgeVolume("x.md", null, { bytes: 100, maxLine: 301 }).ok).toBe(false);
+    // 存量挂账：已超限的维度不得增长；未超限的维度仍以阈值为上限
+    const legacy = { bytes: 403_927, maxLine: 2425 };
+    expect(judgeVolume("x.md", legacy, { bytes: 403_927, maxLine: 2425 }).ok).toBe(true);
+    expect(judgeVolume("x.md", legacy, { bytes: 403_928, maxLine: 2425 }).ok).toBe(false);
+    expect(judgeVolume("x.md", legacy, { bytes: 403_927, maxLine: 2426 }).ok).toBe(false);
+    expect(judgeVolume("x.md", legacy, { bytes: 200_000, maxLine: 280 }).ok).toBe(true);
+    const grown = judgeVolume("x.md", legacy, { bytes: 403_928, maxLine: 2426 });
+    expect(grown.reason).toContain("存量挂账不得增长");
+    // 存量未超限维度被改超限：仍按阈值判红
+    expect(
+      judgeVolume("x.md", { bytes: 1000, maxLine: 200 }, { bytes: 1000, maxLine: 400 }).ok,
+    ).toBe(false);
+    // 删除永远不算违规
+    expect(judgeVolume("x.md", legacy, null).ok).toBe(true);
+  });
+
+  test("metricsFromText：字节按 UTF-8、行宽按字符、空文本为 0", () => {
+    expect(metricsFromText("一二三\nabcd\n")).toEqual({
+      lines: 2,
+      bytes: Buffer.byteLength("一二三\nabcd\n", "utf8"),
+      maxLine: 4,
+    });
+    expect(metricsFromText("").maxLine).toBe(0);
+    expect(metricsFromText("x\r\n").maxLine).toBe(1);
+  });
+
+  test("--check --staged：新增文档超 200 KB 或单行超 300 字符 ⇒ 退 1；边界退 0", () => {
+    const root = makeDocRepo(10);
+    try {
+      const rel = "docs/standards/big.md";
+      writeFileSync(join(root, rel), `${"x".repeat(100)}\n`.repeat(2333), "utf8");
+      execFileSync("git", ["-C", root, "add", rel]);
+      const overBytes = run(["--check", "--staged"], { DOC_LINES_ROOT: root });
+      expect(overBytes.code).toBe(1);
+      expect(overBytes.output).toContain("单篇上限 204800 字节");
+
+      writeFileSync(join(root, rel), `${"x".repeat(301)}\n`, "utf8");
+      execFileSync("git", ["-C", root, "add", rel]);
+      const overWidth = run(["--check", "--staged"], { DOC_LINES_ROOT: root });
+      expect(overWidth.code).toBe(1);
+      expect(overWidth.output).toContain("单行上限 300 字符");
+
+      writeFileSync(join(root, rel), `${"x".repeat(300)}\n`, "utf8");
+      execFileSync("git", ["-C", root, "add", rel]);
+      const boundary = run(["--check", "--staged"], { DOC_LINES_ROOT: root });
+      expect(boundary.code).toBe(0);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("--check --staged：存量超限按基线挂账 —— 增长退 1、持平或下降退 0", () => {
+    const root = mkdtempSync(join(tmpdir(), "doc-lines-legacy-"));
+    try {
+      mkdirSync(join(root, "docs/standards"), { recursive: true });
+      const rel = "docs/standards/legacy.md";
+      const legacyText = `${"y".repeat(300)}\n`.repeat(700); // 210_700 字节 / 700 行 / 单行 300
+      writeFileSync(join(root, rel), legacyText, "utf8");
+      execFileSync("git", ["-C", root, "init", "-q", "-b", "master"]);
+      execFileSync("git", ["-C", root, "config", "user.email", "doc-lines@example.invalid"]);
+      execFileSync("git", ["-C", root, "config", "user.name", "doc-lines-test"]);
+      execFileSync("git", ["-C", root, "add", "."]);
+      execFileSync("git", ["-C", root, "commit", "-qm", "init"]);
+
+      writeFileSync(join(root, rel), `${legacyText}y\n`, "utf8");
+      execFileSync("git", ["-C", root, "add", rel]);
+      const grown = run(["--check", "--staged"], { DOC_LINES_ROOT: root });
+      expect(grown.code).toBe(1);
+      expect(grown.output).toContain("存量挂账不得增长");
+
+      writeFileSync(join(root, rel), `${"y".repeat(300)}\n`.repeat(699), "utf8");
+      execFileSync("git", ["-C", root, "add", rel]);
+      const shrunk = run(["--check", "--staged"], { DOC_LINES_ROOT: root });
+      expect(shrunk.code).toBe(0);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("--check --staged：超行宽存量按基线挂账（310 → 311 红、310 → 300 绿）", () => {
+    const root = mkdtempSync(join(tmpdir(), "doc-lines-width-"));
+    try {
+      mkdirSync(join(root, "docs/standards"), { recursive: true });
+      const rel = "docs/standards/wide.md";
+      writeFileSync(join(root, rel), `${"z".repeat(310)}\n`.repeat(10), "utf8");
+      execFileSync("git", ["-C", root, "init", "-q", "-b", "master"]);
+      execFileSync("git", ["-C", root, "config", "user.email", "doc-lines@example.invalid"]);
+      execFileSync("git", ["-C", root, "config", "user.name", "doc-lines-test"]);
+      execFileSync("git", ["-C", root, "add", "."]);
+      execFileSync("git", ["-C", root, "commit", "-qm", "init"]);
+
+      writeFileSync(join(root, rel), `${"z".repeat(311)}\n`.repeat(10), "utf8");
+      execFileSync("git", ["-C", root, "add", rel]);
+      const grown = run(["--check", "--staged"], { DOC_LINES_ROOT: root });
+      expect(grown.code).toBe(1);
+      expect(grown.output).toContain("单行最长 310 → 311 字符");
+
+      writeFileSync(join(root, rel), `${"z".repeat(300)}\n`.repeat(10), "utf8");
+      execFileSync("git", ["-C", root, "add", rel]);
+      const shrunk = run(["--check", "--staged"], { DOC_LINES_ROOT: root });
+      expect(shrunk.code).toBe(0);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("真实仓库 `--json`：volumeBudget 与每行 bytes / maxLine 读数在场", () => {
+    const { code, output } = run(["--json"]);
+    expect(code).toBe(0);
+    const parsed: unknown = JSON.parse(output);
+    if (!isRecord(parsed)) {
+      throw new TypeError("doc:lines --json 的输出不是对象");
+    }
+    expect(parsed["volumeBudget"]).toEqual({ bytes: 204_800, maxLine: 300 });
+    const rows = parsed["rows"];
+    expect(Array.isArray(rows)).toBe(true);
+    for (const row of Array.isArray(rows) ? rows : []) {
+      if (!isRecord(row)) {
+        throw new TypeError("doc:lines --json 的 rows 含非对象项");
+      }
+      expect(typeof row["bytes"]).toBe("number");
+      expect(typeof row["maxLine"]).toBe("number");
+    }
   });
 });
