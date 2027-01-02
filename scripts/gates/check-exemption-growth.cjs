@@ -53,12 +53,16 @@ function hasExpiryDeclaration(message) {
 function addedExemptionLinesContainExpiry(diffText) {
   const { EXEMPTION_FAMILIES } = require(path.join(ROOT, "scripts/ship/ship-diff-facts.mjs"));
   for (const raw of String(diffText).split(/\r?\n/)) {
-    if (!raw.startsWith("+") || raw.startsWith("+++ ")) continue;
+    if (!raw.startsWith("+") || raw.startsWith("+++ ")) {
+      continue;
+    }
     const text = raw.slice(1);
     const hasExemption = EXEMPTION_FAMILIES.some(
       (/** @type {{re: RegExp}} */ f) => (text.match(f.re) ?? []).length > 0,
     );
-    if (!hasExemption) continue;
+    if (!hasExemption) {
+      continue;
+    }
     if (/(?:expiresOn|expires?|到期)\s*[:：]\s*["']?20\d{2}-\d{2}-\d{2}/i.test(text)) {
       return true;
     }

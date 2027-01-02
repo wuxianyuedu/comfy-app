@@ -26,9 +26,13 @@ const SOURCES = [
 
 /** @param {string} iso */
 function isValidDate(iso) {
-  if (!DATE_RE.test(iso)) return false;
+  if (!DATE_RE.test(iso)) {
+    return false;
+  }
   const t = Date.parse(`${iso}T00:00:00Z`);
-  if (Number.isNaN(t)) return false;
+  if (Number.isNaN(t)) {
+    return false;
+  }
   return new Date(t).toISOString().slice(0, 10) === iso;
 }
 
@@ -93,7 +97,9 @@ function main() {
     for (const item of r.bad.slice(0, 30)) {
       console.error(`  · ${item.file} :: ${item.rule} :: ${item.reason}`);
     }
-    if (r.bad.length > 30) console.error(`  …其余 ${r.bad.length - 30} 条省略`);
+    if (r.bad.length > 30) {
+      console.error(`  …其余 ${r.bad.length - 30} 条省略`);
+    }
     console.error(
       "  修法：清掉过期挂账（删对应条目/修代码），或在同一张单下明确续期并更新 expiresOn。",
     );

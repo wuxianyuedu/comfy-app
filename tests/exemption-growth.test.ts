@@ -2,11 +2,20 @@ import { describe, expect, it } from "vitest";
 
 import { createRequire } from "node:module";
 
+type ExemptionGrowthModule = {
+  hasExpiryDeclaration: (message: string) => boolean;
+  judgeExemptionGrowth: (input: { diffText: string; message: string }) => {
+    grown: Array<{ minus: number; name: string; net: number; plus: number }>;
+    ok: boolean;
+    reason: string;
+    totalNet: number;
+  };
+};
+
 const require = createRequire(import.meta.url);
-const {
-  judgeExemptionGrowth,
-  hasExpiryDeclaration,
-} = require("../scripts/gates/check-exemption-growth.cjs");
+const { judgeExemptionGrowth, hasExpiryDeclaration } =
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- CJS require 返回 any，这里只收窄到本测试用到的导出
+  require("../scripts/gates/check-exemption-growth.cjs") as ExemptionGrowthModule;
 
 describe("check-exemption-growth", () => {
   it("净增为 0 时放行", () => {
