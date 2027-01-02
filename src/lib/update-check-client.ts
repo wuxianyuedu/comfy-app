@@ -37,10 +37,12 @@ function isUpdateGroupList(v: unknown): v is Array<UpdateGroup> {
   return Array.isArray(v);
 }
 
-/** 拉一次更新检测；请求失败（路由不可达等）返回空态便于降级静默。 */
-export async function fetchUpdateCheck(): Promise<UpdateCheckPayload> {
+/** 拉一次更新检测；`fresh` 为显式手动检测（绕过服务端 3s 指纹缓存）。
+ *  请求失败（路由不可达等）返回空态便于降级静默。 */
+export async function fetchUpdateCheck(fresh = false): Promise<UpdateCheckPayload> {
   try {
-    const res = await fetchWithTimeout(`/api/update-check`, { cache: "no-store" });
+    const url = fresh ? "/api/update-check?fresh=1" : "/api/update-check";
+    const res = await fetchWithTimeout(url, { cache: "no-store" });
     if (!res.ok) {
       return EMPTY;
     }

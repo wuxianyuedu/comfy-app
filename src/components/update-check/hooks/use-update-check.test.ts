@@ -51,6 +51,19 @@ describe("useUpdateCheck 的脏分组派生", () => {
     expect(useUpdateCheckStore.getState().groups).toBe(passed);
   });
 
+  it("手动 fresh 检测透传 fresh 参数，轮询默认不吃新鲜口子", async () => {
+    fetchMock.mockResolvedValue(payload(false));
+    const { result } = renderHook(() => useUpdateCheck());
+    await act(async () => {
+      await result.current.checkNow({ fresh: true });
+    });
+    expect(fetchMock).toHaveBeenLastCalledWith(true);
+    await act(async () => {
+      await result.current.checkNow();
+    });
+    expect(fetchMock).toHaveBeenLastCalledWith(false);
+  });
+
   it("干净时不触发回调；从脏回落干净再变脏会重新触发", async () => {
     fetchMock.mockResolvedValueOnce(payload(false)).mockResolvedValueOnce(payload(true));
     const onDirty = vi.fn<NonNullable<UpdateCheckHookOptions["onDirty"]>>();
