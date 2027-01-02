@@ -10,20 +10,18 @@
  * 硬判据（--check 只拦这两类）：
  *   · 无真实调用者 / 仅自身用例引用的脚本 = 0（独立工具必须逐条登记）；
  *   · 独立工具登记指向的文件存在且写明理由（> 6 字符）。
- * 规模数（scriptFiles / scriptLines / gateFiles / packageScripts）**只是趋势读数**：
- * 功能增长会自然抬高它们，不作为只降不增门槛（否则每个新增脚本的 PR 都要靠上调
- * 基线消红，形成与规则相反的固化动作）。
+ * 规模数（scriptFiles / scriptLines / gateFiles / packageScripts）**只是趋势读数**：功能增长会自然抬高
+ * 它们，不作为只降不增门槛（否则每个新增脚本的 PR 都要靠上调基线消红，形成与规则相反的固化动作）。
  *
  * 真实入口面（不抄第二份清单，全部现算）：
- *   package.json 的 scripts、.githooks/*、.cnb.yml、.github/workflows/*、tools/**，
- *   以及根级配置文件（vitest / oxlint / next / playwright 等）；
+ *   package.json 的 scripts、.githooks/*、.cnb.yml、.github/workflows/*、tools/** 与根级配置文件；
  *   tools/tools.registry.json 只按 dispatch 里的执行目标取引用，不把说明文字算调用。
  *
  * 用法：
  *   pnpm scripts:inventory                 # 摘要 + 无引用候选
  *   pnpm scripts:inventory --json          # 结构化读数
  *   pnpm scripts:inventory --report <路径>  # 落全量逐文件清单（可复查）
- *   pnpm scripts:inventory --check         # 无引用候选为零 + 独立工具登记完整 + 本次 diff 贡献（趋势读数）
+ *   pnpm scripts:inventory --check         # 无引用候选为零 + 独立工具登记完整 + diff 贡献；--gates 出 gates 体量（19 章 §19.3 复算）
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -42,6 +40,7 @@ import {
 } from "./scripts-inventory-checks.mjs";
 import { scriptArgs } from "../lib/cli.mjs";
 import { gitText } from "../lib/git.mjs";
+import { reportGatesVolume } from "./scripts-inventory-gates.mjs";
 
 export {
   collectDiffContribution,
@@ -62,13 +61,10 @@ const TOKEN = /[A-Za-z0-9_.@/\\-]+\.(?:json|mjs|cjs|mtsx|mts|tsx|ts|js|ps1|sh|py
 /** @typedef {{ref: string, sha: string}} DiffBase */
 /** @typedef {{filesAdded: number, filesModified: number, filesDeleted: number, linesAdded: number, linesDeleted: number, netLines: number, gatesAdded: number, addedPaths: Array<string>}} DiffContribution */
 
-/** 解析参数；拼错即退 2，不静默回落到全表。
- * @param {string[]} argv
- * @returns {{json: boolean, check: boolean, report: string | null, bad: Array<string>}}
- */
+/** 解析参数；拼错即退 2，不静默回落到全表。 @param {string[]} argv @returns {{json: boolean, check: boolean, report: string | null, gates: boolean, bad: Array<string>}} */
 export function parseArgs(argv) {
-  /** @type {{json: boolean, check: boolean, report: string | null, bad: Array<string>}} */
-  const out = { json: false, check: false, report: null, bad: [] };
+  /** @type {{json: boolean, check: boolean, report: string | null, gates: boolean, bad: Array<string>}} */ const out =
+    { json: false, check: false, report: null, gates: false, bad: [] };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i] ?? "";
     if (a === "--json") {
@@ -83,6 +79,8 @@ export function parseArgs(argv) {
         out.report = p;
         i += 1;
       }
+    } else if (a === "--gates") {
+      out.gates = true;
     } else {
       out.bad.push(`未知参数 ${a}`);
     }
@@ -424,12 +422,14 @@ export function buildInventory(root, baseline) {
   };
 }
 
-/** @param {string[]} argv @returns {number} */
 export function main(argv = scriptArgs()) {
   const args = parseArgs(argv);
   if (args.bad.length > 0) {
     console.error(`${TAG} ${args.bad.join("；")}`);
     return 2;
+  }
+  if (args.gates) {
+    return reportGatesVolume(ROOT, args.json);
   }
   /** @type {Inventory} */
   let inv;

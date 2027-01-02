@@ -223,9 +223,11 @@ describe("文档档：改动面命中文档面就跑 doc:check", () => {
     expect(r.detail).toContain("按面未触及");
   });
 
-  it("doc-lines 档：面只收规范正文（docs/standards/**）", () => {
+  it("doc-lines 档：面收预算适用面（docs/standards/** + docs/product/**）", () => {
     expect(DOC_LINES_FACE).toContain("docs/standards/**");
+    expect(DOC_LINES_FACE).toContain("docs/product/**");
     expect(docLinesFaceHits(["docs/standards/README.md"])).toBe(true);
+    expect(docLinesFaceHits(["docs/product/README.md"])).toBe(true);
     expect(docLinesFaceHits(["docs/guides/DEV-QUERIES.md"])).toBe(false);
     expect(docLinesFaceHits(["src/lib/foo.ts"])).toBe(false);
   });

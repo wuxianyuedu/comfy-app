@@ -144,14 +144,10 @@ const COMMAND_LISTS = [".githooks/pre-commit", "docs/standards/13-提交与-code
  *     —— `check-gate-executors.cjs` 已判过「登记了就说明它确实无执行者」，所以
  *     这里只认它的在场，不重复判它的理由写得对不对。
  *
- * **不抄第二份清单**：门禁链那三处是现读的（与那份脚本同一份事实），台账是现读的
+ * **不抄第二份清单**：门禁链那两处是现读的（与那份脚本同一份事实），台账是现读的
  * JSON —— 新增一条翻闸时不需要回来改本文件。
  */
-const GATE_CHAIN_FILES = [
-  ".githooks/pre-commit",
-  "scripts/gates/quality-gate.mjs",
-  "scripts/gates/quality-gate.ps1",
-];
+const GATE_CHAIN_FILES = [".githooks/pre-commit", "scripts/gates/quality-gate.mjs"];
 
 /**
  * **聚合档**也是落点（`check-gate-executors.cjs` 的 `isGateScript` 认这一层）：
@@ -181,7 +177,7 @@ function gateChainScripts() {
     }
     const src = fs.readFileSync(abs, "utf8");
     /* 形态一：`scripts/<x>`（钩子的 `run "…" node scripts/<x>`、`quality-gate` 的
-     * `args: ["../scripts/<x>"]`、`$Blocks` 的 `Args`）—— 与 `check-gate-executors`
+     * `args: ["../scripts/<x>"]`）—— 与 `check-gate-executors`
      * 的 `gateChainScripts()` 逐字同口径。#3930 起路径可带域子目录
      * （`scripts/gates/check-x.cjs`）：捕获段允许 `/`，集合仍按 basename 存。 */
     for (const m of src.matchAll(/scripts[\\/]+(?<script>[A-Za-z0-9_./-]+\.(?:cjs|mjs))/g)) {

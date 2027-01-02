@@ -50,17 +50,20 @@
 
 `13` / `16` / `11` / `launch-and-build` 四篇超大规范已按主题拆分；母章保留现行入口与导航，历史事故经过与逐次实测读数从规范正文剥离，需要追溯时查 git 历史。
 
-`03` / `07` / `12` 三章随后按同一口径拆出分篇（母章各留开头几节 + 分篇导航）；`11` 章的 `testing-vitest-patterns` 再拆出 `testing-harness-and-budgets`（§11.29–§11.32）。
+`03` / `07` / `12` 三章随后按同一口径拆出分篇（母章各留开头几节 + 分篇导航）；`11` 章的 `testing-vitest-patterns` 再拆出 `testing-harness-and-budgets`（§11.29–§11.32）。`launch-and-build` 的 §4–§5
+（原 `launch-logs-and-troubleshooting.md`）按题拆为日志布局 1 篇 + 排障手册 3 篇，原文导航保留在原文件名下。
 
-**软预算**：规范正文（`docs/standards/**`）与产品规格（`docs/product/**`，含 `feature-specs.md` 与 26 篇分域详述）
-单篇建议不超过 800–1000 行，超限时优先按主题 / 分域继续拆分。
-软预算仍是评审提示，但已有可执行的拦口（8047）：提交钩子 D0 与 `pnpm verify:changed` 都会对改动面跑
-`doc:lines --check` —— 已有过提醒线（>800 行）的文档不得继续增长，新增 / 未过线文档超过 1000 行即红。
+**体量预算**：规范正文（`docs/standards/**`）与产品规格（`docs/product/**`，含 `feature-specs.md` 与 26 篇分域详述）
+单篇建议不超过 800–1000 行、单篇 ≤ 200 KB（204800 字节）、单行 ≤ 300 字符，超限时按主题 / 分域拆分或拆段。
+存量超限按文件挂账、只降不升（挂账值 = 改动前基线实测值，不设可手改的 JSON 账本）。
+预算已有可执行的拦口（行数 8047；字节与行宽在本轮落地）：提交钩子 D0 与 `pnpm verify:changed` 都会对改动面跑
+`doc:lines --check` —— 已有过提醒线（>800 行）的文档不得继续增长，新增 / 未过线文档超过 1000 行即红；
+字节 / 行宽超过阈值的新增或未超限文档即红，存量超限维度不得增长。
 适用面是规范正文 + 产品规格（两者都要一条条列条款）；长期台账（`docs/guides/**`）按内容边界长，不在此列。
 
-**读数**：`pnpm doc:lines`（= `node scripts/docs/doc-lines.mjs`，默认档只读、恒退 0）逐篇列出预算适用面的行数与三态
-（`ok` / 提醒线 800 / 超预算 1000，超线的排前面）；`--json` 机器读、`--top N` 只看最长几篇、`--all` 连指南一起读、
-`pnpm doc:lines 07 12` 看点的几篇（认前缀，与 `pnpm doc:toc` 同口径）。默认档仍是读数不是闸 —— 超预算照旧退 0，只有读不到输入面才退 2；
+**读数**：`pnpm doc:lines`（= `node scripts/docs/doc-lines.mjs`，默认档只读、恒退 0）逐篇列出预算适用面的行数、
+字节与最长一行字符数及三态（`ok` / 提醒线 800 / 超预算 1000，超线的排前面）；`--json` 机器读、`--top N` 只看最长几篇、
+`--all` 连指南一起读、`pnpm doc:lines 07 12` 看点的几篇（认前缀，与 `pnpm doc:toc` 同口径）。默认档仍是读数不是闸 —— 超预算照旧退 0，只有读不到输入面才退 2；
 判定档是 `pnpm doc:lines --check`（提交钩子加 `--staged`），退 0 绿 / 1 越线 / 2 没跑成。
 
 - **13 章（提交与 Code Review）**
@@ -94,7 +97,11 @@
   - [复用优先与手工流程收口](code-org-reuse-and-entrypoints.md)（§12.18–§12.20）
 - **launch-and-build（启动与构建流程）**
   - [启动预检与进程树管理](launch-preflight-and-process.md)（§2–§3）
-  - [日志布局与排障手册](launch-logs-and-troubleshooting.md)（§4–§5）
+  - [日志布局与排障手册 · 导航](launch-logs-and-troubleshooting.md)（§4–§5 分篇导航）
+    - [日志布局](launch-log-layout.md)（§4）
+    - [排障手册 · 启动、构建与壳](launch-troubleshooting-startup.md)（§5）
+    - [排障手册 · 服务、ComfyUI 与任务](launch-troubleshooting-runtime.md)（§5）
+    - [排障手册 · 界面、桌包与门禁](launch-troubleshooting-ui-and-gates.md)（§5）
   - [构建流水线与产物](build-pipeline.md)（§7.0–§7.4）
   - [桌包成品档与发布](desktop-packaging.md)（§7.5–§7.7）
   - [Windows 与跨平台规范](windows-and-cross-platform.md)（§8–§9）
