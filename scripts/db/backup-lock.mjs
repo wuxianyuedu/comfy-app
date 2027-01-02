@@ -59,7 +59,11 @@ export function acquireBackupLock(root, options = {}) {
   const now = options.now ?? (() => Date.now());
   const dir = backupDir(root);
   const lockFile = path.join(dir, LOCK_NAME);
-  fs.mkdirSync(dir, { recursive: true });
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+  } catch (error) {
+    return { ok: false, reason: `无法创建备份锁目录（${messageOf(error)}）` };
+  }
 
   const started = now();
   for (;;) {
