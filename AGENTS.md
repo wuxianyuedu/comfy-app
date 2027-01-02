@@ -58,6 +58,7 @@
 ## 快速排障与维护
 
 - 被拦按报错点名的规范章节改；「报错文件我没碰过」先 `node scripts/gates/base-check.mjs <那条>` 复算基线；时间型判据先隔离复跑别抬预算。
+- 文档引用存在性核对中，被 `.gitignore` 忽略的根级运行期产物（如 `db.sqlite`）不参与判定。
 - 用例红先 `pnpm exec vitest run --no-file-parallelism <文件>` 隔离重跑；`.tmp/` 是本机作业目录，临时探针默认写 `.workbuddy/`。
 - 改规则：更新 `scripts/devtools/ai-rules-data.mjs` 并跑 `pnpm ai:rules --check`；改规范章节同步文档锚点与 `pnpm doc:check`。
 - 周流程摩擦：`pnpm ai:friction --since 7d`（按需加 `--file-issues` 逐条立案）；口径见 `docs/guides/DEV-QUERIES.md`。
