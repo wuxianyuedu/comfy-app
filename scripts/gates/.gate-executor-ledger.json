@@ -2037,6 +2037,10 @@
       "what": "备份库「显式清理未引用对象」的实现（从 backup-manifest.mjs 拆出的回收段）",
       "why": "模块件：由 db-backup-core.mjs 静态 import 并转出，没有独立命令行入口或门禁判决（判据在 tests/db-backup-cas.test.ts / tests/db-backup-artifacts.test.ts）。"
     },
+    "backup-lock.mjs": {
+      "what": "备份发布跨进程互斥锁（data/backups/.backup.lock）的实现",
+      "why": "模块件：由 db-backup-core.mjs 静态 import，没有独立命令行入口或门禁判决（判据在 tests/db-backup-concurrency.test.ts）。"
+    },
     "backup-listing.mjs": {
       "what": "备份清单与「应用数据精确配对」的实现：按 manifest / 快照键算出每份备份配套的 appData 目录",
       "why": "模块件：由 db-backup-core.mjs 静态 import 并转出，没有独立命令行入口或门禁判决（判据在 tests/db-backup.test.ts）。"

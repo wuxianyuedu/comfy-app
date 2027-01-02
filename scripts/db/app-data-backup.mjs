@@ -33,6 +33,7 @@ import {
 } from "./app-data-entries.mjs";
 import { MACHINE_LOCAL_SETTING_KEYS } from "./app-data-merge-settings.mjs";
 import { importBackupCasFromDir } from "./backup-database.mjs";
+import { parseBackupFileName } from "./db-backup-core-parts.mjs";
 
 export { MACHINE_LOCAL_APP_DATA_FILES, MACHINE_LOCAL_SETTING_KEYS };
 
@@ -404,7 +405,7 @@ export function restoreAppDataBackup(root, dirName, options = {}) {
 }
 
 /**
- * 从**用户指定的目录**导入备份件（ISSUE #3732：另一台机器 / 移动盘上的备份）。
+ * 从**用户指定的目录**导入备份件（另一台机器 / 移动盘上的备份）。
  *
  * 认两类：`db-backup-*.sqlite`（逐份过调用方注入的 `verify`，坏的跳过并记原因）
  * 与 `app-data-backup-*` 目录。同名（冲突）时不覆盖 —— 换成带来源标记的新名字。
@@ -413,6 +414,71 @@ export function restoreAppDataBackup(root, dirName, options = {}) {
  * @param {string} fromDir 用户指定的目录
  * @param {{ verify: (file: string) => { ok: true } | { ok: false, reason: string } }} options
  *   `verify` 由调用方注入（`db-backup-core.mjs` 的 `verifyBackupFile`，integrity_check）。
+ * @returns {{ ok: true, imported: string[], skipped: string[] }
+ *          | { ok: false, reason: string, imported: string[], skipped: string[] }}
+ */
+
+/**
+ * @param {string} source
+ * @param {import("node:fs").Dirent} entry
+ * @param {string} target
+ * @param {(file: string) => { ok: boolean, reason?: string }} verify
+ */
+function importDbEntry(source, entry, target, verify) {
+  const file = path.join(source, entry.name);
+  const verdict = verify(file);
+  if (!verdict.ok) {
+    return { ok: false, reason: verdict.reason ?? "校验失败", skipped: true };
+  }
+  const tmp = `${target}.importing-${process.pid}-${Date.now()}`;
+  try {
+    fs.copyFileSync(file, tmp);
+    const copiedVerdict = verify(tmp);
+    if (!copiedVerdict.ok) {
+      fs.rmSync(tmp, { force: true });
+      return { ok: false, reason: `落盘后校验失败：${copiedVerdict.reason}` };
+    }
+    fs.renameSync(tmp, target);
+    return { ok: true };
+  } catch (error) {
+    try {
+      fs.rmSync(tmp, { force: true });
+    } catch {
+      /* ignore */
+    }
+    return { ok: false, reason: messageOf(error) };
+  }
+}
+
+/**
+ * @param {string} source
+ * @param {import("node:fs").Dirent} entry
+ * @param {string} target
+ */
+function importDirEntry(source, entry, target) {
+  const tmpDir = `${target}.importing-${process.pid}-${Date.now()}`;
+  try {
+    fs.cpSync(path.join(source, entry.name), tmpDir, { recursive: true });
+    fs.renameSync(tmpDir, target);
+    return { ok: true };
+  } catch (error) {
+    try {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    } catch {
+      /* ignore */
+    }
+    return { ok: false, reason: messageOf(error) };
+  }
+}
+/**
+ * 从**用户指定的目录**导入备份件（另一台机器 / 移动盘上的备份）。
+ *
+ * 认两类：`db-backup-*.sqlite`（逐份过调用方注入的 `verify`，坏的跳过并记原因）
+ * 与 `app-data-backup-*` 目录。同名（冲突）时不覆盖。
+ *
+ * @param {string} root 应用根
+ * @param {string} fromDir 用户指定的目录
+ * @param {{ verify: (file: string) => { ok: true } | { ok: false, reason: string } }} options
  * @returns {{ ok: true, imported: string[], skipped: string[] }
  *          | { ok: false, reason: string, imported: string[], skipped: string[] }}
  */
@@ -427,34 +493,72 @@ export function importBackupFromDir(root, fromDir, options) {
     return { ok: false, reason: `读不到这个目录：${messageOf(error)}`, imported: [], skipped: [] };
   }
   const backups = backupsDir(root);
+  /** @type {string[]} */
   const imported = [];
+  /** @type {string[]} */
   const skipped = [];
-  fs.mkdirSync(backups, { recursive: true });
-  for (const entry of entries) {
-    const target = path.join(backups, entry.name);
-    if (fs.existsSync(target)) {
-      skipped.push(`${entry.name}（data/backups 里已有同名）`);
-      continue;
+  const rollback = () => {
+    for (const name of imported) {
+      try {
+        fs.rmSync(path.join(backups, name), { recursive: true, force: true });
+      } catch {
+        /* 回滚失败不覆盖原错误 */
+      }
     }
-    if (entry.isFile() && entry.name.endsWith(".sqlite")) {
-      const file = path.join(source, entry.name);
-      const verdict = verify(file);
-      if (!verdict.ok) {
-        skipped.push(`${entry.name}（${verdict.reason}）`);
+  };
+  try {
+    fs.mkdirSync(backups, { recursive: true });
+    for (const entry of entries) {
+      const target = path.join(backups, entry.name);
+      if (fs.existsSync(target)) {
+        skipped.push(`${entry.name}（data/backups 里已有同名）`);
         continue;
       }
-      fs.copyFileSync(file, target);
-      imported.push(entry.name);
-      continue;
+      if (entry.isFile() && entry.name.endsWith(".sqlite")) {
+        if (!parseBackupFileName(entry.name)) {
+          skipped.push(`${entry.name}（不是认得出的备份名，需要 db-backup-*.sqlite）`);
+          continue;
+        }
+        const res = importDbEntry(source, entry, target, verify);
+        if (res.ok) {
+          imported.push(entry.name);
+          continue;
+        }
+        if (res.skipped) {
+          skipped.push(`${entry.name}（${res.reason}）`);
+          continue;
+        }
+        rollback();
+        return {
+          ok: false,
+          reason: `导入 ${entry.name} 失败：${res.reason}`,
+          imported: [],
+          skipped,
+        };
+      }
+      if (entry.isDirectory() && APP_DATA_DIR_RE.test(entry.name)) {
+        const res = importDirEntry(source, entry, target);
+        if (!res.ok) {
+          rollback();
+          return {
+            ok: false,
+            reason: `导入 ${entry.name} 失败：${res.reason}`,
+            imported: [],
+            skipped,
+          };
+        }
+        imported.push(entry.name);
+        continue;
+      }
+      skipped.push(`${entry.name}（不是认得出的备份件）`);
     }
-    if (entry.isDirectory() && APP_DATA_DIR_RE.test(entry.name)) {
-      fs.cpSync(path.join(source, entry.name), target, { recursive: true });
-      imported.push(entry.name);
-    }
+    const cas = importBackupCasFromDir(root, source);
+    imported.push(...cas.imported);
+    skipped.push(...cas.skipped);
+  } catch (error) {
+    rollback();
+    return { ok: false, reason: `导入失败：${messageOf(error)}`, imported: [], skipped };
   }
-  const cas = importBackupCasFromDir(root, source);
-  imported.push(...cas.imported);
-  skipped.push(...cas.skipped);
   if (imported.length === 0 && skipped.length === 0) {
     return {
       ok: false,

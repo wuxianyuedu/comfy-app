@@ -42,6 +42,7 @@ import { auditReferencedArtifacts, restoreBackupArtifacts } from "./backup-artif
 import { cleanupUnreferencedBackupObjects } from "./backup-cleanup.mjs";
 import { validateBackupManifest } from "./backup-manifest.mjs";
 import { backupTargetTaken, publishBackupSnapshot } from "./backup-snapshot.mjs";
+import { acquireBackupLock } from "./backup-lock.mjs";
 import { swapInDatabaseFile } from "./db-restore-swap.mjs";
 import {
   BACKUP_DIR,
@@ -138,94 +139,93 @@ export function createBackup(root, options = {}) {
   if (!fs.existsSync(source)) {
     return { ok: false, reason: "数据库文件还不存在，没有什么可备份的" };
   }
-
-  const dir = backupDir(root);
-  let target;
-  let tmp;
-  try {
-    fs.mkdirSync(dir, { recursive: true });
-    /* 同秒内第二次备份不覆盖第一份（`-2`），与文件名形态同一条判据。 */
-    let ordinal = 1;
-    for (;;) {
-      const candidate = backupFileName(now, ordinal);
-      target = path.join(dir, candidate);
-      if (!backupTargetTaken(root, candidate)) {
-        break;
-      }
-      ordinal += 1;
-    }
-    /* 临时名带进程号：两个进程同秒备份时不再共用同一个
-     * `.partial`（原先一方 unlinkSync 会删掉另一方 VACUUM INTO 的半成品）。 */
-    tmp = `${target}.${process.pid}.partial`;
-    if (fs.existsSync(/* turbopackIgnore: true */ tmp)) {
-      fs.unlinkSync(tmp);
-    }
-  } catch (error) {
-    return { ok: false, reason: `备份目录不可写：${messageOf(error)}` };
+  const lock = acquireBackupLock(root);
+  if (!lock.ok) {
+    return { ok: false, reason: lock.reason };
   }
-
+  let target, tmp;
   try {
-    /* 逐字路径进 SQL 字面量：SQLite 的 `VACUUM INTO` 只收字符串字面量，收不了
-     * 绑定参数（旧版本甚至只收字面量）。路径里的单引号因此必须转义 ——
-     * 不转义时 Windows 用户名含 `'` 一类会让整条语句语法错误，而报错指向的是
-     * VACUUM 而不是「你的目录名」。（转义用 SQL 标准写法：`''`。） */
-    const literal = tmp.replaceAll("'", "''");
-    const db = new DatabaseSync(source, { readOnly: false, open: true });
+    const dir = backupDir(root);
     try {
-      db.exec(`VACUUM INTO '${literal}'`);
-    } finally {
-      db.close();
+      fs.mkdirSync(dir, { recursive: true });
+      let ordinal = 1;
+      for (;;) {
+        const candidate = backupFileName(now, ordinal);
+        target = path.join(dir, candidate);
+        if (!backupTargetTaken(root, candidate)) {
+          break;
+        }
+        ordinal += 1;
+      }
+      tmp = `${target}.${process.pid}.partial`;
+      fs.rmSync(tmp, { force: true });
+    } catch (error) {
+      return { ok: false, reason: `备份目录不可写：${messageOf(error)}` };
     }
-  } catch (error) {
-    cleanup(tmp);
-    return { ok: false, reason: `VACUUM INTO 失败：${messageOf(error)}` };
-  }
+    try {
+      /* 逐字路径进 SQL 字面量：SQLite 的 `VACUUM INTO` 只收字符串字面量，收不了
+       * 绑定参数（旧版本甚至只收字面量）。路径里的单引号因此必须转义 ——
+       * 不转义时 Windows 用户名含 `'` 一类会让整条语句语法错误，而报错指向的是
+       * VACUUM 而不是「你的目录名」。（转义用 SQL 标准写法：`''`。） */
+      const literal = tmp.replaceAll("'", "''");
+      const db = new DatabaseSync(source, { readOnly: false, open: true });
+      try {
+        db.exec(`VACUUM INTO '${literal}'`);
+      } finally {
+        db.close();
+      }
+    } catch (error) {
+      cleanup(tmp);
+      return { ok: false, reason: `VACUUM INTO 失败：${messageOf(error)}` };
+    }
+    /* 验产物**能读通**，而不是「文件存在」：这是台账判据的第 1 条。
+     * 只读打开 + `integrity_check`，顺带数一次表数（0 张表的「备份」是空壳）。 */
+    const verify = verifyBackupFile(tmp);
+    if (!verify.ok) {
+      cleanup(tmp);
+      return { ok: false, reason: `备份产物读不通：${verify.reason}` };
+    }
 
-  /* 验产物**能读通**，而不是「文件存在」：这是台账判据的第 1 条。
-   * 只读打开 + `integrity_check`，顺带数一次表数（0 张表的「备份」是空壳）。 */
-  const verify = verifyBackupFile(tmp);
-  if (!verify.ok) {
-    cleanup(tmp);
-    return { ok: false, reason: `备份产物读不通：${verify.reason}` };
-  }
+    const published = publishBackupSnapshot(root, {
+      targetFile: target,
+      tmpFile: tmp,
+      dbVerify: verify,
+      now,
+      includeCas,
+    });
+    if (!published.ok) {
+      cleanup(tmp);
+      return { ok: false, reason: published.reason };
+    }
 
-  const published = publishBackupSnapshot(root, {
-    targetFile: target,
-    tmpFile: tmp,
-    dbVerify: verify,
-    now,
-    includeCas,
-  });
-  if (!published.ok) {
-    cleanup(tmp);
-    return { ok: false, reason: published.reason };
+    /* 轮转：按次命名 + 轮转是一对（硬规则 4）。删失败不算备份失败 —— 备份已经
+     * 落盘可用了，删不掉只意味着磁盘上多留一份，如实记进 `pruned` 之外的通路。 */
+    const pendingRestore = readRestoreRequest(root);
+    const protectedNames =
+      pendingRestore === null ? protect : [...new Set([...protect, pendingRestore.file])];
+    const pruned = pruneBackups(root, keep, options.onRotateFail, protectedNames);
+    /* 轮转只删快照元数据 / 数据库 / 应用数据；共享对象库里被轮转掉的那份快照独占的
+     * 素材要在这里按剩余清单的引用面回收，否则 objects/ 只增不减。清理被损坏 / 缺失的
+     * 清单拦下时不让备份本身失败（备份已经可用），但把原因如实挂进结果与提示。 */
+    const objectCleanup = cleanupUnreferencedBackupObjects(root);
+    return {
+      ok: true,
+      file: target,
+      name: path.basename(target),
+      size: verify.size,
+      pruned,
+      cleanup: objectCleanup,
+      appData: published.appData,
+      blobs: published.blobs,
+      copied: published.blobs.copied,
+      skipped: published.blobs.skipped,
+      artifacts: published.artifacts,
+      manifest: published.manifest,
+      manifestFile: published.manifestPath,
+    };
+  } finally {
+    lock.release();
   }
-
-  /* 轮转：按次命名 + 轮转是一对（硬规则 4）。删失败不算备份失败 —— 备份已经
-   * 落盘可用了，删不掉只意味着磁盘上多留一份，如实记进 `pruned` 之外的通路。 */
-  const pendingRestore = readRestoreRequest(root);
-  const protectedNames =
-    pendingRestore === null ? protect : [...new Set([...protect, pendingRestore.file])];
-  const pruned = pruneBackups(root, keep, options.onRotateFail, protectedNames);
-  /* 轮转只删快照元数据 / 数据库 / 应用数据；共享对象库里被轮转掉的那份快照独占的
-   * 素材要在这里按剩余清单的引用面回收，否则 objects/ 只增不减。清理被损坏 / 缺失的
-   * 清单拦下时不让备份本身失败（备份已经可用），但把原因如实挂进结果与提示。 */
-  const objectCleanup = cleanupUnreferencedBackupObjects(root);
-  return {
-    ok: true,
-    file: target,
-    name: path.basename(target),
-    size: verify.size,
-    pruned,
-    cleanup: objectCleanup,
-    appData: published.appData,
-    blobs: published.blobs,
-    copied: published.blobs.copied,
-    skipped: published.blobs.skipped,
-    artifacts: published.artifacts,
-    manifest: published.manifest,
-    manifestFile: published.manifestPath,
-  };
 }
 
 /**
