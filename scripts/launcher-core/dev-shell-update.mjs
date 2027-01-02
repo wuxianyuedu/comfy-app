@@ -19,6 +19,8 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
+import { writeStdout } from "../lib/gate.mjs";
+
 import {
   BUILD_INFO_ASSET,
   DEFAULT_OUT,
@@ -224,7 +226,7 @@ export async function checkDevShellUpdate(io = {}) {
  * @param {{root?: string | undefined, out?: string | undefined, repo?: string | undefined, tag?: string | undefined, token?: string | undefined, env?: NodeJS.ProcessEnv | undefined, platform?: NodeJS.Platform | undefined, fetchImpl?: typeof fetch | undefined, configPaths?: string[] | undefined, readFileSync?: typeof fs.readFileSync | undefined, writeFileSync?: typeof fs.writeFileSync | undefined, mkdirSync?: typeof fs.mkdirSync | undefined, fetchShell?: ((argv: string[]) => Promise<number>) | undefined, log?: ((message: string) => void) | undefined}} [io]
  */
 export async function runDevShellAutoUpdate(io = {}) {
-  const log = io.log ?? ((message) => process.stdout.write(`${message}\n`));
+  const log = io.log ?? ((message) => writeStdout(`${message}\n`));
   const check = await checkDevShellUpdate(io);
   if (!check.shouldUpdate) {
     log(`[dev-shell-update] 跳过更新：${check.reason}`);
@@ -276,6 +278,6 @@ if (isEntry) {
   } catch (error) {
     /* 启动前检查绝不阻塞启动：异常也只念出来，退出码保持 0，调用方照常启动壳。 */
     const detail = error instanceof Error ? error.message : String(error);
-    process.stdout.write(`[dev-shell-update] 检查异常（${detail}），照常启动。\n`);
+    writeStdout(`[dev-shell-update] 检查异常（${detail}），照常启动。\n`);
   }
 }

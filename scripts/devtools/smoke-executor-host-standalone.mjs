@@ -32,9 +32,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import process from "node:process";
-import { spawnSync } from "node:child_process";
 import { builtinModules } from "node:module";
 import { RUNTIME_SCRIPTS } from "../standalone-private-inputs.mjs";
+import { runCommand } from "../lib/proc.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const DEFAULT_TARGET = path.join(ROOT, ".next", "standalone");
@@ -136,9 +136,10 @@ export function smokeExecutorHostArtifact(targetDir = DEFAULT_TARGET) {
   const dbFile = path.join(tmp, "empty.sqlite");
   const logFile = path.join(tmp, "host.log");
   try {
-    const run = spawnSync(process.execPath, [hostEntry, "--once"], {
+    const run = runCommand(process.execPath, [hostEntry, "--once"], {
       cwd: targetDir,
       encoding: "utf8",
+      echo: false,
       env: {
         ...process.env,
         COMFY_EXECUTOR: "host",

@@ -87,6 +87,8 @@ import {
   timingNote,
 } from "./precommit-timing-parts.mjs";
 import { refreshHeavyTiming } from "./refresh-heavy-timing.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 /* 这一条住在取样那份里（它读的是三份来源的份数，不是本入口的编排）。 */
 export { timingNote };
@@ -255,7 +257,7 @@ export async function resolvePlatformTiming(options = {}) {
  * }} [io]
  * @returns {Promise<number>} 0 = 打了读数；2 = 取不到门禁清单（没有结论）
  */
-export async function main(argv = process.argv.slice(2), io = {}) {
+export async function main(argv = scriptArgs(), io = {}) {
   const args = parseArgs(argv);
   if (args.unknown.length > 0) {
     process.stderr.write(
@@ -278,7 +280,7 @@ export async function main(argv = process.argv.slice(2), io = {}) {
   const writeOut =
     io.writeOut ??
     ((text) => {
-      process.stdout.write(text);
+      writeStdout(text);
     });
   const refreshLog =
     io.log ??

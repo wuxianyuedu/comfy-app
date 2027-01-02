@@ -4,7 +4,7 @@
  * 覆盖：普通/真合并/`--amend`/正文含 "Merge branch"/非 git 目录放行；声明合并但单亲**阻断**并给重建出口；另钉钩子接线（§13.5.12）：`prepare-commit-msg` 真透传 `$1`/`$2`。
  */
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { defineGateRepo, describe, type GateRepo } from "./helpers/gate-repo";
@@ -136,6 +136,9 @@ describe("check-merge-parents.mjs(非 git 目录 / 钩子接线)", () => {
     try {
       mkdirSync(join(bare, "scripts", "gates"), { recursive: true });
       copyFileSync(SCRIPT, join(bare, "scripts", "gates", "check-merge-parents.mjs"));
+      for (const rel of ["scripts/lib", "scripts/launcher-core", "src/lib/process"]) {
+        cpSync(join(process.cwd(), rel), join(bare, rel), { recursive: true });
+      }
       const output = execFileSync(
         process.execPath,
         [join(bare, "scripts", "gates", "check-merge-parents.mjs")],

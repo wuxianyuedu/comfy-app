@@ -11,6 +11,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { copyGateDeps } from "./helpers/gate-repo";
+
 /** 每次建一个只含 `src/components/` 的最小仓库（判据按自己的 `__dirname/..` 找扫描根，
  *  所以脚本要一起拷过去 —— 与 `click-keyboard-gate.test.ts` 同一个样板）。 */
 const dirs: Array<string> = [];
@@ -19,10 +21,10 @@ function sandbox(files: Record<string, string>): string {
   dirs.push(dir);
   const scripts = path.join(dir, "scripts", "gates");
   mkdirSync(scripts, { recursive: true });
-  /* 判据与它的同目录依赖一起过去（判据按自己的 `__dirname/..` 找扫描根）。 */
-  for (const name of ["check-passive-view-io.cjs", "gate-scan-read.cjs"]) {
-    copyFileSync(path.resolve("scripts/gates", name), path.join(scripts, name));
-  }
+  /* 判据与它的传递依赖（公共运行时 / 同目录扫描件）一起过去，由统一夹具按说明符补齐。 */
+  const entry = path.join(scripts, "check-passive-view-io.cjs");
+  copyFileSync(path.resolve("scripts/gates/check-passive-view-io.cjs"), entry);
+  copyGateDeps(entry);
   for (const [rel, body] of Object.entries(files)) {
     const abs = path.join(dir, rel);
     mkdirSync(path.dirname(abs), { recursive: true });

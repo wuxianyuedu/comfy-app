@@ -59,9 +59,10 @@
  *   · **不做第二份「有没有乱码」的判据**：抓取端怎么解码，本进程看不到 ——
  *     能被机器判的只有**宿主当前的代码页**这一个读数（`readConsoleEncoding()`）。
  */
-import { spawnSync } from "node:child_process";
 import path from "node:path";
 import process from "node:process";
+
+import { runCommand } from "../lib/proc.mjs";
 
 /**
  * 想钉上的目标代码页 —— UTF-8。
@@ -87,9 +88,8 @@ export const UTF8_CODE_PAGE = 65_001;
  */
 function defaultRun(cmd, args) {
   /* 预算（#4448）：子进程挂死（杀软扫描 / 管道阻塞）时不再无限等。 */
-  const r = spawnSync(cmd, args, { encoding: "utf8", windowsHide: true, timeout: 60_000 });
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  return { status: r.status, out: `${r.stdout ?? ""}${r.stderr ?? ""}`.trim() };
+  const r = runCommand(cmd, args, { encoding: "utf8", timeoutMs: 60_000, echo: false });
+  return { status: r.status, out: `${r.stdout}${r.stderr}`.trim() };
 }
 
 /**

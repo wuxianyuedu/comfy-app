@@ -9,6 +9,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { scriptArgs } from "../lib/cli.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const REGISTRY_REL = "tools/tools.registry.json";
@@ -235,7 +236,7 @@ function checkWrappers(registry) {
   return problems;
 }
 
-const args = new Set(process.argv.slice(2));
+const args = new Set(scriptArgs());
 if (!args.has("--write") && !args.has("--check")) {
   console.error("用法：node scripts/devtools/tools-registry.mjs --write|--check");
   process.exit(2);

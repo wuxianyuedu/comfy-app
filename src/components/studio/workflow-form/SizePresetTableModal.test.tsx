@@ -46,8 +46,12 @@ describe("SizePresetTableModal — 页脚不再有骗人的实心「完成」（
 
   it("页脚按钮是「关闭」且不是实心主按钮；不再有「完成」", () => {
     render(<SizePresetTableModal onClose={vi.fn()} />);
-    const close = screen.getByRole("button", { name: "关闭" });
-    expect(close).toBeTruthy();
+    const close = screen
+      .getAllByRole("button", { name: "关闭" })
+      .find((button) => !button.className.includes("absolute"));
+    if (close === undefined) {
+      throw new Error("页脚关闭按钮不存在");
+    }
     /* ghost：不带 primary-solid 的实心底色。 */
     expect(close.className).not.toContain("bg-primary-500");
     expect(screen.queryByRole("button", { name: "完成" })).toBeNull();

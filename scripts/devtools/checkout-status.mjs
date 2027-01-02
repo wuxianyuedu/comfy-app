@@ -17,6 +17,8 @@ import { classifyWorktrees, parseWorktreeList } from "./worktree-prune-probes.mj
 import { runGateStep } from "../launcher-core/shell.mjs";
 import { parsePorcelain } from "../ship/ship-local.mjs";
 import { formatShipResult, readShipResult } from "../ship/ship-result.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const ROOT = process.cwd();
 
@@ -100,10 +102,7 @@ export function upstreamName(res) {
 /**
  * @param {{fetch?:boolean, log?:(s:string)=>void}} ctx
  */
-export async function checkoutStatus({
-  fetch = false,
-  log = (s) => process.stdout.write(`${s}\n`),
-} = {}) {
+export async function checkoutStatus({ fetch = false, log = (s) => writeStdout(`${s}\n`) } = {}) {
   const inside = git(["rev-parse", "--is-inside-work-tree"]);
   if (inside.status !== 0 || inside.stdout.trim() !== "true") {
     log("[status:checkout] 不在 git 检出里 ⇒ 这一格没有结论。");
@@ -180,5 +179,5 @@ async function main(argv) {
 
 /* 只在直接执行时跑：测试 import 纯函数不能真的敲 git。 */
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = await main(process.argv.slice(2));
+  process.exitCode = await main(scriptArgs());
 }

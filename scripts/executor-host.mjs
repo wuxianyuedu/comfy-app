@@ -2,7 +2,6 @@
 /* sequential-await: 脚本按步串行（命令行/进程编排），并行会打乱启动与回收顺序 */
 // `executor-host.mjs` — ComfyUI 执行器独立宿主（P3 §5 第 2 期·Phase 3-B0）
 // ===========================================================================
-//
 // 两种启动形态，由 `COMFY_EXECUTOR` env 选择（与 launcher 的 2-C 门控同一判据）：
 //
 //   inline/未设 → **骨架形态（2-B 原样）**：boot + 心跳 + SIGTERM 干净收尾，
@@ -55,11 +54,12 @@ import process from "node:process";
 import { pathToFileURL } from "node:url";
 
 import { parseEnvFile } from "./devtools/env-preflight.mjs";
+import { scriptArgs } from "./lib/cli.mjs";
 import { resolveExecutorMode } from "./launcher-core/executor-mode.mjs";
 import { writeHeartbeatFileAtomic } from "./launcher-core/executor-heartbeat.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
-const argv = process.argv.slice(2);
+const argv = scriptArgs();
 const runOnce = argv.includes("--once");
 const claimOnce = argv.includes("--claim-once");
 const intervalArg = argv.find((a) => a.startsWith("--interval="));

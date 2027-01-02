@@ -371,7 +371,7 @@ describe("复算预算：600s 兜挂死，慢机显式抬（ISSUE #4662）", () 
 
   it("预算罩的是整个复算子进程，抬预算与 --light 两条出口都念出来", () => {
     const proof = readFileSync("scripts/gates/premerge-proof.mjs", "utf8");
-    expect(proof).toMatch(/timeout:\s*timeoutMs/);
+    expect(proof).toMatch(/runGateStep\(process\.execPath,[\s\S]*?timeoutMs,/);
     expect(proof).toContain("COMFY_PREMERGE_TIMEOUT_MS");
     expect(proof).toContain("600s 预算罩的是整个复算子进程");
     expect(proof).toContain("pnpm check:premerge --light");

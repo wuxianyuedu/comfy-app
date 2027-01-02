@@ -672,22 +672,22 @@ describe("装配、打包配置与产物判据三者同形", () => {
     expect(bd).toContain("isStaticPathAllowed");
   });
 
+  // oxfmt-ignore
+  const standaloneChecker = () => `${read("scripts/gates/check-standalone-contents.cjs")}\n${read("scripts/gates/check-standalone-contents-parts.cjs")}`;
+
   it("产物层检查认识桌包载荷必备件（standalone 层没有它们才是常态，所以只查 static）", () => {
-    const checker = read("scripts/gates/check-standalone-contents.cjs");
-    for (const needle of [
-      "REQUIRED_PAYLOAD_FILES",
-      '"schema.sql"',
-      '"scripts/standalone-runtime.mjs"',
-      'label === "static"',
-    ]) {
+    const checker = standaloneChecker();
+    // oxfmt-ignore
+    for (const needle of ["REQUIRED_PAYLOAD_FILES", '"schema.sql"', '"scripts/standalone-runtime.mjs"', 'label === "static"']) {
       expect(checker, needle).toContain(needle);
     }
   });
 
   it("入口与其环境模块登记进两侧白名单（漏一侧 = 被剪掉，或检查瞎掉）", () => {
+    const checker = standaloneChecker();
     for (const name of ["standalone-runtime.mjs", "launcher-core/standalone-runtime-env.mjs"]) {
       expect(registry.RUNTIME_SCRIPTS, name).toContain(name);
-      expect(read("scripts/gates/check-standalone-contents.cjs"), name).toContain(name);
+      expect(checker, name).toContain(name);
     }
     expect(registry.RUNTIME_SCRIPTS).toContain("launcher-core/executor-host-supervisor.mjs");
   });

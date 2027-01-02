@@ -49,6 +49,7 @@ const {
   readStagedPaths,
 } = require("./gate-scan-read.cjs");
 const { renderProximityLines } = require("./file-size-proximity.cjs");
+const { scriptArgs } = require("../lib/cli.mjs");
 const {
   addedFilesOverLimit,
   judgeTouchedFiles,
@@ -56,7 +57,7 @@ const {
 } = require("./file-size-ratchet.cjs");
 
 const ROOT = path.resolve(__dirname, "../..");
-const ARGS = new Set(process.argv.slice(2));
+const ARGS = new Set(scriptArgs());
 const REPORT_ONLY = ARGS.has("--report");
 const STAGED = ARGS.has("--staged");
 

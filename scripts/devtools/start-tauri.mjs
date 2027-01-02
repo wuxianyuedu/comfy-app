@@ -1,9 +1,11 @@
 /**
  * start-tauri.mjs — 桌面壳的唯一启动入口（release app.exe）。
  */
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+
+import { runCommand } from "../lib/proc.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const SHELL_EXE = path.join(ROOT, "src-tauri", "target", "release", "app.exe");
@@ -21,7 +23,12 @@ function main() {
   }
   const autoUpdate = path.join(ROOT, "scripts", "launcher-core", "dev-shell-update.mjs");
   if (fs.existsSync(autoUpdate)) {
-    const update = spawnSync(process.execPath, [autoUpdate], { cwd: ROOT, stdio: "inherit" });
+    const update = runCommand(process.execPath, [autoUpdate], {
+      cwd: ROOT,
+      stdio: "inherit",
+      timeoutMs: 0,
+      echo: false,
+    });
     if (update.status !== 0) {
       console.log(
         `[WARN] 自动检查/更新壳未成功（退出码 ${String(update.status)}），照常用现有壳启动。`,

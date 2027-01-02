@@ -118,3 +118,39 @@ describe("db-unique-sweep 第 ⑥ 步：同用户同名工作流模板（#5679�
     expect(names()).toEqual(["同名", "本地同名", "本地同名"]);
   });
 });
+
+describe("db-unique-sweep 第 ⑧ 步：同作用域角色授权", () => {
+  it("同一 (userId, scopeType, scopeId) 重复授权：保留最早一行并删净其余", () => {
+    const db = open();
+    try {
+      db.exec(`CREATE TABLE teamRoleAssignment (
+        id TEXT PRIMARY KEY,
+        userId TEXT NOT NULL,
+        role TEXT NOT NULL,
+        scopeType TEXT NOT NULL,
+        scopeId TEXT NOT NULL DEFAULT ''
+      )`);
+      db.exec(`INSERT INTO teamRoleAssignment (id, userId, role, scopeType, scopeId) VALUES
+        ('a', 'u1', 'artist', 'project', 'p1'),
+        ('b', 'u1', 'producer', 'project', 'p1'),
+        ('c', 'u1', 'observer', 'project', 'p2'),
+        ('d', 'u2', 'producer', 'project', 'p1')`);
+    } finally {
+      db.close();
+    }
+
+    const summary = sweepDuplicateRowsForUniqueIndexes(dbFile, noop);
+
+    expect(summary.deleted).toBe(1);
+    const after = open();
+    try {
+      const rows = after
+        .prepare("SELECT id FROM teamRoleAssignment ORDER BY rowid")
+        .all()
+        .map((row) => String(row["id"]));
+      expect(rows).toEqual(["a", "c", "d"]);
+    } finally {
+      after.close();
+    }
+  });
+});

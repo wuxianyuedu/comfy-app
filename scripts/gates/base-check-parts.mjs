@@ -13,6 +13,7 @@ import {
 import { didNotRunSide, judge, judgeMergeState, nextSteps } from "../base-check/verdict.mjs";
 import { linkDependencies, unlinkDependencies } from "../base-check/snapshot-link.mjs";
 import { snapshotArgvResolver } from "../base-check/snapshot-argv.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const NO_TRUNK_REF = "取不到上游 master 引用 —— 先 `git fetch`（或确认克隆带了远端分支）再复算";
 
@@ -55,7 +56,6 @@ export function removeTempDirQuietly(dir, { attempts = 4, baseDelayMs = 250 } = 
 
 /**
  * 复算一次（编排本体）。
- *
  * 临时 worktree 建在系统临时目录（**不在仓库旁边**）：§13.6.2 的示例写
  * `../.wt-base-check`，那会把 worktree 留在仓库的父目录里，忘记删就永久占位
  * （而且会被某些工具的目录遍历扫到）。放 `os.tmpdir()` 下不会有这个问题。
@@ -276,7 +276,7 @@ export function baseCheckMany({
         removeTempDirQuietly(worktreePath);
       }
     } else if (worktreePath) {
-      process.stdout.write(`[base-check] 保留临时 worktree：${worktreePath}\n`);
+      writeStdout(`[base-check] 保留临时 worktree：${worktreePath}\n`);
     }
   }
 }
@@ -299,10 +299,7 @@ export function evaluateMergeState(input) {
   const { commands, into, ref, keep = false, json = false, gitFn = git, gateFn = runGate } = input;
   /* 本检出那一侧：先跑、先收（与 `baseCheckMany` 同口径）。 */
   /** @type {Array<{code: number, output: string}>} */
-  const current = [];
-  for (const c of commands) {
-    current.push(gateFn(c.argv, ROOT));
-  }
+  const current = commands.map((c) => gateFn(c.argv, ROOT));
   if (!current.every((r) => r.code === 0)) {
     const fallbackRef = ref ?? resolveAttributionRef().ref;
     return fallbackRef
@@ -320,7 +317,7 @@ export function evaluateMergeState(input) {
     );
     return 1;
   }
-  process.stdout.write(
+  writeStdout(
     `[base-check] 合并态：本检出绿（${commands.length} 条），复算跑在 ` +
       `${into}@${intoSha.slice(0, 8)} ⊕ HEAD ${headSha.slice(0, 8)} 这棵树上 —— ` +
       "本地绿证明不了它绿（相关记录）\n",
@@ -362,7 +359,7 @@ export function evaluateMergeState(input) {
         conflictFiles.length > 0
           ? `与 ${into} 有冲突（${conflictFiles.length} 份）：${conflictList}`
           : `git merge 失败：${tail(merge.stderr, 5)}`;
-      process.stdout.write(`[base-check] 合并态建不出来 —— ${why}\n`);
+      writeStdout(`[base-check] 合并态建不出来 —— ${why}\n`);
       printMergeStateReport({
         json,
         summary: "inconclusive",
@@ -434,7 +431,7 @@ export function evaluateMergeState(input) {
         fs.rmSync(worktreePath, { recursive: true, force: true });
       }
     } else if (worktreePath) {
-      process.stdout.write(`[base-check] 保留临时 worktree：${worktreePath}\n`);
+      writeStdout(`[base-check] 保留临时 worktree：${worktreePath}\n`);
     }
   }
 }
@@ -493,22 +490,22 @@ export function reportMany(result, { json, shape = "batch" }) {
       ...(only.baseOutputTail ? { baseOutputTail: only.baseOutputTail } : {}),
     };
     if (json) {
-      process.stdout.write(`${JSON.stringify(single, null, 2)}\n`);
+      writeStdout(`${JSON.stringify(single, null, 2)}\n`);
       return 0;
     }
-    process.stdout.write(`[base-check] 判据：${single.label}\n`);
-    process.stdout.write(
+    writeStdout(`[base-check] 判据：${single.label}\n`);
+    writeStdout(
       `[base-check] 结论：${single.verdict}` +
         `（本检出 ${single.currentCode}，${ref}${commit ? ` @ ${commit}` : ""} ${
           single.baseCode ?? "未跑"
         }）\n`,
     );
     if (only.didNotRun) {
-      process.stdout.write(`[base-check] 没跑出结论：${only.didNotRun}\n`);
+      writeStdout(`[base-check] 没跑出结论：${only.didNotRun}\n`);
     }
     if (only.baseOutputTail) {
-      process.stdout.write(`[base-check] 基线那次输出的末尾：\n`);
-      process.stdout.write(
+      writeStdout(`[base-check] 基线那次输出的末尾：\n`);
+      writeStdout(
         `${only.baseOutputTail
           .split("\n")
           .map((l) => `    ${l}`)
@@ -516,34 +513,34 @@ export function reportMany(result, { json, shape = "batch" }) {
       );
     }
     for (const line of nextSteps(single.verdict, { ref })) {
-      process.stdout.write(`[base-check] ${line}\n`);
+      writeStdout(`[base-check] ${line}\n`);
     }
     return 0;
   }
   if (json) {
-    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    writeStdout(`${JSON.stringify(result, null, 2)}\n`);
     return 0;
   }
   const reds = rows.filter((r) => r.currentCode !== 0);
-  process.stdout.write(
+  writeStdout(
     `[base-check] 合并前复算：${rows.length} 条判据 —— ` +
       `红 ${reds.length} 条（基线 ${ref}${commit ? ` @ ${commit}` : ""}）\n`,
   );
   for (const r of rows) {
     const mark = r.currentCode === 0 ? "绿" : (r.verdict ?? "红");
-    process.stdout.write(
+    writeStdout(
       `  · ${mark}  ${r.label}（本检出 ${r.currentCode} / 基线 ${r.baseCode ?? "未跑"}）\n`,
     );
     /* 「没跑出结论」的三种形态在退出码上同形（127 / 收集不到 / 判据自己退 2），
      * 只有码位与输出里的指纹分得开 —— 而这一行决定了人是去修代码、去查环境，
      * 还是去清它点名的那个前置（相关记录与相关记录）。 */
     if (r.didNotRun) {
-      process.stdout.write(`      ↳ 没跑出结论：${r.didNotRun}\n`);
+      writeStdout(`      ↳ 没跑出结论：${r.didNotRun}\n`);
     }
   }
-  process.stdout.write(`[base-check] 结论：${summary}\n`);
+  writeStdout(`[base-check] 结论：${summary}\n`);
   for (const line of nextStepsMany(summary, reds, { ref })) {
-    process.stdout.write(`[base-check] ${line}\n`);
+    writeStdout(`[base-check] ${line}\n`);
   }
   /* 基线那次输出的末尾只对**红的**那几条打（全绿时打出来只会把结论挤出屏幕，
    * 同 `tail()` 那条理由）。 */
@@ -551,8 +548,8 @@ export function reportMany(result, { json, shape = "batch" }) {
     if (!r.baseOutputTail) {
       continue;
     }
-    process.stdout.write(`[base-check] 「${r.label}」基线输出末尾：\n`);
-    process.stdout.write(
+    writeStdout(`[base-check] 「${r.label}」基线输出末尾：\n`);
+    writeStdout(
       `${r.baseOutputTail
         .split("\n")
         .map((l) => `    ${l}`)

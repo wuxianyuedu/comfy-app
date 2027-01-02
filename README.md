@@ -292,6 +292,10 @@ node scripts/dev-launcher.mjs
 pnpm tauri build --config src-tauri/tauri.updater-off.conf.json
 ```
 
+> 官方发布与自动更新仅支持 Windows（`bundle.targets` 为 `nsis` + `msi`）。Linux 本地构建要
+> 显式加 `--bundles deb,rpm,appimage` 才会产出 Linux 安装包，这些包仅本地自测，不进入发布或
+> 自动更新通道。
+
 > Linux 上编译壳需要系统 WebKitGTK 开发库（上表），
 > 且**必须**经 `pnpm tauri build`（`beforeBuildCommand` 会组装
 > `src-tauri/static` 与 sidecar）——裸 `cargo build` 缺资源时会在 `build.rs`

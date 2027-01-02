@@ -19,6 +19,8 @@
 // 退出码：0 有读数 / 3 没找到采集文件（= 采集器没跑过，不是「没有慢点」）。
 import fs from "node:fs";
 import path from "node:path";
+import { isMainModule, scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const ROOT = process.cwd();
 const CURRENT_DIR = path.join(ROOT, "log", "current", "perf");
@@ -231,7 +233,7 @@ export function summarizeRecords(records) {
 function printHuman(summary) {
   /** @param {string} text */
   const line = (text) => {
-    process.stdout.write(`${text}\n`);
+    writeStdout(`${text}\n`);
   };
   line(`[perf:report] 采集记录 ${summary.total} 条`);
   if (summary.total === 0) {
@@ -290,24 +292,11 @@ function printHuman(summary) {
   }
 }
 
-/** 是否作为脚本直接运行（被测试 import 时不执行 CLI —— 汇总器要能被单测喂数据）。 */
-function isMainModule() {
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
-  if (process.argv[1] === undefined) {
-    return false;
-  }
-  try {
-    return path.resolve(process.argv[1]) === path.resolve(import.meta.filename);
-  } catch {
-    return false;
-  }
-}
-
 /** CLI 入口（只在直接运行时执行）。 */
 function main() {
-  const args = process.argv.slice(2);
+  const args = scriptArgs();
   if (args.includes("--help") || args.includes("-h")) {
-    process.stdout.write(
+    writeStdout(
       "用法：pnpm perf:report [--all] [--json] [--clear]\n" +
         "  采集数据来自 log/current/perf/runtime.jsonl（历史运行在 log/runs/*/perf/）\n",
     );
@@ -318,7 +307,7 @@ function main() {
     for (const file of cleared) {
       fs.rmSync(file);
     }
-    process.stdout.write(
+    writeStdout(
       cleared.length > 0
         ? `[perf:report] 已清掉本次运行 ${cleared.length} 份采集文件\n`
         : "[perf:report] 本次运行还没有采集文件（无需清理）\n",
@@ -336,7 +325,7 @@ function main() {
   const records = files.flatMap((file) => readJsonl(file));
   const summary = summarizeRecords(records);
   if (args.includes("--json")) {
-    process.stdout.write(
+    writeStdout(
       `${JSON.stringify({ files: files.map((file) => path.relative(ROOT, file)), summary }, null, 1)}\n`,
     );
   } else {
@@ -345,6 +334,6 @@ function main() {
   process.exit(0);
 }
 
-if (isMainModule()) {
+if (isMainModule(import.meta.url)) {
   main();
 }

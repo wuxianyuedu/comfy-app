@@ -32,6 +32,8 @@ import process from "node:process";
 
 import { resolveRepoRoot } from "../lib/git-dir.mjs";
 import { median } from "./precommit-timing.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 /** 一次跑的账怎么排给人看：快照建树单独一格 + 最慢 5 条 + 合计。 */
 const SUMMARY_TOP = 5;
@@ -284,9 +286,9 @@ function lastArg(argv) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
-  const argv = process.argv.slice(2);
+  const argv = scriptArgs();
   const runs = readTimingRuns();
-  process.stdout.write(
+  writeStdout(
     argv.includes("--json")
       ? `${JSON.stringify(runs, null, 2)}\n`
       : formatTimingLedgerReport(runs, { last: lastArg(argv) }),

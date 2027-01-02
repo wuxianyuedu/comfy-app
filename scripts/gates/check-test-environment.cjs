@@ -44,9 +44,10 @@
 const path = require("node:path");
 const { readForScan, walkForScan, vanishedNote } = require("./gate-scan-read.cjs");
 const { loadProjects, matchesAny } = require("../affected-tests/vitest-projects.cjs");
+const { scriptArgs } = require("../lib/cli.mjs");
 
 const ROOT = path.resolve(__dirname, "../..");
-const REPORT_ONLY = new Set(process.argv.slice(2)).has("--report");
+const REPORT_ONLY = new Set(scriptArgs()).has("--report");
 
 /** 扫描范围：与 `vitest.config.ts` 的 `include` 同口径。 */
 const SCAN_DIRS = ["src", "tests"];

@@ -72,6 +72,7 @@ import process from "node:process";
  * 代价与边界：这份脚本因此依赖 Node 的类型剥离（直接 import `.ts`，
  * `package.json` 的 `engines` 三档都在默认开启的那一档上）。 */
 import { stripComments } from "../../tests/helpers/strip-comments.ts";
+import { writeStdout } from "../lib/gate.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 
@@ -408,8 +409,8 @@ if (import.meta.filename === path.resolve(process.argv.at(1) ?? "")) {
   const msg =
     "[spawn-shell-scan] OK：src/ scripts/ tools/ .storybook/ e2e/ 里没有起子进程走 shell 的形态（含 exec/execSync 与 .cmd/.bat 直接 spawn）";
   if (process.argv.includes("--json")) {
-    process.stdout.write(JSON.stringify({ ok: true, offenders }));
+    writeStdout(JSON.stringify({ ok: true, offenders }));
   } else {
-    process.stdout.write(`${msg}\n`);
+    writeStdout(`${msg}\n`);
   }
 }

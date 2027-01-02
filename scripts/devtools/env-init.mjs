@@ -36,6 +36,7 @@ import {
 // 留痕短名（`COMFYAPP_DEV_HANDLE`）的取值链也只有一处（`dev-handle.mjs`，ISSUE #2355）：
 // 这里写的值与 `ship` 念的值必须同源，否则「跑过 env:init」之后两边各说各的名字。
 import { DEV_HANDLE_ENV_KEY, devHandleForEnvFile } from "../platform/dev-handle.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const root = path.resolve(import.meta.dirname, "..", "..");
 const envPath = path.join(root, ".env");
@@ -137,7 +138,7 @@ if (!fs.existsSync(envPath)) {
     process.exit(1);
   }
   fs.writeFileSync(envPath, next, "utf8");
-  process.stdout.write(
+  writeStdout(
     `${[
       "[env:init] ✓ 已生成 .env（随机密钥 + 本地 OAuth 占位值）。",
       "[env:init]   · GitHub OAuth 要真跑登录流程时，请换成自己的 client id / secret；",
@@ -174,7 +175,7 @@ if (next !== current && !hasRequiredValues(next)) {
 }
 
 if (next === current) {
-  process.stdout.write(
+  writeStdout(
     "[env:init] ✓ 已存在 .env：必填项非空，且 .env.example 里没有它缺的键 ⇒ 没有要补的，" +
       "跳过写入（已有键一律不覆盖）。\n",
   );
@@ -182,7 +183,7 @@ if (next === current) {
 }
 
 fs.writeFileSync(envPath, next, "utf8");
-process.stdout.write(
+writeStdout(
   `${[
     requiredMissing.length > 0
       ? `[env:init] ✓ 已有 .env，就地补齐缺失的必填项（${requiredMissing.join("、")}）；其余配置保持不变。`

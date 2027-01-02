@@ -42,6 +42,7 @@ import path from "node:path";
 import process from "node:process";
 
 import { dirExists, readForScan, vanishedNote, walkForScan } from "./gate-scan-read.cjs";
+import { scriptArgs } from "../lib/cli.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 /** 扫描面：与 `vitest.config.ts` 的 `include` 同口径（`src/**` + `tests/**`）。 */
@@ -76,7 +77,7 @@ export function judgeSkipProbeReadings(rel, src) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
-  const reportOnly = new Set(process.argv.slice(2)).has("--report");
+  const reportOnly = new Set(scriptArgs()).has("--report");
   const problems = [];
   let sites = 0;
   let vanished = 0;

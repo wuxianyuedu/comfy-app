@@ -411,11 +411,12 @@ basename」，打包器按目标三元组找 `node-<triple>[.exe]`，打进资�
 `.exe` 后缀 / 无后缀。只改一处会得到「编译期 panic」或「编过了但运行时找不到
 sidecar」两种不同形态的失败。
 
-**POSIX 单实例为什么不是 `flock`**：锁随**文件描述符**存活，而壳要在启动早期
-判定、之后长期持有——fd 被 fork 出的子进程继承或意外关闭时锁会静默失效。
-改成「`run/shell-<检出哈希>.pid` 写 PID + `kill(pid, 0)` 存活探测」后判据是
-**可读的**：崩了留下的锁文件被判定为陈旧并覆盖。二次启动经 `SIGUSR1` 请首实例
-把窗口带到前台（Windows 侧是 `SetEvent`，同一语义两条通道）。
+**POSIX 单实例为什么改为 `flock` + Unix socket**：旧实现「读锁文件 PID → `kill(pid, 0)`
+探测 → 发 `SIGUSR1`」既不原子（并发启动可同时判首实例），又会在 PID 被复用时向
+无关进程发 `SIGUSR1`（默认处置会终止它），且处理器在 setup 前未安装时二次启动会
+杀掉首实例。现在锁文件由 `flock(LOCK_EX | LOCK_NB)` 原子持有、随文件描述符生命周期
+由内核自动释放（崩溃 / SIGKILL 都会释放），文件内容只写诊断信息；唤起请求改走同身份
+哈希的 Unix domain socket，首实例在单实例判定阶段就开始监听，不依赖信号处理器。
 
 **安全边界**：shell 插件只在 Rust 侧使用，caps 里**不授**
 `shell:allow-execute` / `shell:allow-spawn` —— 前端窗口拿不到任意命令执行能力。
@@ -432,8 +433,12 @@ sidecar」两种不同形态的失败。
 ```bash
 pnpm install --frozen-lockfile
 pnpm env:init                                       # 缺 .env 时 next build 直接退 1
-pnpm tauri build --config src-tauri/tauri.updater-off.conf.json
+pnpm tauri build --config src-tauri/tauri.updater-off.conf.json --bundles deb,rpm,appimage
 ```
+
+> **平台边界**：官方发布与自动更新仅支持 Windows，`src-tauri/tauri.conf.json` 的
+> `bundle.targets` 收敛为 `nsis` + `msi`。Linux 本地构建必须显式传 `--bundles deb,rpm,appimage`
+> 才会产出下面三份包；它们仅用于本地自测，不属于官方发布或自动更新通道，也没有更新清单条目。
 
 - **产出**：`src-tauri/target/release/bundle/` 下三份 —— `deb/ComfyAPP_0.2.0_amd64.deb` 130.5 MiB、
   `rpm/ComfyAPP-0.2.0-1.x86_64.rpm` 130.7 MiB、`appimage/ComfyAPP_0.2.0_amd64.AppImage` 216.9 MiB。
@@ -550,7 +555,7 @@ pnpm tauri build --config src-tauri/tauri.updater-off.conf.json
 | 「现在能不能安全地 `pnpm install`」—— 原生模块锁定前置检查（AGENTS 硬规则 9）                                                                   | `scripts/devtools/sync-lint.ps1`（装之前的前置检查那一步）                                              | `scripts/devtools/deps-install-guard.mjs`（`pnpm deps:guard`，契约测试 `tests/dev-launcher-dependency-sync.test.ts`；判据本体见 §3.2 的 `runningAppInstances`）                                                                                                                                                                                                              |
 | 组装免安装版（解压即用的 portable zip）                                                                                                         | `tools/build/package-portable.ps1`（薄入口 → `tools/scripts/package-portable.ps1`）                     | `scripts/build/package-desktop-portable.mjs`（`pnpm package:portable`；与 `pnpm tauri build` 同一份载荷，规范 §7.7）                                                                                                                                                                                                                                                         |
 | 清理 Rust 构建产物 `src-tauri/target`（磁盘吃紧 、 定期保养）                                                                                   | `tools/build/clean-target.ps1`（薄入口 → `tools/scripts/clean-target.ps1`）                             | `scripts/build/target-prune.mjs`（`pnpm target:prune`；默认只清各 profile 的 `incremental/`，`--release` 清 release 整棵、`--all` = `cargo clean` 全量重编、`--dry-run` 只列清单；「磁盘不足 os error 112」的出口见 §5 排障手册）                                                                                                                                            |
-| 从 CNB 站内每日成品获取纯壳并补齐本地快捷方式                                                                                                   | `tools/start/fetch-daily-shell.ps1`                                                                     | `scripts/devtools/fetch-daily-shell.mjs`（`pnpm fetch:daily-shell`；下载 nightly `ComfyAPP-shell.exe` → `src-tauri/target/release/app.exe`，缺快捷方式时补根目录 `Comfy APP.lnk`）                                                                                                                                                                                           |
+| 从 CNB 站内每日成品获取纯壳并补齐本地快捷方式                                                                                                   | `tools/start/fetch-daily-shell.ps1`                                                                     | `scripts/devtools/fetch-daily-shell.mjs`（`pnpm fetch:daily-shell`；下载 nightly `ComfyAPP-shell.exe` 并先按构建信息校验大小与 sha256，通过后才覆盖 `src-tauri/target/release/app.exe`，校验失败退 1 并保留旧壳与旧标记；缺快捷方式时补根目录 `Comfy APP.lnk`）                                                                                                              |
 | 截「改后真实运行」界面（UI 改动交付截图、 规范 §13.12）                                                                                         | `tools/start/take-screenshot.ps1`                                                                       | `scripts/devtools/screenshot.mjs`（`pnpm screenshot [路由]`；起应用 → 无头 chromium → 明暗两态各一张 → 落 `log/screenshots/`，用法见 `docs/guides/ui-screenshot.md`）                                                                                                                                                                                                        |
 | 录一段页面 / 操作的性能 trace（性能取证）                                                                                                       | `tools/start/perf-trace.ps1`                                                                            | `scripts/devtools/perf-trace.mjs`（`pnpm perf:trace [路由]`；起应用 → 无头 chromium → DevTools Tracing（主线程任务 + CPU 采样）→ 按次命名落 `log/profiles/`，用法与「怎么读」见 `docs/guides/perf-trace.md`）                                                                                                                                                                |
 | 桌包 standalone 运行（不经编排器的内嵌 server 与宿主）                                                                                          | `src-tauri\target\release\app.exe`（双击，壳自己起入口）/ `tools/start/start-desktop.ps1`               | `scripts/standalone-runtime.mjs`（由壳经 Node sidecar 起；桌包默认 host，显式 `COMFY_EXECUTOR=inline` 回退；它拉起宿主监督者 `scripts/launcher-core/executor-host-supervisor.mjs`，宿主退出即重启。刻意**不**挂 `pnpm` 脚本——它不是开发者命令，是一种运行形态）                                                                                                              |

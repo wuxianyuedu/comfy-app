@@ -16,7 +16,7 @@ mod detached_spawn;
 // 循环的收敛点 —— 每拍先 tick 再探测，`continue` 不可能再跳过 sleep。
 mod poll_clock;
 // 按检出隔离的单实例保护与端口推导（launch-and-build.md §1.4 多检出并行）。
-// 该模块自带平台实现（Windows 具名内核对象 / POSIX 锁文件 + SIGUSR1），
+// 该模块自带平台实现（Windows 具名内核对象 / POSIX flock 锁文件 + Unix socket），
 // 因此**不需要**在模块声明上做 cfg —— 调用点因此不用按平台分叉。
 mod single_instance;
 // 壳自编排（「只启动一个 exe」，ISSUE #784）：双击 app.exe 时由壳自己起
@@ -1275,7 +1275,7 @@ fn project_root_search_hint() -> String {
         parts.push(format!("exe 位置：{}", exe.display()));
     }
     if let Ok(cwd) = std::env::current_dir() {
-        parts.push(format!("当前目录：{}", cwd.display()));
+        parts.push(format!("当前目录（仅诊断，不参与判定）：{}", cwd.display()));
     }
     parts
         .push("检出的标志是两个文件同时存在：package.json 与 scripts/dev-launcher.mjs".to_string());
@@ -2956,31 +2956,41 @@ fn find_project_root_from(start: &std::path::Path) -> Option<std::path::PathBuf>
     None
 }
 
-/// 尝试从 launcher 传入的环境变量读取项目根目录；
-/// 失败则回退到**从 exe 所在目录逐级上溯**，再退到当前工作目录。
+/// 解析项目根：先看 exe 是否处于安装态 standalone 布局（有内嵌 `static/server.js`
+/// 载荷就固定没有源码检出根，忽略外部环境变量与 cwd），否则从 launcher 传入的
+/// `COMFYAPP_PROJECT_ROOT` 读取已校验的检出根，再由 exe 所在目录逐级上溯。
 ///
-/// cwd 作为候选的意义：`tools/start/start-tauri.ps1` 用
-/// `Start-Process -WorkingDirectory $root` 拉起壳，因此「双击 .ps1 能进、双击 exe 卡住」
-/// 这类差异里 cwd 是一条**真实**的项目根来源（双击 exe 时 cwd 通常是
-/// `C:\Windows\System32`，命中不了）。环境的候选顺序刻意是
-/// 「注入 → exe 位置 → cwd」：注入最权威，exe 位置与本检出绑定最紧（同一份 exe
-/// 不论从哪儿双击都认得出自己的检出），cwd 则是「壳被谁在哪儿拉起」的旁证。
+/// **不再把 cwd 当候选**：安装版从另一个代码检出目录作为工作目录启动时，cwd 上溯
+/// 会把那个无关检出误判成本次壳的项目根，进而把启动模式劫持成 `prebuilt` 去拉
+/// 别的仓库的编排器。cwd 只保留在诊断提示里，不参与任何身份 / 模式判定。
 fn resolve_project_root() -> String {
-    if let Ok(root) = std::env::var("COMFYAPP_PROJECT_ROOT") {
-        if looks_like_project_root(std::path::Path::new(&root)) {
-            return root;
+    let env_root = std::env::var("COMFYAPP_PROJECT_ROOT").ok();
+    let exe = std::env::current_exe().ok();
+    find_project_root_from_env_and_exe(env_root.as_deref(), exe.as_deref())
+}
+
+/// 项目根推导的纯判据（可注入 env / exe 路径做安装目录布局回归）。
+fn find_project_root_from_env_and_exe(
+    env_root: Option<&str>,
+    exe_path: Option<&std::path::Path>,
+) -> String {
+    if let Some(exe) = exe_path {
+        if let Some(dir) = exe.parent() {
+            if crate::single_instance::installed_standalone_layout(dir) {
+                return String::new();
+            }
         }
     }
-    if let Ok(exe) = std::env::current_exe() {
+    if let Some(root) = env_root {
+        if looks_like_project_root(std::path::Path::new(root)) {
+            return root.to_string();
+        }
+    }
+    if let Some(exe) = exe_path {
         if let Some(dir) = exe.parent() {
             if let Some(found) = find_project_root_from(dir) {
                 return found.to_string_lossy().to_string();
             }
-        }
-    }
-    if let Ok(cwd) = std::env::current_dir() {
-        if let Some(found) = find_project_root_from(&cwd) {
-            return found.to_string_lossy().to_string();
         }
     }
     String::new()
@@ -5015,6 +5025,61 @@ mod project_root_tests {
             !body.contains("looks_like_project_root(dir)"),
             "不得退回「只查 exe 同级目录」的写法：{body}"
         );
+    }
+
+    #[test]
+    fn installed_standalone_layout_never_resolves_checkout_root_from_env_or_nesting() {
+        let tmp = temp_root("installed");
+        let checkout = tmp.join("checkout");
+        make_checkout(&checkout);
+        // 安装目录甚至嵌在某个检出目录里：也不得把外层检出当项目根。
+        let install = checkout.join("portable-install");
+        std::fs::create_dir_all(install.join("static")).unwrap();
+        std::fs::write(install.join("static").join("server.js"), "").unwrap();
+        let exe = install.join("app.exe");
+
+        assert!(crate::single_instance::installed_standalone_layout(
+            &install
+        ));
+        assert_eq!(
+            find_project_root_from_env_and_exe(None, Some(&exe)),
+            "",
+            "安装态不得用 cwd / 上溯检出根当项目根"
+        );
+        assert_eq!(
+            find_project_root_from_env_and_exe(Some(&checkout.to_string_lossy()), Some(&exe)),
+            "",
+            "安装态也不得被外部注入的检出根劫持"
+        );
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn installed_standalone_identity_is_anchored_to_exe_directory() {
+        let tmp = temp_root("identity");
+        let checkout = tmp.join("checkout");
+        make_checkout(&checkout);
+        let install_a = tmp.join("install-a");
+        let install_b = tmp.join("install-b");
+        for dir in [&install_a, &install_b] {
+            std::fs::create_dir_all(dir.join("static")).unwrap();
+            std::fs::write(dir.join("static").join("server.js"), "").unwrap();
+        }
+        let exe_a = install_a.join("app.exe");
+        let exe_b = install_b.join("app.exe");
+        let identity_a = crate::single_instance::identity_root_from_for_tests(None, Some(&exe_a));
+        let identity_a_from_checkout = crate::single_instance::identity_root_from_for_tests(
+            Some(&checkout.to_string_lossy()),
+            Some(&exe_a),
+        );
+        let identity_b = crate::single_instance::identity_root_from_for_tests(None, Some(&exe_b));
+        assert_eq!(identity_a, install_a.to_string_lossy());
+        assert_eq!(
+            identity_a_from_checkout, identity_a,
+            "安装态身份不得被 cwd / 外部检出根改写"
+        );
+        assert_ne!(identity_a, identity_b, "不同安装目录仍按各自目录隔离");
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }
 

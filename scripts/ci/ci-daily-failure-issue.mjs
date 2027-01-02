@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 /**
  * `ci-daily-failure-issue.mjs` —— 每日那一跑**真失败**时，把它变成一张单（ISSUE #2274）。
- *
  * ## 补的是哪一格：判据在场、执行者不在场
  *
  * 「昨天那一跑到底有没有执行、红在哪一格」早有判据：`scripts/gates/check-daily-attendance.mjs`
@@ -121,6 +120,7 @@ import {
 } from "../gates/check-daily-attendance.mjs";
 import { runAppendIssueComment, runNewIssue } from "../ship/ship-issue-new.mjs";
 import { pickPreviousDaily, composeBody } from "./ci-daily-failure-issue-parts.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
 
 export { pickPreviousDaily, composeBody };
 
@@ -312,7 +312,7 @@ export function appendReading(io, slug, number, body, sn) {
  * @returns {number} `CODE` 之一（带 `--no-block` 时非零都落 0，话术照打）
  */
 export function main(io = {}) {
-  const argv = io.argv ?? process.argv.slice(2);
+  const argv = io.argv ?? scriptArgs();
   const log =
     io.log ??
     ((s) => {

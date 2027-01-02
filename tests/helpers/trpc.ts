@@ -30,6 +30,13 @@ export function makeUser(overrides: Partial<TRPCUser> = {}): TRPCUser {
 }
 
 /** 构造 tRPC caller 所需的 context；`opts.user === null` 时显式传空用户。 */
+export function first<T>(value: T | undefined, label: string): T {
+  if (value === undefined) {
+    throw new Error(`缺少${label}`);
+  }
+  return value;
+}
+
 export function makeCtx(opts: { user?: TRPCUser | null } = {}): {
   db: TestDb;
   headers: Headers;

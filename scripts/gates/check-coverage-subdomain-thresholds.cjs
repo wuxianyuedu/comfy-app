@@ -46,11 +46,13 @@ const { pathToFileURL } = require("node:url");
 /* `globToRegExp` 与格式判据共用同一份实现（§12.18：不抄第二份 glob 语义）。
  * `tests/coverage-targets-exist.test.ts` 判同一批键时用的也是它。 */
 const { globToRegExp } = require("./check-format.cjs");
+const { scriptArgs } = require("../lib/cli.mjs");
+const { writeStdout } = require("../lib/gate.mjs");
 
 const ROOT = path.resolve(__dirname, "../..");
 const LIB_DIR = path.join(ROOT, "src", "lib");
 const COVERAGE_DIR = path.join(__dirname, "coverage");
-const REPORT_ONLY = new Set(process.argv.slice(2)).has("--report");
+const REPORT_ONLY = new Set(scriptArgs()).has("--report");
 
 /* 静态 import 会让本文件在还没装依赖时也把 ESM 求值走一遍；而这些门槛表是纯数据，
  * 用动态 import 读它们与 `check-on-demand-duties.cjs` 读 `FRESHNESS_TRACKS` 同形。 */
@@ -268,7 +270,7 @@ async function main() {
   });
 
   if (REPORT_ONLY) {
-    process.stdout.write(
+    writeStdout(
       `[coverage-subdomain] ${names.length} 个子域，${names.length - noBucket.length - noProbe.length} 个有桶\n`,
     );
     return 0;
@@ -288,7 +290,7 @@ async function main() {
   }
 
   if (noProbe.length > 0) {
-    process.stdout.write(
+    writeStdout(
       `[coverage-subdomain] 跳过 ${noProbe.length} 个子域（目录里没有源码文件，判不了）：` +
         `${noProbe.join(", ")}\n`,
     );
@@ -305,7 +307,7 @@ async function main() {
     return 1;
   }
 
-  process.stdout.write(
+  writeStdout(
     `[coverage-subdomain] ${names.length} 个子域都有门槛桶且在收集面里（共 ${buckets.length} 个桶）\n`,
   );
   return 0;

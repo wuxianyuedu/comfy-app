@@ -28,6 +28,8 @@ import { pathToFileURL } from "node:url";
 import { resolveRepoRoot } from "../app-port.mjs";
 import { inspectInstances } from "../launcher-core/dev-instances.mjs";
 import { planInstanceClean, reapInstanceTargets } from "../launcher-core/dev-instances-clean.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const TAG = "[dev:clean]";
 const USAGE =
@@ -83,7 +85,7 @@ export async function devClean({
   all = false,
   json = false,
   root = null,
-  log = (s) => process.stdout.write(`${s}\n`),
+  log = (s) => writeStdout(`${s}\n`),
   _inspectInstances = inspectInstances,
   _planInstanceClean = planInstanceClean,
   _reapInstanceTargets = reapInstanceTargets,
@@ -163,5 +165,5 @@ export async function main(argv) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = await main(process.argv.slice(2));
+  process.exitCode = await main(scriptArgs());
 }

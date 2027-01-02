@@ -57,10 +57,12 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
-const { execFileSync } = require("node:child_process");
+const { scriptArgs } = require("../lib/cli.mjs");
+const { writeStdout } = require("../lib/gate.mjs");
+const { runCommand } = require("../lib/proc.mjs");
 
 const ROOT = path.resolve(__dirname, "../..");
-const ARGS = new Set(process.argv.slice(2));
+const ARGS = new Set(scriptArgs());
 const REPORT_ONLY = ARGS.has("--report");
 const CHANGELOG = path.join(ROOT, "CHANGELOG.md");
 
@@ -201,15 +203,12 @@ function issuesIn(body) {
 /** 这个 rev 在本仓库历史里存在吗(只读 git,零网络)。 */
 /** @param {string} rev */
 function resolves(rev) {
-  try {
-    execFileSync("git", ["cat-file", "-e", `${rev}^{commit}`], {
-      cwd: ROOT,
-      stdio: ["ignore", "ignore", "ignore"],
-    });
-    return true;
-  } catch {
-    return false;
-  }
+  const res = runCommand("git", ["cat-file", "-e", `${rev}^{commit}`], {
+    cwd: ROOT,
+    stdio: ["ignore", "ignore", "ignore"],
+    echo: false,
+  });
+  return res.status === 0;
 }
 
 /**
@@ -352,7 +351,7 @@ if (text !== null) {
 /* ── 输出 ────────────────────────────────────────────────────── */
 
 if (REPORT_ONLY) {
-  process.stdout.write(
+  writeStdout(
     `待发段落的来源锚(${report.length} 行):\n${report.map((l) => `  ${l}`).join("\n")}\n`,
   );
   process.exit(0);

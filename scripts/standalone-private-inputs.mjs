@@ -349,9 +349,7 @@ export const RUNTIME_SCRIPTS = [
   // stdout 落盘文件，把「Next 启动 / 首页编译」反推进时间线）—— 缺这份
   // 与上面同款：整个编排器加载即 ERR_MODULE_NOT_FOUND。
   "launcher-core/server-timings.mjs",
-  // 运行期「陈旧路由表」自愈与它的归因纯函数：`ready-wait.mjs` 与本模块都由
-  // `dev-launcher.mjs` 顶层静态 import（接线断言见 tests/dev-launcher-runtime-heal.test.ts）
-  // 而它又静态 import 依赖面的唯一出处 —— 四份缺任一份都是加载期 `ERR_MODULE_NOT_FOUND`。
+  // 运行期「陈旧路由表」自愈与归因纯函数：`dev-launcher.mjs` 顶层静态 import，且静态 import 依赖面唯一出处。
   "launcher-core/runtime-heal.mjs",
   "launcher-core/sync-attribution.mjs",
   "lib/dependency-face.mjs",
@@ -363,6 +361,8 @@ export const RUNTIME_SCRIPTS = [
   "lib/git-dir.mjs",
   "lib/proc/stats.cjs",
   "lib/gate.mjs", // db-schema-state.mjs 迁移后静态 import 它：缺这份即重新编排加载期 ERR_MODULE_NOT_FOUND。
+  "lib/cli.mjs", // 启动编排与桌包入口迁移 scriptArgs 后静态 import 它：缺这份即加载期 ERR_MODULE_NOT_FOUND。
+  "lib/proc.mjs", // 同步跑子进程的公共运行时：dev/start/runtime-heal/standalone-runtime 迁移后静态 import 它。
   // 桌包 standalone 形态的运行入口与它的环境装配（ISSUE #1216）：壳把
   // `node server.js` 换成 `node scripts/standalone-runtime.mjs`，缺这份就是
   // standalone 桌包回到「起不来且没人知道为什么」。

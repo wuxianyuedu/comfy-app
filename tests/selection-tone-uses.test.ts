@@ -149,7 +149,7 @@ test("用例与 stories 不在扫描面里（它们断言的正是这些类名�
 
 test("--staged：暂存区不碰 src ⇒ 跳过，且输出写明「跳过」", ({ repo }) => {
   repo.write("docs/note.md", "# 与主题无关\n");
-  repo.git("add", "-A");
+  repo.git("add", "docs/note.md");
   const { code, output } = repo.run(["--staged"]);
   expect(code, output).toBe(0);
   expect(output).toContain("跳过");
@@ -157,7 +157,7 @@ test("--staged：暂存区不碰 src ⇒ 跳过，且输出写明「跳过」", 
 
 test("--staged：暂存区碰了 src ⇒ 照常判（判到违规就红）", ({ repo }) => {
   repo.write("src/components/studio/Probe.tsx", CHIP_WITH_SOFT_SELECTED);
-  repo.git("add", "-A");
+  repo.git("add", "src/components/studio/Probe.tsx");
   const { code, output } = repo.run(["--staged"]);
   expect(code, output).toBe(1);
   expect(output).toContain("选中态用品牌色当底");

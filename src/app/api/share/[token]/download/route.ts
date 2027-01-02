@@ -40,6 +40,7 @@ export async function GET(
       built = await buildReviewPackageForProject(record.userId, record.objectId, {
         auditPath: "/share.download",
         headers: request.headers,
+        requiredAction: "edit",
       });
     } catch (error) {
       if (error instanceof StorageAccessDeniedError) {

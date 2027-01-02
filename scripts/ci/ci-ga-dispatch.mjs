@@ -68,6 +68,7 @@ import path from "node:path";
 import process from "node:process";
 
 import { findTriggerTarget } from "./ci-ga-trigger-map.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
 
 /** 三态退码（与 ci-github-mirror-push / ci-ga-verdict-callback 同一套字面值）。 */
 export const CODE = Object.freeze({ OK: 0, FAIL: 1, NO_FACT: 2 });
@@ -265,7 +266,7 @@ export async function sendDispatch({ request, token, io }) {
  * @returns {Promise<number>}
  */
 export async function main(options = {}) {
-  const { argv = process.argv.slice(2), env = process.env, ...io } = options;
+  const { argv = scriptArgs(), env = process.env, ...io } = options;
   const log = io.log ?? console.log;
   let args;
   try {
@@ -350,7 +351,7 @@ export async function main(options = {}) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
-  main({ argv: process.argv.slice(2) }).then(
+  main({ argv: scriptArgs() }).then(
     (code) => {
       process.exitCode = code;
     },

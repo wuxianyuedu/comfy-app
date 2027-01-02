@@ -15,6 +15,12 @@ import {
   syncProductionEntities,
   type ProductionEntitiesRead,
 } from "./production-entities";
+import {
+  applyProductionContentPatch,
+  mutateProductionRun,
+  type ProductionContentPatch,
+  type ProductionRunMutation,
+} from "./repository-production-scoped";
 /** 写一条生产数据（按 proj_* upsert）的入参；JSON 列传对象，Drizzle 负责序列化。 */
 export type ProductionInput = {
   characters?: unknown;
@@ -155,36 +161,16 @@ export class ProductionRepository extends DrizzleRepository<Production> {
     userId: string,
     id: string,
     mutate: (current: ProductionRun) => { meta: TMeta; next: ProductionRun } | null,
-  ): Promise<{
-    current: ProductionRun;
-    meta: TMeta | undefined;
-    next: ProductionRun;
-    wrote: boolean;
-  } | null> {
-    return db.transaction(
-      async (tx) => {
-        const rows = await tx
-          .select()
-          .from(production)
-          .where(and(eq(production.id, id), eq(production.userId, userId)))
-          .limit(1);
-        const row = rows[0];
-        if (!row) {
-          return null;
-        }
-        const current = normalizeProductionRun(row.run);
-        const decided = mutate(current);
-        if (decided === null) {
-          return { current, meta: undefined, next: current, wrote: false };
-        }
-        await tx
-          .update(production)
-          .set({ run: parseJsonColumn("production.run", decided.next, id), updatedAt: new Date() })
-          .where(and(eq(production.id, id), eq(production.userId, userId)));
-        return { current, meta: decided.meta, next: decided.next, wrote: true };
-      },
-      { behavior: "immediate" },
-    );
+  ): Promise<ProductionRunMutation<TMeta>> {
+    return mutateProductionRun(id, userId, mutate);
+  }
+
+  /** 团队 RBAC 通过后的控制写入口：按项目行读写，保留行 owner 作为引擎归属。 */
+  async mutateRunByProjectId<TMeta>(
+    id: string,
+    mutate: (current: ProductionRun) => { meta: TMeta; next: ProductionRun } | null,
+  ): Promise<ProductionRunMutation<TMeta>> {
+    return mutateProductionRun(id, null, mutate);
   }
 
   /**
@@ -331,52 +317,13 @@ export class ProductionRepository extends DrizzleRepository<Production> {
    * progress**（引擎写 run 走 updateRun、进度走别处），字段各写各的列、互不覆盖。只给出现在想改的
    * 字段即可（缺省字段不动）。行不存在 → false。
    */
-  async patchContent(
-    userId: string,
-    id: string,
-    patch: {
-      characters?: unknown;
-      scenes?: unknown;
-      scriptMarkdown?: string;
-      /** 剧本评审位（FR-QA-07）：评审器写判定与轮次历史；工坊自动保存不传 = 不碰。 */
-      scriptReview?: unknown;
-      shots?: unknown;
-    },
-  ): Promise<boolean> {
-    const set: Record<string, unknown> = { updatedAt: new Date() };
-    if (patch.scriptMarkdown !== undefined) {
-      set["scriptMarkdown"] = patch.scriptMarkdown;
-    }
-    if (patch.characters !== undefined) {
-      set["characters"] = parseJsonColumn("production.characters", patch.characters, id);
-    }
-    const parsedScenes =
-      patch.scenes === undefined
-        ? undefined
-        : parseJsonColumn("production.scenes", patch.scenes, id);
-    if (parsedScenes !== undefined) {
-      set["scenes"] = parsedScenes;
-    }
-    const parsedShots =
-      patch.shots === undefined ? undefined : parseJsonColumn("production.shots", patch.shots, id);
-    if (parsedShots !== undefined) {
-      set["shots"] = parsedShots;
-    }
-    if (patch.scriptReview !== undefined) {
-      set["scriptReview"] = parseJsonColumn("production.scriptReview", patch.scriptReview, id);
-    }
-    const rows = await db
-      .update(production)
-      .set(set)
-      .where(and(eq(production.id, id), eq(production.userId, userId)))
-      .returning({ id: production.id });
-    if (rows.length > 0 && (parsedScenes !== undefined || parsedShots !== undefined)) {
-      await syncProductionEntities(db, id, {
-        ...(parsedScenes === undefined ? {} : { scenes: parsedScenes }),
-        ...(parsedShots === undefined ? {} : { shots: parsedShots }),
-      });
-    }
-    return rows.length > 0;
+  async patchContent(userId: string, id: string, patch: ProductionContentPatch): Promise<boolean> {
+    return applyProductionContentPatch(id, userId, patch);
+  }
+
+  /** 团队 RBAC 通过后的内容补丁入口：按项目行写，不再用操作者 userId 过滤。 */
+  async patchContentByProjectId(id: string, patch: ProductionContentPatch): Promise<boolean> {
+    return applyProductionContentPatch(id, null, patch);
   }
 
   /**

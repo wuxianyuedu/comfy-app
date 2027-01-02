@@ -15,7 +15,7 @@ const MediaDropZone = ({
   onUploadFile,
 }: {
   isPic: boolean;
-  onUploadFile?: ((file: File) => void | Promise<void>) | undefined;
+  onUploadFile?: ((file: File, kind: "picture" | "movie") => void | Promise<void>) | undefined;
 }) => {
   const [isDropOver, setIsDropOver] = React.useState(false);
   return (
@@ -46,7 +46,7 @@ const MediaDropZone = ({
         setIsDropOver(false);
         const f = event.dataTransfer.files[0];
         if (f && onUploadFile) {
-          void onUploadFile(f);
+          void onUploadFile(f, isPic ? "picture" : "movie");
         }
       }}
       onMouseDown={(event) => {
@@ -101,7 +101,7 @@ export const ContentAssetMediaPreview = ({
   kind: "picture" | "movie";
   onOpenGallery: () => void;
   onPickMedia: (k: "picture" | "movie") => void;
-  onUploadFile?: ((file: File) => void | Promise<void>) | undefined;
+  onUploadFile?: ((file: File, kind: "picture" | "movie") => void | Promise<void>) | undefined;
   progress?: number | undefined;
   progressDetail?: SampleProgressText | null | undefined;
   status?: CanvasNodeData["status"] | undefined;

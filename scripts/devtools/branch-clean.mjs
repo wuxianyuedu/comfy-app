@@ -22,6 +22,8 @@ import { CODE, parseSlug } from "../ship/ship-core.mjs";
 import { makeRunner } from "../ship/ship-exec.mjs";
 import { cleanupBranch } from "../ship/ship-platform.mjs";
 import { pullLifecycleNote, pullLifecycleOf } from "../ship/ship-pull-lifecycle.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 /**
  * 纯判断：这一条允许不允许进入删除那一步。
@@ -156,7 +158,7 @@ function main(argv) {
   const slug = parseSlug(run("git", ["remote", "get-url", "origin"]).stdout);
   return runBranchClean({
     run,
-    log: (s) => process.stdout.write(`${s}\n`),
+    log: (s) => writeStdout(`${s}\n`),
     slug,
     name: args[0] ?? "",
     confirmed,
@@ -165,5 +167,5 @@ function main(argv) {
 
 /* 只在直接执行时跑：测试 import 纯函数 / 注入 run 不应产生任何 git / 平台副作用。 */
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = main(scriptArgs());
 }

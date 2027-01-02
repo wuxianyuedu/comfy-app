@@ -75,6 +75,21 @@ describe("启动页显示（ISSUE #4588：撤进度条，留阶段 / 消息 / �
     expect(document.getElementById("percent")).toBeNull();
   });
 
+  it("phase 含 HTML 字符时按纯文本显示，不解析成标签；阶段文案不再走 innerHTML", () => {
+    expect(pageScript(PAGE_HTML)).not.toContain("phaseEl.innerHTML");
+    const payload = '<img src=x onerror="window.__xss=1"><b>注入</b>';
+    const running = bootSplash();
+    running.updateUI(0.2, payload, "启动中", false, 1);
+    expect(document.getElementById("phase")?.textContent).toContain(payload);
+    expect(document.querySelectorAll("#phase img, #phase b")).toHaveLength(0);
+    expect(document.querySelectorAll("#phase .spinner")).toHaveLength(1);
+
+    const done = bootSplash();
+    done.updateUI(1, payload, "完成", false, 2);
+    expect(document.getElementById("phase")?.textContent).toBe(`✓ ${payload}`);
+    expect(document.querySelectorAll("#phase img, #phase b")).toHaveLength(0);
+  });
+
   it("12 色密彩条已退役：源里不再有按序取色的调色板与分段条元素", () => {
     const script = pageScript(PAGE_HTML);
     expect(script, "按序循环取色的调色板不得回来").not.toContain("TIMING_COLORS");

@@ -22,13 +22,14 @@
 // npm 脚本在 Windows 上由 cmd.exe 语义执行，`VAR=value cmd` 那套前缀赋值不是
 // 环境变量语法（§9.5 记录的 `sh x || true` 事故就是同一族）。跨平台动作只写
 // Node，`.ps1` 只能是它的调用入口（AGENTS 硬规则 12）。
-import { spawnSync } from "node:child_process";
 import path from "node:path";
 import process from "node:process";
 
 import { resolveRepoRoot } from "../app-port.mjs";
 import { resolvePackageBinEntry } from "../lib/package-bin-entry.mjs";
 import { ensureStorybookAssets, writeStorybookAppOrigin } from "./storybook-assets.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { runCommand } from "../lib/proc.mjs";
 
 const root = resolveRepoRoot();
 /* 起的是 storybook **包真身**的入口（`node_modules/storybook/dist/bin/dispatcher.js`），
@@ -55,7 +56,7 @@ writeStorybookAppOrigin(root, path.join(root, ".storybook", "generated", "app-or
 
 /* 子命令与参数透传：`pnpm storybook` → dev，`pnpm build:storybook` → build。
  * 额外的位置参数原样转交给 storybook（例如 `pnpm build:storybook --quiet`）。 */
-const [subcommand = "dev", ...rest] = process.argv.slice(2);
+const [subcommand = "dev", ...rest] = scriptArgs();
 
 const args = subcommand === "dev" ? ["dev", "-p", "6006", "--no-open"] : [subcommand];
 
@@ -69,10 +70,12 @@ if (!entry) {
 // **刻意不给 timeout（#4679 豁免档，与 dev.mjs / start.mjs 同一口径）**：
 // `dev` 子命令起的是长驻 storybook server，本进程的生命周期 = 服务的生命周期；
 // 有限预算会在到点时砍掉正在服务的实例（`build` 子命令虽是有限跑，但同一出口
-// 不做子命令分叉 —— 预算只该由「会不会挂死」决定，而这里不会）。
-const result = spawnSync(process.execPath, [entry, ...args, ...rest], {
+// 不做子命令分叉 —— `runCommand` 显式传 `timeoutMs: 0` 即不设墙钟）。
+const result = runCommand(process.execPath, [entry, ...args, ...rest], {
   cwd: root,
   stdio: "inherit",
+  timeoutMs: 0,
+  echo: false,
   env: {
     ...process.env,
     SKIP_ENV_VALIDATION: process.env["SKIP_ENV_VALIDATION"] ?? "1",

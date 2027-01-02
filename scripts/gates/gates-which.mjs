@@ -18,7 +18,7 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 
 import { resolveChangedFiles } from "../lib/changed-scope.mjs";
-import { gateResult } from "../lib/gate.mjs";
+import { gateResult, writeStdout } from "../lib/gate.mjs";
 import { matchDocReading } from "../docs/doc-reading-map.mjs";
 import { FIXED_STRUCTURAL_TESTS } from "../affected-tests/fixed-structural-tests.mjs";
 import { e2eSection, emptyFaceMessage, mapE2eSelection } from "./e2e-which.mjs";
@@ -28,6 +28,7 @@ import {
   docsSection as renderDocsSection,
   testsSection as renderTestsSection,
 } from "./gates-which-render.mjs";
+import { isMainModule, scriptArgs } from "../lib/cli.mjs";
 
 export { collectGates };
 export { classifyHeavySteps, gatesFor, scriptOf } from "./gates-which-classify.mjs";
@@ -91,10 +92,8 @@ export function affectedTests(changed, deps = {}) {
       stdio: ["pipe", "pipe", "pipe"],
     },
   );
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  const stdout = String(res.stdout ?? "");
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-  const stderr = String(res.stderr ?? "");
+  const stdout = String(res.stdout);
+  const stderr = String(res.stderr);
   if (res.status !== 0 || stdout.trim() === "") {
     return {
       ok: false,
@@ -231,10 +230,10 @@ function failWith(input) {
  * @param {string[]} [argv]
  * @returns {number} 退出码
  */
-export function main(argv = process.argv.slice(2)) {
+export function main(argv = scriptArgs()) {
   const { changed, help, unknown, fullList, json } = parseArgs(argv);
   if (help) {
-    process.stdout.write(
+    writeStdout(
       "用法：\n" +
         "  pnpm gates:which                      按当前分支相对基线的改动面答三问\n" +
         "  pnpm gates:which --changed <路径>…    用显式名单（改名旧侧要自己一并给出）\n" +
@@ -288,7 +287,7 @@ export function main(argv = process.argv.slice(2)) {
   }
   /* 人读面先念一行「这份读数是按什么改动面算的」；机器面（`--json`）不许它混进 stdout。 */
   if (!json) {
-    process.stdout.write(`${TAG} 改动面：${files.length} 个路径（${face.via}）\n`);
+    writeStdout(`${TAG} 改动面：${files.length} 个路径（${face.via}）\n`);
   }
 
   const gates = gatesSection(files);
@@ -331,7 +330,7 @@ export function main(argv = process.argv.slice(2)) {
     const gatesOut = { ...gates.facts, lines: gates.lines };
     const docsOut = { ...docsFacts, lines: docsLines };
     const e2eOut = { ...e2eFacts, lines: e2eLines };
-    process.stdout.write(
+    writeStdout(
       `${JSON.stringify(
         {
           ...gate,
@@ -353,9 +352,9 @@ export function main(argv = process.argv.slice(2)) {
     return exitCode;
   }
   for (const line of [...gates.lines, ...tests.lines, ...docsLines, ...e2eLines]) {
-    process.stdout.write(`${line}\n`);
+    writeStdout(`${line}\n`);
   }
-  process.stdout.write(
+  writeStdout(
     `${TAG} 边界：这里给的是**建议跑**，不是「已跑」——本地默认档只有 D0，` +
       "重档与「受影响用例」的执行者在平台（§13.5.25），别把这份清单读成「全套过了」。\n" +
       `${TAG} 边界：用例那一半判的是**静态 import 图**，运行时拼出来的路径抓不到（§13.5.8）` +
@@ -364,7 +363,6 @@ export function main(argv = process.argv.slice(2)) {
   return exitCode;
 }
 
-// oxlint-disable-next-line typescript/no-unnecessary-condition -- 类型收窄后排除了该分支，保留运行期防御判据
-if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.meta.filename) {
+if (isMainModule(import.meta.url)) {
   process.exit(main());
 }

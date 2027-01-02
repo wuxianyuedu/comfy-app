@@ -185,6 +185,15 @@ const REGISTERED: Array<Registration> = [
     tier: "artifact",
     why: "同上 —— 产物级探针（测试文件/变更碎片/文档计数）只在有产物时执行；没跑过 pnpm build 的检出上整块不判",
   },
+  {
+    file: "tests/share-watermark-ffmpeg.test.ts",
+    guard: "!ready",
+    count: 1,
+    tier: "env",
+    why:
+      "真实 drawtext 中文冒烟需要本机 ffmpeg 与至少一个系统 CJK 字体；缺任一件时如实跳过，" +
+      "本机具备时执行真实渲染，不把未跑读成绿",
+  },
 ];
 
 /**

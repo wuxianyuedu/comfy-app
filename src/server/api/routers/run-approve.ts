@@ -12,12 +12,13 @@ export const runApproveProcedure = {
       z.object({ projectId: z.string().min(1), appendBudget: z.number().positive().optional() }),
     )
     .mutation(async ({ ctx, input }) => {
-      await approveRunPendingIfNeeded(ctx.user.id, input.projectId);
-      const result = await applyControlMutation(ctx.user.id, input.projectId, (state) =>
+      const ownerId = await approveRunPendingIfNeeded(ctx.user.id, input.projectId);
+      // oxlint-disable-next-line react-doctor/server-sequential-independent-await -- 必须先批准待批变更单落库，再做控制状态迁移，顺序不可交换
+      const result = await applyControlMutation(input.projectId, (state) =>
         runControlDecision("approve", state, { appendBudget: input.appendBudget }),
       );
       if (result.wrote) {
-        kickEngine(ctx.user.id, input.projectId);
+        kickEngine(ownerId ?? result.ownerUserId, input.projectId);
       }
       return { action: result.action, run: result.run };
     }),

@@ -51,6 +51,7 @@ import { runGateStep } from "../launcher-core/shell.mjs";
 import repoContext from "../lib/repo-context.cjs";
 
 import { KNOWN_FAILED_FILES } from "./quality-gate-shared.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
 
 const HERE = import.meta.dirname;
 const ROOT = path.resolve(HERE, "../..");
@@ -294,7 +295,7 @@ function isTracked(rel) {
 }
 
 function main() {
-  const argv = process.argv.slice(2);
+  const argv = scriptArgs();
 
   if (argv.includes("--list")) {
     if (KNOWN_FAILED_FILES.length === 0) {

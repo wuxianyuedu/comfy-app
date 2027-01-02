@@ -38,6 +38,8 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 import { chromium } from "playwright-core";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 const ROOT = "storybook-static";
 const STORY_LIST = path.join("scripts", "devtools", ".vrt-stories.json");
@@ -59,7 +61,7 @@ const MIME = {
 /**
  * 解析命令行：只认下面几个开关，其余一律报错（拼错一个开关不该静默跑成缺省动作）。
  *
- * @param {string[]} argv `process.argv.slice(2)`
+ * @param {string[]} argv `scriptArgs()`
  * @returns {{ action: "stability" | "help" }} 解析结果
  */
 function parseArgs(argv) {
@@ -84,7 +86,7 @@ function parseArgs(argv) {
  * @returns {Promise<{ port: number, server: import("node:http").Server }>} 端口与句柄（调用方负责 close）
  */
 async function startStaticServer(rootDir) {
-  /** @type {Record<string, string>} */
+  /** @type {Record<string, string | undefined>} */
   const mime = MIME;
   const server = createServer(async (req, res) => {
     try {
@@ -158,7 +160,7 @@ async function captureOne(page, baseUrl, id) {
   const buf = await (root ?? page).screenshot({ animations: "disabled" });
   const hash = createHash("sha1").update(buf).digest("hex");
   const shot = { id, hash, ms: Date.now() - startedAt, bytes: buf.length };
-  process.stdout.write(`  ${id}  ${hash.slice(0, 12)}  ${shot.ms}ms  ${shot.bytes}B\n`);
+  writeStdout(`  ${id}  ${hash.slice(0, 12)}  ${shot.ms}ms  ${shot.bytes}B\n`);
   return shot;
 }
 
@@ -203,9 +205,9 @@ function diffRounds(first, second) {
 }
 
 async function main() {
-  const opts = parseArgs(process.argv.slice(2));
+  const opts = parseArgs(scriptArgs());
   if (opts.action === "help") {
-    process.stdout.write("用法：node scripts/devtools/vrt.mjs [--stability]\n");
+    writeStdout("用法：node scripts/devtools/vrt.mjs [--stability]\n");
     return 0;
   }
 
@@ -213,7 +215,7 @@ async function main() {
   const index = JSON.parse(await readFile(path.join(ROOT, "index.json"), "utf8"));
   const ids = resolveStories(index, config.stories);
   const viewport = config.viewport ?? { width: 900, height: 640 };
-  process.stdout.write(`[vrt] stability · ${ids.length} 个 story · ${ROOT}\n`);
+  writeStdout(`[vrt] stability · ${ids.length} 个 story · ${ROOT}\n`);
 
   const { server, port } = await startStaticServer(ROOT);
   const baseUrl = `http://127.0.0.1:${port}/iframe.html`;
@@ -225,18 +227,16 @@ async function main() {
     const second = await captureRound(page, baseUrl, ids);
     const { differed, missing } = diffRounds(first, second);
     const stable = differed.length === 0 && missing.length === 0;
-    process.stdout.write(
+    writeStdout(
       `\n[vrt] 两轮一致 ${ids.length - differed.length - missing.length}/${ids.length}\n`,
     );
     for (const row of differed) {
-      process.stdout.write(
-        `  FLAKY ${row.id}  ${row.first.slice(0, 12)} vs ${row.second.slice(0, 12)}\n`,
-      );
+      writeStdout(`  FLAKY ${row.id}  ${row.first.slice(0, 12)} vs ${row.second.slice(0, 12)}\n`);
     }
     if (stable) {
-      process.stdout.write("[vrt] 判定：两轮逐字节一致 ⇒ 该 runner 可作基线来源。\n");
+      writeStdout("[vrt] 判定：两轮逐字节一致 ⇒ 该 runner 可作基线来源。\n");
     } else {
-      process.stdout.write(
+      writeStdout(
         "[vrt] 判定：这台 runner 上两轮不一致 ⇒ 视觉回归不能接（决策门第一条），先查字体/动画/异步数据。\n",
       );
       code = 1;

@@ -25,7 +25,7 @@
  * 别再为它新写启发式扫描器）。判定三个条件同时成立：
  *
  *   ① 文件里出现 `tmpdir()`（造临时工作区）；
- *   ② 文件里出现 `execFileSync(` 且其后的窗口里出现 `join(workdir`（**从那个工作区拉
+ *   ② 文件里出现 `execFileSync` 且其后的窗口里出现 `join(workdir`（**从那个工作区拉
  *      仓库脚本**）—— 这条认的是「工作区变量名恰好叫 workdir」这一写法。名字变了它
  *      就漏，这是**已知边界**，明写在案：本判据不是完备的，它钉的是**模板的抄写形态**，
  *      模板里那个变量就叫 `workdir`（十六份实测全一致）；
@@ -63,9 +63,10 @@
  */
 const path = require("node:path");
 const { readForScan, walkForScan, vanishedNote } = require("./gate-scan-read.cjs");
+const { scriptArgs } = require("../lib/cli.mjs");
 
 const ROOT = path.resolve(__dirname, "../..");
-const ARGS = new Set(process.argv.slice(2));
+const ARGS = new Set(scriptArgs());
 const REPORT_ONLY = ARGS.has("--report");
 
 /** 扫描范围：与 `vitest.config.ts` 的 `include` 同口径（用例面）。 */
@@ -81,8 +82,8 @@ const FIXTURE_SKIP = new Set(["tests/gate-repo-boilerplate-gate.test.ts"]);
 /** 共享件被引用的标志 —— 一旦出现，本判据对该文件整个跳过。 */
 const SHARED_IMPORT_RE = /helpers\/gate-repo/;
 
-/** ② 的条件：`execFileSync(` 之后的一段窗口里出现 `join(workdir`。 */
-const SPAWN_FROM_WORKDIR_RE = /execFileSync\([\s\S]{0,200}?join\(\s*workdir\b/;
+/** ② 的条件：`execFileSync` 之后的一段窗口里出现 `join(workdir`。 */
+const SPAWN_FROM_WORKDIR_RE = /execFileSync\s*\([\s\S]{0,200}?join\(\s*workdir\b/;
 
 /** 枚举扫描面（消失容错与「只降级 ENOENT」的口径在 `gate-scan-read.cjs`）。 */
 /** @param {string} dir */

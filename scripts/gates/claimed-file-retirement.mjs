@@ -68,7 +68,9 @@
  * `1` = 有声称过、而树上还引用着被删的路径；`2` = 没跑起来（不是 git 检出 /
  * 取不到那一版树）—— 与「判到了」是两件事。
  */
-import { execFileSync } from "node:child_process";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
+import { runCommand } from "../lib/proc.mjs";
 
 /**
  * 声明的**动词面**：只认「这条路径已经不在了」这类动作。
@@ -167,19 +169,16 @@ const MAX_HITS_PER_FILE = 3;
  * @returns {string | null}
  */
 function git(root, args, input) {
-  try {
-    return execFileSync("git", args, {
-      cwd: root,
-      encoding: "utf8",
-      /* `input` 在场时 stdin 必须是管道：`cat-file --batch` 的请求表从它进来。
-       * 其余调用维持 `ignore`（不让子进程等一个永远不会有人写的 stdin）。 */
-      stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
-      input,
-      maxBuffer: 64 * 1024 * 1024,
-    });
-  } catch {
-    return null;
-  }
+  const res = runCommand("git", args, {
+    cwd: root,
+    /* `input` 在场时 stdin 必须是管道：`cat-file --batch` 的请求表从它进来。
+     * 其余调用维持 `ignore`（不让子进程等一个永远不会有人写的 stdin）。 */
+    stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
+    ...(input === undefined ? {} : { input }),
+    maxBuffer: 64 * 1024 * 1024,
+    echo: false,
+  });
+  return res.status === 0 ? res.stdout : null;
 }
 
 /**
@@ -194,16 +193,15 @@ function git(root, args, input) {
  * @returns {Buffer | null}
  */
 function gitBytes(root, args, input) {
-  try {
-    return execFileSync("git", args, {
-      cwd: root,
-      stdio: ["pipe", "pipe", "pipe"],
-      input,
-      maxBuffer: 256 * 1024 * 1024,
-    });
-  } catch {
-    return null;
-  }
+  const res = runCommand("git", args, {
+    cwd: root,
+    stdio: ["pipe", "pipe", "pipe"],
+    input,
+    maxBuffer: 256 * 1024 * 1024,
+    encoding: "buffer",
+    echo: false,
+  });
+  return res.status === 0 ? res.stdoutBytes : null;
 }
 
 /**
@@ -647,7 +645,7 @@ function main(argv) {
     .map((l) => l.trim())
     .filter(Boolean);
   if (commits.length === 0) {
-    process.stdout.write(`[retirement] 「${spec}」里没有提交 —— 无可审，**不是判过**\n`);
+    writeStdout(`[retirement] 「${spec}」里没有提交 —— 无可审，**不是判过**\n`);
     return 0;
   }
   const { rows, factsOk } = auditBatch(root, commits);
@@ -656,9 +654,7 @@ function main(argv) {
     return 2;
   }
   if (rows.length === 0) {
-    process.stdout.write(
-      `[retirement] ${commits.length} 笔提交里没有「声称退役而树上还引着」的残留\n`,
-    );
+    writeStdout(`[retirement] ${commits.length} 笔提交里没有「声称退役而树上还引着」的残留\n`);
     return 0;
   }
   process.stderr.write(
@@ -678,5 +674,5 @@ function main(argv) {
 
 /* 直接跑才进 `main`：被 `check-commit-claims.mjs` import 时不执行任何动作。 */
 if (process.argv[1]?.endsWith("claimed-file-retirement.mjs")) {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = main(scriptArgs());
 }

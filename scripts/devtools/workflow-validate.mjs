@@ -17,6 +17,8 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { checkNodeClasses, hasErrors, validateWorkflow } from "../lib/workflow-validate.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
+import { writeStdout } from "../lib/gate.mjs";
 
 /**
  * 取 object_info 的键集合。只做取数与形状收窄，判据不在这里；
@@ -81,7 +83,7 @@ export function runValidation({
   text,
   file = "<stdin>",
   json = false,
-  log = (s) => process.stdout.write(`${s}\n`),
+  log = (s) => writeStdout(`${s}\n`),
   objectInfoKeys = null,
   uiOnlyTypes = new Set(),
   objectInfoStatus = "未启用",
@@ -150,7 +152,7 @@ export async function runValidationBatch({
   dir,
   json = false,
   recursive = false,
-  log = (s) => process.stdout.write(`${s}\n`),
+  log = (s) => writeStdout(`${s}\n`),
   objectInfoKeys = null,
   uiOnlyTypes = new Set(),
   objectInfoStatus = "未启用",
@@ -184,7 +186,7 @@ export async function runValidationBatch({
   /** @type {import("node:fs").Stats} */
   let statResult;
   try {
-    statResult = await statOf(dir);
+    statResult = await stat(dir);
   } catch {
     return fatalBatch("DIR_NOT_FOUND", `目录不存在或读不到：${dir}`);
   }
@@ -288,11 +290,6 @@ export async function runValidationBatch({
   return failed.length > 0 ? 1 : 0;
 }
 
-/** @param {string} dir @returns {Promise<import("node:fs").Stats>} */
-async function statOf(dir) {
-  return stat(dir);
-}
-
 /** 只收 *.json；默认不递归，给了 --recursive 才下钻子目录。 */
 /**
  * @param {string} dir
@@ -357,7 +354,7 @@ async function main(argv) {
     "  退出码：0 全过 · 1 有错误 · 2 用法错 / 读不到文件 / 目录里没有 JSON。\n" +
     "  --help / -h 打印本说明。\n";
   if (argv.includes("--help") || argv.includes("-h")) {
-    process.stdout.write(usage);
+    writeStdout(usage);
     return 0;
   }
   const json = argv.includes("--json");
@@ -436,7 +433,7 @@ async function main(argv) {
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     if (json) {
-      process.stdout.write(
+      writeStdout(
         `${JSON.stringify(
           {
             file: target,
@@ -463,5 +460,5 @@ async function main(argv) {
 
 /* 只在作为 CLI 直接运行时执行主流程；被 import 时仅暴露纯函数。 */
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = await main(process.argv.slice(2));
+  process.exitCode = await main(scriptArgs());
 }

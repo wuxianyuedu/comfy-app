@@ -11,8 +11,7 @@
 // 本模块是**被 `dev-launcher.mjs` import 的库**（不是新入口），平台机制一律不收
 // 在这里（进程回收仍在 `port-reap.mjs` / `kill-process-tree`）。
 
-import { spawnSync } from "node:child_process";
-
+import { runCommand } from "../lib/proc.mjs";
 import { classifyChanges, describeChanges, parseDiffEntries } from "./sync-attribution.mjs";
 
 /** 运行期探测的节拍：与心跳同档（明显小于「上一位 launcher 已死」的 30s 阈值）。 */
@@ -93,10 +92,10 @@ export function createDevExitHealListener({
  */
 export function readGitHead(root) {
   try {
-    const r = spawnSync("git", ["rev-parse", "HEAD"], {
+    const r = runCommand("git", ["rev-parse", "HEAD"], {
       cwd: root,
-      encoding: "utf8",
-      timeout: GIT_TIMEOUT_MS,
+      timeoutMs: GIT_TIMEOUT_MS,
+      echo: false,
     });
     if (r.status !== 0) {
       return null;
@@ -118,13 +117,13 @@ export function readNameStatusDiff(root, base) {
   try {
     /* `-c core.quotePath=false`：路径要原样（ISSUE #2272，机制见 `scripts/lib/changed-scope.mjs`
      * 的文件头「口径 ④」）。 */
-    const r = spawnSync(
+    const r = runCommand(
       "git",
       ["-c", "core.quotePath=false", "diff", "--name-status", "-M", base, "HEAD"],
       {
         cwd: root,
-        encoding: "utf8",
-        timeout: GIT_TIMEOUT_MS,
+        timeoutMs: GIT_TIMEOUT_MS,
+        echo: false,
       },
     );
     if (r.status !== 0) {

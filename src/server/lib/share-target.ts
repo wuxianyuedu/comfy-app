@@ -5,7 +5,7 @@ import path from "node:path";
 import { eq } from "drizzle-orm";
 
 import { productionRepository } from "~/lib/core/repository-production";
-import type { RbacRole } from "~/lib/auth/rbac";
+import type { RbacAction, RbacResource, RbacRole } from "~/lib/auth/rbac";
 import { artifactDiskPath, isWithinGeneratedRoot } from "~/lib/media/output-paths";
 import { isShareObjectType, type ShareObjectType } from "~/lib/share-token/token";
 import { db } from "~/server/db";
@@ -74,10 +74,24 @@ function safeFileName(title: string, fallback: string, ext: string): string {
 
 type AccessVerdict = { allowed: boolean; role: RbacRole | null };
 
+type ShareSourcePermission = { action: RbacAction; resource: RbacResource };
+
+/** 各分享对象创建所需源权限：评审包按项目导出（edit:project），成片/镜头要求项目可见。 */
+export const SHARE_SOURCE_PERMISSION: Record<string, ShareSourcePermission> = {
+  film: { action: "view", resource: "project" },
+  review_package: { action: "edit", resource: "project" },
+  shot: { action: "view", resource: "project" },
+};
+
+function shareSourcePermission(objectType: string): ShareSourcePermission {
+  return SHARE_SOURCE_PERMISSION[objectType] ?? { action: "view", resource: "project" };
+}
+
 async function authorizeOwnedOrProject(
   userId: string,
   ownerUserId: string,
   projectId: string | null,
+  required: ShareSourcePermission,
 ): Promise<AccessVerdict> {
   if (ownerUserId === userId) {
     return { allowed: true, role: "director" };
@@ -86,7 +100,7 @@ async function authorizeOwnedOrProject(
     return { allowed: false, role: null };
   }
   const authorizer = await createStorageAuthzContext(userId);
-  const access = authorizer.checkProject(projectId, "view");
+  const access = authorizer.checkProject(projectId, required.action, required.resource);
   return { allowed: access.allowed, role: access.role };
 }
 
@@ -97,7 +111,12 @@ async function resolveFilm(userId: string, objectId: string): Promise<ShareTarge
     return { status: "not_found" };
   }
   const projectId = film.projectId ?? null;
-  const verdict = await authorizeOwnedOrProject(userId, film.userId, projectId);
+  const verdict = await authorizeOwnedOrProject(
+    userId,
+    film.userId,
+    projectId,
+    shareSourcePermission("film"),
+  );
   if (!verdict.allowed) {
     return {
       info: {
@@ -140,7 +159,12 @@ async function resolveShot(userId: string, objectId: string): Promise<ShareTarge
     return { status: "not_found" };
   }
   const projectId = row.film.projectId ?? null;
-  const verdict = await authorizeOwnedOrProject(userId, row.film.userId, projectId);
+  const verdict = await authorizeOwnedOrProject(
+    userId,
+    row.film.userId,
+    projectId,
+    shareSourcePermission("shot"),
+  );
   if (!verdict.allowed) {
     return {
       info: {
@@ -184,7 +208,12 @@ async function resolveReviewPackage(
   if (!row) {
     return { status: "not_found" };
   }
-  const verdict = await authorizeOwnedOrProject(userId, row.userId, projectId);
+  const verdict = await authorizeOwnedOrProject(
+    userId,
+    row.userId,
+    projectId,
+    shareSourcePermission("review_package"),
+  );
   if (!verdict.allowed) {
     return {
       info: {

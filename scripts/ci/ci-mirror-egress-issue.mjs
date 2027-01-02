@@ -74,6 +74,7 @@ import { machineHandle } from "../platform/dev-handle.mjs";
 import { makeRunner, writeScratch } from "../ship/ship-exec.mjs";
 import { runAppendIssueComment, runNewIssue } from "../ship/ship-issue-new.mjs";
 import { commentHeader } from "../ship/ship-ticket.mjs";
+import { scriptArgs } from "../lib/cli.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 
@@ -196,7 +197,7 @@ export function composeEgressBody({ batch, handle, out, reading, slug, windowHou
  * @returns {number} `ISSUE_CODE` 之一（带 `--no-block` 时非零落 0，话术照打）
  */
 export function main(io = {}) {
-  const argv = io.argv ?? process.argv.slice(2);
+  const argv = io.argv ?? scriptArgs();
   const log =
     io.log ??
     ((s) => {

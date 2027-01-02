@@ -27,6 +27,8 @@
  *   node scripts/gates/check-react-updater-purity.cjs    # 检查(违规即阻断)
  *   --staged（钩子用）仅当暂存改动落在扫描面（`src/**`）内才扫,口径见 §13.5.8.2
  */
+const { scriptArgs } = require("../lib/cli.mjs");
+
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -35,7 +37,7 @@ const SCAN_DIR = process.argv[2] && !process.argv[2].startsWith("-") ? process.a
 
 /* `--staged`（钩子用）＝ 输入面跳过（§13.5.8.2）。短路点在 `require("typescript")`
  * 之前 —— 那一步 ≈180ms。位置参数显式指定了扫描根时不跳过（那是测试/盘点用法）。 */
-if (process.argv.includes("--staged") && !process.argv.slice(2).some((a) => !a.startsWith("-"))) {
+if (process.argv.includes("--staged") && !scriptArgs().some((a) => !a.startsWith("-"))) {
   require("./gate-scan-read.cjs").skipUnlessStagedTouches({
     roots: [SCAN_DIR],
     tag: "[updater-purity]",
