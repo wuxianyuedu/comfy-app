@@ -312,7 +312,7 @@ describe("doc-lines —— 字节与行宽预算（19 章 §19.3）", () => {
       execFileSync("git", ["-C", root, "add", rel]);
       const overBytes = run(["--check", "--staged"], { DOC_LINES_ROOT: root });
       expect(overBytes.code).toBe(1);
-      expect(overBytes.output).toContain("单篇上限 204_800 字节");
+      expect(overBytes.output).toContain("单篇上限 204800 字节");
 
       writeFileSync(join(root, rel), `${"x".repeat(301)}\n`, "utf8");
       execFileSync("git", ["-C", root, "add", rel]);
