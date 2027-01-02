@@ -46,7 +46,7 @@
  * 不再靠第二天的每日档替别人签；每日档继续跑同一份判定兜住「PR 后环境/依赖变了」。
  * 恢复时基线一次性对齐到恢复日主干的实测读数（见 `.bundle-budget-baseline.json` 的
  * `generatedAt` / `note`），此后 `--update` 仍只许下降，抬高要 `--allow-increase`。
- * `--enforce-totals` 保留为显式开关（与常量不短路）。
+ * `--enforce-totals` 保留为兼容旗标（硬档下与默认档同判）。
  *
  * ⚠️ 但「新增内容」这个桶**不能单独打印**（ISSUE #2141）：老块内容涨几十字节就会换哈希，
  * 于是它同时是「新增」与「消失」两条 —— 只报前一半时，一笔 44 B 的小改在屏幕上长得像
@@ -88,8 +88,7 @@
  *                                                   #   （须伴随下降，除非带 --allow-increase + 理由）
  *   node scripts/gates/check-bundle-budget.cjs --report   # 只出清单，不判失败（盘点用）
  *   node scripts/gates/check-bundle-budget.cjs --enforce-totals
- *                                                 #   无视开发期暂撤，按现行判据硬档跑一次
- *                                                 #   （出正式版恢复前的自查口）
+ *                                                 #   兼容旗标（硬档下与默认档同判）
  *   node scripts/gates/check-bundle-budget.cjs --summary
  *                                                 #   ISSUE #5391：把读数写进 CI 摘要（不判定、不改基线）
  *                                                 #   含「启动关键 chunk 分组」；有 $GITHUB_STEP_SUMMARY
@@ -103,7 +102,6 @@ const {
   ALLOW_INCREASE,
   BASELINE,
   CHUNKS_DIR,
-  ENFORCE_TOTALS,
   MIN_CHUNKS,
   REPORT_ONLY,
   REV_SHAPE,
@@ -287,22 +285,10 @@ function main() {
   console.log(`  基线：${fmt(base.metric)}（生成于 ${base.generatedAt}）`);
 
   if (problems.length) {
-    /* 撤档那一档的**判决行**走 stdout，读数与归因留在 stderr（诊断本色）。
-     * 这条分界不是排版：退 0 的判据在很多消费者那里只转述 stdout
-     * （`quality-gate.mjs` 的绿档、`tests/helpers/gate-repo.ts` 的夹具都是这个形状），
-     * 「今天没判」这句话要是只落 stderr，就会被读成「它绿了，所以没什么可看的」——
-     * 那是本次暂撤最坏的失效形态（硬规则 27：效应不许只转述自己的 stdout）。 */
-    if (!ENFORCE_TOTALS) {
-      console.log(
-        "[bundle-budget] 两条总量判据处于**开发期暂撤**状态（业主口径 2026-10-29，ISSUE #2634）" +
-          "—— 下面那些涨幅是读数，**这一格今天没判**。",
-      );
-    }
-    console.error(
-      ENFORCE_TOTALS
-        ? `[bundle-budget] 违规（阻断）：\n  ${problems.join("\n  ")}`
-        : `[bundle-budget] 读数（不参与判定）：\n  ${problems.join("\n  ")}`,
-    );
+    /* 判决行走 stdout：退 1 的判据有很多消费者只转述 stdout（`quality-gate.mjs`、
+     * `tests/helpers/gate-repo.ts` 夹具都是这个形状），「违规（阻断）」只落 stderr
+     * 就会被读成「它没说话」。读数与归因留在 stderr（诊断本色）。 */
+    console.log(`[bundle-budget] 违规（阻断）：\n  ${problems.join("\n  ")}`);
     /* 归因先说：判红那一刻读者最该知道的是「这个读数取自哪一版源码」。
      * 缺了它，「涨了 493 字节」的第一反应必然落在「是不是抖动 / 是不是量错了」上，
      * 而不是「这是不是基线之后那几次改动换来的」—— 而后者才是下一步该回答的问题。
@@ -427,19 +413,6 @@ function main() {
         "  要一份平台的独立读数（不改本地账）用单跑口 `api_trigger_build`，见 §13.5.23；" +
         "认账那一次 --update 读的是本地产物。",
     );
-    if (!ENFORCE_TOTALS) {
-      /* 收尾这几句是本单的**判点**：撤档不许被读成通过（§13.5.25 那条「降档永远要被念出来」），
-       * 也不许被读成「以后也不用管了」——恢复条件与「基线没动」这两件必须在同一次输出里。
-       * 走 stdout 的理由见上面那段（退 0 的档，只转述 stdout 的消费者也得看见）。 */
-      console.log(
-        "[bundle-budget] 这不是「已在预算内」（那句 ✓ 今天不会出现是有意的）。\n" +
-          "  恢复：出正式版前把 scripts/gates/check-bundle-budget.cjs 的 `TOTALS_ENFORCED` 改回 true；\n" +
-          "  恢复前想先看一眼会红在哪几笔：`node scripts/gates/check-bundle-budget.cjs --enforce-totals`。\n" +
-          "  基线那一份账一条没动 —— 恢复那一天，开发期累计的涨幅会一次性摆在同一个对照物前面，\n" +
-          "  不会被「边涨边重记基线」抹平。",
-      );
-      return 0;
-    }
     return 1;
   }
 

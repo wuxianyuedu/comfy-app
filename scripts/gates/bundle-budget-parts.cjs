@@ -23,15 +23,11 @@ const ALLOW_INCREASE = ARGS.has("--allow-increase");
 const BASELINE = path.join(__dirname, ".bundle-budget-baseline.json");
 
 /**
- * 两条总量判据（gzip / chunk 文件数）是否**参与判定**。
- *
- * `true` = 恢复硬档：PR 档生产构建与每日档生产构建同一份判定。
+ * 两条总量判据（gzip / chunk 文件数）**参与判定**：PR 档生产构建与每日档生产构建同一份判定。
  * 开发期暂撤（2026-10-29 至恢复）的经过与恢复口径见 `check-bundle-budget.cjs` 文件头。
- * `--enforce-totals` 保留为显式口子（值再变时自查仍可用，不与常量短路）。
+ * 历史上用于暂撤自查的 `--enforce-totals` 旗标保留为兼容形态（硬档下与默认档同判）。
  */
 const TOTALS_ENFORCED = true;
-
-const ENFORCE_TOTALS = TOTALS_ENFORCED || ARGS.has("--enforce-totals");
 
 /**
  * 测量面：`next build` 产出的 client chunk 目录（Turbopack 默认链）。
@@ -460,7 +456,6 @@ module.exports = {
   ALLOW_INCREASE,
   BASELINE,
   TOTALS_ENFORCED,
-  ENFORCE_TOTALS,
   CHUNKS_DIR,
   CHUNK_EXT,
   MIN_CHUNKS,
