@@ -30,16 +30,16 @@ const TEST_RE = /tests\/[A-Za-z0-9_./-]+\.(?:test|spec)\.(?:ts|tsx|js|mjs)/g;
 const REL_SCRIPT_RE = /["'](?<spec>\.{1,2}\/[^"']+\.(?:mjs|cjs|js))["']/g;
 
 type TableRow = {
-  no: string;
-  what: string;
   executor: string;
+  no: string;
   status: string;
+  what: string;
 };
 
 type WiringInput = {
-  wiring: string;
   aggregate: string;
   root: string;
+  wiring: string;
 };
 
 function extractScripts(text: string): Array<string> {
@@ -68,7 +68,7 @@ function parseRows(doc: string): Array<TableRow> {
     if (no === undefined || what === undefined || executor === undefined || status === undefined) {
       return [];
     }
-    return [{ no, what, executor, status }];
+    return [{ executor, no, status, what }];
   });
 }
 
@@ -185,14 +185,14 @@ function reconcile(doc: string, input: WiringInput): Array<string> {
 function readWiring(): WiringInput {
   const wiring = WIRING_RELS.map((rel) => readFileSync(path.join(ROOT, rel), "utf8")).join("\n");
   return {
-    wiring,
     aggregate: readFileSync(path.join(ROOT, AGGREGATE_REL), "utf8"),
     root: ROOT,
+    wiring,
   };
 }
 
 const SAMPLE_WIRING = 'run "x" node scripts/gates/check-patch-coverage.mjs --strict 60';
-const SAMPLE_INPUT: WiringInput = { wiring: SAMPLE_WIRING, aggregate: "", root: ROOT };
+const SAMPLE_INPUT: WiringInput = { aggregate: "", root: ROOT, wiring: SAMPLE_WIRING };
 
 describe("§19.3 状态列 ⇄ 现役接线", () => {
   it("正样本：标硬闸且脚本在三处接线之一 ⇒ 无违规", () => {
