@@ -2742,7 +2742,7 @@
 
 #### FR-MC-04 应用更新端到端
 
-- 状态：**已上线** —— 检查 / 下载 / 安装 / 重启链路在 `app-update-client.ts`（三出口 + 壳侧插件已注册 + 设置页入口），更新通道已配置（`src-tauri/tauri.conf.json` 的 `plugins.updater` 指向 GitHub 镜像 nightly Release 的 `latest.json`，minisign 公钥与 `requireSignedVersion` 在场，`bundle.createUpdaterArtifacts=true`）；发布 workflow 在有 `TAURI_SIGNING_PRIVATE_KEY` secret 时产出安装包 `.sig` 并生成 / 上传 `latest.json`，缺 secret 时直接失败，拒绝以未签名产物覆盖 nightly 更新资产；已签名发布前由 `scripts/build/release-version.mjs` 基于上次 `latest.json` 自动递增 patch 并同步三处版本号，保证定期发布的新包可被客户端识别为更新。
+- 状态：**已上线** —— 官方发布与自动更新仅支持 Windows（`bundle.targets` 为 `nsis` + `msi`，发布 workflow 只跑 `windows-2022`，更新清单只收 Windows NSIS / MSI；Linux 本地构建需显式 `--bundles deb,rpm,appimage` 且不进入发布或更新通道）；检查 / 下载 / 安装 / 重启链路在 `app-update-client.ts`（三出口 + 壳侧插件已注册 + 设置页入口），更新通道已配置（`src-tauri/tauri.conf.json` 的 `plugins.updater` 指向 GitHub 镜像 nightly Release 的 `latest.json`，minisign 公钥与 `requireSignedVersion` 在场，`bundle.createUpdaterArtifacts=true`）；发布 workflow 在有 `TAURI_SIGNING_PRIVATE_KEY` secret 时产出安装包 `.sig` 并生成 / 上传 `latest.json`，缺 secret 时直接失败，拒绝以未签名产物覆盖 nightly 更新资产；已签名发布前由 `scripts/build/release-version.mjs` 基于上次 `latest.json` 自动递增 patch 并同步三处版本号，保证定期发布的新包可被客户端识别为更新。
 - 需求：应用可检查更新并完成下载 / 安装 / 重启；更新通道缺件时如实说明「未配置」。
 - 行为与验收：① 检查（手动快捷键 + 自动开关，本地读数）与自更新客户端可用；
   ② 更新清单指向 HTTPS 地址，公钥为有效 minisign 公钥，`requireSignedVersion` 防版本错配；
@@ -2751,11 +2751,12 @@
   ④ 空端点时 2.14.1 插件抛 `EmptyEndpoints`，客户端显示「更新通道未配置」而非「已是最新版本」；
   ⑤ 发布管理员持 minisign 私钥（本地标准落点 `~/.tauri/comfyapp.key`，只进 GitHub Actions secret，
   不入库 / 不落日志）；轮换需用旧私钥签一版带新公钥的桥接包后再切新密钥；
-  ⑥ 自动回滚：安装更新前备份完整安装载荷（主可执行文件 + node sidecar + static/）并写带文件大小 / SHA-256 的备份清单与 pending；新版本在 `run()` 早期（`Builder::build` 之前）计入启动尝试，连续启动达到失败阈值时由 Windows helper 恢复整份载荷并逐文件校验，回执确认恢复成功后才清除 pending，失败时保留 pending 供下次重试；状态文件原子写入，损坏文件隔离并留下诊断；页面壳挂载不再直接视为健康，前端需等待核心服务 `/api/health` 返回 200 且 `status=ok` 并经过观察期再次确认后才调用健康标记；清除前校验当前版本与待确认目标版本（或回滚前版本 + 成功回执），确认健康后删除 `updater-backup/` 备份目录与残留临时目录；探测超时/失败保留 pending；安装失败清除 pending；
+  ⑥ 自动回滚：安装更新前备份完整安装载荷（主可执行文件 + node sidecar + static/）并写带文件大小 / SHA-256 的备份清单与 pending；回滚点准备失败默认阻断安装，用户明确确认后才可继续，继续后警告在界面可见并持久化到下次启动，设置页展示完整的安装结果/警告文案，重启以「重启应用」按钮语义为准；新版本在 `run()` 早期（`Builder::build` 之前）计入启动尝试，连续启动达到失败阈值时由 Windows helper 恢复整份载荷并逐文件校验，回执确认恢复成功后才清除 pending，失败时保留 pending 供下次重试；状态文件原子写入，损坏文件隔离并留下诊断；页面壳挂载不再直接视为健康，前端需等待核心服务 `/api/health` 返回 200 且 `status=ok` 并经过观察期再次确认后才调用健康标记；清除前校验当前版本与待确认目标版本（或回滚前版本 + 成功回执），确认健康后删除 `updater-backup/` 备份目录与残留临时目录；探测超时/失败保留 pending；安装失败仅确认仍是旧版本运行时才清除 pending；
   ⑦ 定期发布版本：`scripts/build/release-version.mjs` 首次用当前版本、之后基于上次 `latest.json` 递增 patch（人工按 D7 升 minor / major 时直接用新版本），发布前同步写入三处版本号。
 - 落点：`src/lib/shell/app-update-client.ts`、`src-tauri/tauri.conf.json`、
-  `src-tauri/tauri.updater-off.conf.json`、`scripts/build/update-manifest.mjs`、`scripts/build/release-version.mjs`、
-  `.github/workflows/package-desktop.yml`、`docs/guides/PRODUCTION-GAPS.md`（P0-2 / F9）
+  `src-tauri/tauri.updater-off.conf.json`、`src-tauri/src/updater_rollback.rs`、`scripts/build/update-manifest.mjs`、
+  `scripts/build/release-version.mjs`、`.github/workflows/package-desktop.yml`、
+  `docs/guides/PRODUCTION-GAPS.md`（P0-2 / F9）
 
 #### FR-MC-05 应用内运行反馈
 

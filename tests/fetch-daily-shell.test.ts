@@ -33,6 +33,7 @@ import {
   writeFileAtomic,
   writeTokenConfigFile,
 } from "../scripts/devtools/fetch-daily-shell.mjs";
+import { routeShellFetch, shellInfoBody } from "./helpers/fetch-daily-shell-fixtures";
 
 const tmpDirs: Array<string> = [];
 function makeTmpDir(): string {
@@ -349,7 +350,7 @@ describe("下载与落盘", () => {
       argv: [],
       cwd: dir,
       env: { NODE_ENV: "test" },
-      fetchImpl: () => Promise.resolve(respond(200, payload)),
+      fetchImpl: routeShellFetch(payload),
       platform: "linux",
     });
     expect(result.code).toBe(0);
@@ -367,37 +368,13 @@ describe("构建信息：取壳时同取、展示并对账（ISSUE #4056）", ()
   const EXE = "shell-bytes";
   const EXE_SHA = createHash("sha256").update(EXE).digest("hex");
 
-  /** 按资产名分流的假 fetch。 */
-  function routeFetch(info: { body: string; status?: number }): typeof fetch {
-    return (url: string | URL | Request) => {
-      const target = typeof url === "string" ? url : url instanceof URL ? url.href : url.url;
-      if (target.endsWith(`/${BUILD_INFO_ASSET}`)) {
-        return Promise.resolve(respond(info.status ?? 200, info.body));
-      }
-      return Promise.resolve(respond(200, EXE));
-    };
-  }
-
-  function infoBody(overrides: Record<string, unknown> = {}): string {
-    return JSON.stringify({
-      asset: DEFAULT_ASSET,
-      built_at: "2026-11-16T02:41:12Z",
-      commit: "a".repeat(40),
-      run_id: "4242",
-      sha256: EXE_SHA,
-      size: EXE.length,
-      tag: "nightly",
-      ...overrides,
-    });
-  }
-
   it("附件在场：展示构建时间 / commit / run，且 sha256 与大小对账一致", async () => {
     const dir = makeTmpDir();
     const result = await captureMain({
       argv: [],
       cwd: dir,
       env: { NODE_ENV: "test" },
-      fetchImpl: routeFetch({ body: infoBody() }),
+      fetchImpl: routeShellFetch(EXE),
       platform: "linux",
     });
     expect(result.code).toBe(0);
@@ -417,47 +394,66 @@ describe("构建信息：取壳时同取、展示并对账（ISSUE #4056）", ()
     expect(result.out).toContain("校验：sha256 一致 · 大小一致（11 字节）");
   });
 
-  it("sha256 / 大小与清单对不上 ⇒ stderr 明说（nightly 滚动覆盖不同批），壳照常到手", async () => {
+  it("sha256 / 大小与清单对不上 ⇒ 拒绝覆盖并退 1，旧壳与旧标记原样保留", async () => {
     const dir = makeTmpDir();
+    const out = path.join(dir, DEFAULT_OUT);
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, "old-shell");
+    const stamp = path.join(path.dirname(out), ".comfy-shell-build-info.json");
+    fs.writeFileSync(stamp, "old-stamp");
     const result = await captureMain({
       argv: [],
       cwd: dir,
       env: { NODE_ENV: "test" },
-      fetchImpl: routeFetch({ body: infoBody({ sha256: "0".repeat(64), size: 1 }) }),
+      fetchImpl: routeShellFetch(EXE, {
+        body: shellInfoBody(EXE, { sha256: "0".repeat(64), size: 1 }),
+      }),
       platform: "linux",
     });
-    expect(result.code).toBe(0);
-    expect(fs.readFileSync(path.join(dir, DEFAULT_OUT), "utf8")).toBe(EXE);
+    expect(result.code).toBe(1);
+    expect(fs.readFileSync(out, "utf8")).toBe("old-shell");
+    expect(fs.readFileSync(stamp, "utf8")).toBe("old-stamp");
     expect(result.err).toContain("sha256 与构建信息不一致");
     expect(result.err).toContain("大小与构建信息不一致");
+    expect(result.err).toContain("已拒绝覆盖");
+    expect(result.out).not.toContain("已下载");
   });
 
-  it("附件 404（功能上线前的旧包）⇒ 降级指到 Release 页，不影响取壳", async () => {
+  it("附件 404（缺构建信息）⇒ 拒绝覆盖并退 1，旧壳不动", async () => {
     const dir = makeTmpDir();
+    const out = path.join(dir, DEFAULT_OUT);
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, "old-shell");
     const result = await captureMain({
       argv: [],
       cwd: dir,
       env: { NODE_ENV: "test" },
-      fetchImpl: routeFetch({ body: "", status: 404 }),
+      fetchImpl: routeShellFetch(EXE, { body: "", status: 404 }),
       platform: "linux",
     });
-    expect(result.code).toBe(0);
-    expect(fs.readFileSync(path.join(dir, DEFAULT_OUT), "utf8")).toBe(EXE);
-    expect(result.out).toContain("没带构建信息附件");
-    expect(result.out).toContain("Release 页为准");
+    expect(result.code).toBe(1);
+    expect(fs.readFileSync(out, "utf8")).toBe("old-shell");
+    expect(result.err).toContain("构建信息获取失败（HTTP 404）");
+    expect(result.err).toContain("已拒绝覆盖");
+    expect(result.err).toContain(BUILD_INFO_ASSET);
   });
 
-  it("附件读不到（非 404）⇒ 同样降级，不装作读过", async () => {
+  it("附件读不到（非 404）⇒ 同样拒绝覆盖并退 1", async () => {
     const dir = makeTmpDir();
+    const out = path.join(dir, DEFAULT_OUT);
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, "old-shell");
     const result = await captureMain({
       argv: [],
       cwd: dir,
       env: { NODE_ENV: "test" },
-      fetchImpl: routeFetch({ body: "boom", status: 500 }),
+      fetchImpl: routeShellFetch(EXE, { body: "boom", status: 500 }),
       platform: "linux",
     });
-    expect(result.code).toBe(0);
-    expect(result.out).toContain("构建信息读不到（HTTP 500）");
+    expect(result.code).toBe(1);
+    expect(fs.readFileSync(out, "utf8")).toBe("old-shell");
+    expect(result.err).toContain("构建信息获取失败（HTTP 500）");
+    expect(result.err).toContain("已拒绝覆盖");
   });
 
   it("describeBuildInfo：非 JSON / 空对象都降级，不抛", () => {
@@ -663,7 +659,7 @@ describe("落盘被占用：退避重试与可执行提示（ISSUE #4484）", ()
       argv: [],
       cwd: dir,
       env: { NODE_ENV: "test" },
-      fetchImpl: () => Promise.resolve(respond(200, "shell-bytes")),
+      fetchImpl: routeShellFetch("shell-bytes"),
       platform: "linux",
       writeFile: () => Promise.reject(boom),
     });
