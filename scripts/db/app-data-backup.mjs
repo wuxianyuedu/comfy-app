@@ -405,7 +405,7 @@ export function restoreAppDataBackup(root, dirName, options = {}) {
 }
 
 /**
- * 从**用户指定的目录**导入备份件（ISSUE #3732：另一台机器 / 移动盘上的备份）。
+ * 从**用户指定的目录**导入备份件（另一台机器 / 移动盘上的备份）。
  *
  * 认两类：`db-backup-*.sqlite`（逐份过调用方注入的 `verify`，坏的跳过并记原因）
  * 与 `app-data-backup-*` 目录。同名（冲突）时不覆盖 —— 换成带来源标记的新名字。
@@ -470,6 +470,18 @@ function importDirEntry(source, entry, target) {
     return { ok: false, reason: messageOf(error) };
   }
 }
+/**
+ * 从**用户指定的目录**导入备份件（另一台机器 / 移动盘上的备份）。
+ *
+ * 认两类：`db-backup-*.sqlite`（逐份过调用方注入的 `verify`，坏的跳过并记原因）
+ * 与 `app-data-backup-*` 目录。同名（冲突）时不覆盖。
+ *
+ * @param {string} root 应用根
+ * @param {string} fromDir 用户指定的目录
+ * @param {{ verify: (file: string) => { ok: true } | { ok: false, reason: string } }} options
+ * @returns {{ ok: true, imported: string[], skipped: string[] }
+ *          | { ok: false, reason: string, imported: string[], skipped: string[] }}
+ */
 export function importBackupFromDir(root, fromDir, options) {
   const verify = options.verify;
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）

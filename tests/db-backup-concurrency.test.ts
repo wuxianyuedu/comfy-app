@@ -68,10 +68,12 @@ describe("createBackup 并发互斥", () => {
         return { ok: false, reason: "bad json" };
       }
       const rec = raw as Record<string, unknown>;
+      const name = typeof rec["name"] === "string" ? rec["name"] : undefined;
+      const reason = typeof rec["reason"] === "string" ? rec["reason"] : undefined;
       return {
-        name: typeof rec["name"] === "string" ? rec["name"] : undefined,
         ok: rec["ok"] === true,
-        reason: typeof rec["reason"] === "string" ? rec["reason"] : undefined,
+        ...(name !== undefined ? { name } : {}),
+        ...(reason !== undefined ? { reason } : {}),
       };
     };
     const ra = parse(a.stdout);
