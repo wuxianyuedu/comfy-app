@@ -5,7 +5,7 @@
   "metric": {
     "scope": ".next/static/chunks（Turbopack 默认构建链，只数 .js）",
     "raw": 11715000,
-    "gzip": 2986810,
+    "gzip": 2986908,
     "files": 275
   },
   "entries": [
