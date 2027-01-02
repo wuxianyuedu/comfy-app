@@ -10,14 +10,16 @@
  *
  * 退出码：0 干净；1 有违规（逐条点名路径与类别）；2 git 不可用（不构成结论）。
  */
-const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
+const { runCommand } = require("../lib/proc.mjs");
+const repoContext = require("../lib/repo-context.cjs");
 
 const TAG = "[tracked-hygiene]";
 const VARIABLE_PATH_RE = /%[A-Za-z_][A-Za-z0-9_]*%|\$\{[^}]+\}|\$[A-Za-z_][A-Za-z0-9_]*/;
 const DATABASE_EXT_RE = /\.(?:db|sqlite|sqlite3|ldb)$/i;
-const LARGE_BINARY_BYTES = 5 * 1024 * 1024;
+/** 5 MB；写成字面量便于阈值账提取（见 .gate-thresholds.json）。 */
+const LARGE_BINARY_BYTES = 5242880;
 /** 资产目录：真实图片 / 字体 / 模型 / 图标等允许二进制与数据库类夹具。 */
 const ASSET_PREFIXES = [
   "public/",
@@ -63,20 +65,17 @@ function findHygieneViolations(entries) {
  * @returns {{entries: Array<{path: string, binary: boolean, size: number}>, error: string | null}}
  */
 function collectTrackedEntries(root) {
-  let list;
-  try {
-    list = execFileSync("git", ["ls-files", "-z"], {
+  let list = repoContext.getTrackedFiles(root);
+  if (list === null) {
+    const result = runCommand("git", ["ls-files", "-z"], {
       cwd: root,
-      encoding: "utf8",
-      maxBuffer: 64 * 1024 * 1024,
-    })
-      .split("\0")
-      .filter((s) => s !== "");
-  } catch (error) {
-    return {
-      entries: [],
-      error: error instanceof Error ? error.message : String(error),
-    };
+      echo: false,
+      timeoutMs: 30_000,
+    });
+    if (!result.ok) {
+      return { entries: [], error: result.stderr || "git ls-files 失败" };
+    }
+    list = result.stdout.split("\0").filter((s) => s !== "");
   }
   const entries = [];
   for (const file of list) {
