@@ -221,10 +221,10 @@ export function main(argv = scriptArgs(), deps = {}) {
     if (args.json) {
       writeStdout(`${JSON.stringify(result, null, 2)}\n`);
     } else {
+      const worktreeNote = worktreeRel && !args.keepWorktree ? ` · 清理 ${worktreeRel}` : "";
+      const closeNote = args.closeIssue && issue !== null ? ` · 关单 ${issue}` : "";
       writeStdout(
-        `${TAG} 预演：${taskId} · 归档到 .workbuddy/archive/${taskId}/` +
-          `${worktreeRel && !args.keepWorktree ? ` · 清理 ${worktreeRel}` : ""}` +
-          `${args.closeIssue && issue !== null ? ` · 关单 ${issue}` : ""}\n`,
+        `${TAG} 预演：${taskId} · 归档到 .workbuddy/archive/${taskId}/${worktreeNote}${closeNote}\n`,
       );
     }
     return 0;

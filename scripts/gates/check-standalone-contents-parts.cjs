@@ -115,6 +115,8 @@ const ALLOWED_SCRIPTS = new Set([
   // 顶层静态 import 它 —— 缺这份就是编排器加载期 ERR_MODULE_NOT_FOUND（表同上）。
   // 与 `RUNTIME_SCRIPTS` 同源，缺一份即红。
   "lib/git-dir.mjs",
+  // dev-handle.mjs 依赖 `lib/git.mjs` 的 mainCheckoutRoot：与 RUNTIME_SCRIPTS 同源。
+  "lib/git.mjs",
   "lib/proc/stats.cjs",
   "lib/gate.mjs", // gate.mjs: db-schema-state.mjs 迁移后静态 import 它
   "lib/cli.mjs", // 启动编排与桌包入口迁移 scriptArgs 后静态 import 它

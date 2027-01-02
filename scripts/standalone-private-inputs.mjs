@@ -353,12 +353,10 @@ export const RUNTIME_SCRIPTS = [
   "launcher-core/runtime-heal.mjs",
   "launcher-core/sync-attribution.mjs",
   "lib/dependency-face.mjs",
-  // 「本检出 `.git` 在哪」的唯一实现（ISSUE #2043 收成一处，#2072 把 launcher 也接上）：
-  // `launcher-core/run.mjs` 顶层静态 import 它 —— 少这份同样是整个编排器在加载期
-  // `ERR_MODULE_NOT_FOUND`，桌包脱离仓库重新编排一次的表现只是「双击没反应」，
-  // 而本地源码树齐全、看不出任何异常。登记漏在 #2072 那一批（改了代码没改清单），
-  // 由 `tests/dist-artifact-hygiene.test.ts` 的「清单覆盖编排器的相对 import 闭包」照出来。
+  // 「本检出 `.git` 在哪」的唯一实现：`launcher-core/run.mjs` 顶层静态 import 它，
+  // 缺这份即编排器加载期 ERR_MODULE_NOT_FOUND；`lib/git.mjs` 由 dev-handle.mjs 复用 mainCheckoutRoot 进入闭包。
   "lib/git-dir.mjs",
+  "lib/git.mjs",
   "lib/proc/stats.cjs",
   "lib/gate.mjs", // db-schema-state.mjs 迁移后静态 import 它：缺这份即重新编排加载期 ERR_MODULE_NOT_FOUND。
   "lib/cli.mjs", // 启动编排与桌包入口迁移 scriptArgs 后静态 import 它：缺这份即加载期 ERR_MODULE_NOT_FOUND。

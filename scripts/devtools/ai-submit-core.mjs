@@ -224,8 +224,13 @@ export function buildCommitMessage(contract, title) {
  */
 export function listChangedPaths(root, baseSha) {
   const base = baseSha ?? "HEAD";
-  const diff = gitText(["diff", "--name-only", base, "--"], { cwd: root });
-  const untracked = gitText(["ls-files", "--others", "--exclude-standard"], { cwd: root });
+  const diff = gitText(["-c", "core.quotePath=false", "diff", "--name-only", base, "--"], {
+    cwd: root,
+  });
+  const untracked = gitText(
+    ["-c", "core.quotePath=false", "ls-files", "--others", "--exclude-standard"],
+    { cwd: root },
+  );
   const out = new Set();
   for (const source of [diff, untracked]) {
     if (!source.ok) {

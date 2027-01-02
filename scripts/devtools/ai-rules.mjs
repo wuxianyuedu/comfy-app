@@ -29,7 +29,7 @@ const ROOT = repoRoot(import.meta.dirname);
 
 /** @param {string} text */
 function escapeRegExp(text) {
-  return text.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+  return text.replaceAll(/[.+^${}()|[\]\\]/g, String.raw`\$&`);
 }
 
 /**

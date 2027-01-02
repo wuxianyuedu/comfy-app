@@ -18,6 +18,7 @@
 - **交付只走 `pnpm ship`**：分支 → 提交 → push → PR → 等 CI → 绿了合并；细节只在 `scripts/ship/ship.mjs` 文件头与 `.qoder/skills/ship/SKILL.md`。
 - **发现任何问题当场立案**：`pnpm ship --new-issue`，动手前先有自己的单；一条诉求一张单。
 - **规则与证据不漂移**：改规范、执行者或测试时同步 `scripts/devtools/ai-rules-data.mjs`，并跑 `pnpm ai:rules --check`。
+- **lint 零警告**：`oxlint.parity.config.mjs` 的 **874 条规则**（与 README、配置现场同源对账）全量生效，新代码不得引入警告。
 - **等待要确定性**：用 `pnpm ship:wait` / `pnpm ship --result`，不在命令间插 sleep。
 
 ## 命令索引

@@ -159,10 +159,11 @@ export function main(argv = scriptArgs(), deps = {}) {
     return validated.code;
   }
   const issue = typeof contract["issue"] === "number" ? contract["issue"] : null;
+  const trimmedTitle = args.title.trim();
   const title =
-    args.title.trim() !== ""
-      ? args.title.trim()
-      : `chore(devflow): ${String(contract["goal"] ?? taskId)}`.slice(0, 72);
+    trimmedTitle === ""
+      ? `chore(devflow): ${String(contract["goal"] ?? taskId)}`.slice(0, 72)
+      : trimmedTitle;
   const handle = deps.handle ?? resolveDevHandle({ root: workRoot, env: process.env }).name;
   const prBody = buildPrBody({
     contract,
