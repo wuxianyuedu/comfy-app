@@ -90,12 +90,16 @@ export const reactDoctorLedgerRules = {
   "react-doctor/async-defer-await": "warn",
 };
 
+/** @param {{files: Array<string>, rules: import("oxlint").DummyRuleMap, expiresOn: string}} block */
+const toConfigOverride = (block) => ({ files: block.files, rules: block.rules });
+
 /** 合并后的三份挂账块（口径与拆份理由见文件头；每份文件只装数据）。
- * @type {Array<{files: Array<string>, rules: import("oxlint").DummyRuleMap, expiresOn: string}>} */
-export const reactDoctorLedgerOverrides = [...part1, ...part2, ...part3];
+ * 导出给 oxlint 配置时去掉 expiresOn（oxlint 会拒绝未知字段）。
+ * @type {Array<{files: Array<string>, rules: import("oxlint").DummyRuleMap}>} */
+export const reactDoctorLedgerOverrides = [...part1, ...part2, ...part3].map(toConfigOverride);
 
 /** 本体 + 挂账：本体先开、逐字路径 `off` 后豁免（顺序是契约，见文件头）。
- * @type {Array<{files: Array<string>, rules: import("oxlint").DummyRuleMap, expiresOn?: string}>} */
+ * @type {Array<{files: Array<string>, rules: import("oxlint").DummyRuleMap}>} */
 export const reactDoctorLedgerBody = [
   { files: [SRC_GLOB], rules: reactDoctorLedgerRules },
   ...reactDoctorLedgerOverrides,
