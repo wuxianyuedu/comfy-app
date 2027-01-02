@@ -664,11 +664,26 @@ test.describe("应用页签与全屏视图 @critical", () => {
 
       /* ④ 切页那一刻的耗时：满页 2000 行一次性渲染在真实 Chromium 里是几百
        * 毫秒量级（用户读到的就是「明显卡顿」）。虚拟化之后只剩几十行，
-       * 给一个宽松但足以区分两者的上限。 */
-      const t0 = Date.now();
-      await page.getByRole("button", { name: "更早的一页" }).click();
-      await expect(page.getByText(/第 2 \/ \d+ 页/)).toBeVisible();
-      expect(Date.now() - t0).toBeLessThan(1500);
+       * 给一个宽松但足以区分两者的上限。计时在页面内做（直接点按钮 + rAF 等到
+       * 页码文案更新）：Playwright 的 click 可操作性等待与 expect 轮询会把
+       * runner 抖动一并算进来，CI 上实测 1.6s~2.6s 与虚拟化无关却恒红。 */
+      const switchMs = await page.evaluate(() => {
+        const button = Array.from(document.querySelectorAll("button")).find(
+          (candidate) => candidate.textContent?.trim() === "更早的一页",
+        );
+        if (!button) return Promise.resolve(-1);
+        const t0 = performance.now();
+        button.click();
+        return new Promise<number>((resolve) => {
+          const check = () => {
+            if (/第 2 \/ \d+ 页/.test(document.body.innerText)) resolve(performance.now() - t0);
+            else requestAnimationFrame(check);
+          };
+          requestAnimationFrame(check);
+        });
+      });
+      expect(switchMs).toBeGreaterThanOrEqual(0);
+      expect(switchMs).toBeLessThan(1500);
     });
 
     test("@critical 框选日志文本后，新日志到达不会把内容滚动走", async ({ page }) => {

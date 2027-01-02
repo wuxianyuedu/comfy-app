@@ -9,3 +9,7 @@
   - 任务合同与事件账本在主检出与链接 worktree 之间共享：在 `.worktrees/<taskId>` 里执行 `ai:brief` / `ai:verify` / `ai:submit` 自动落主检出 `.workbuddy/`。
   - 新增 `tests/ai-rules.test.ts` 与 `tests/ai-task-phase3.test.ts` 覆盖风险矩阵、提交校验、PR 正文、收尾归档、周报与规则一致性；`ai:verify` 从 `verify:changed --json` 的逐档人类可读输出之后截取末尾 JSON 信封，不再因前置日志误判 `details` 为空。
   - 对齐 bundle 体积预算基线：CI 生产构建实测 gzip 总量 `2916.8 KB → 2916.9 KB`（+98 B，文件数不变 275），而本分支与主干之间没有任何 `src/` 改动，系基线在 CI 环境之外生成导致的环境漂移；按 CI 读数把基线 `metric.gzip` 校准为 `2986908`，使 PR 档体积硬档恢复可判定。
+
+## Fixed
+
+- 修正关键 E2E 用例「满页 2000 行只渲染视口内的几十行」的切页耗时计时方式：改在页面内直接点「更早的一页」并用 `requestAnimationFrame` 等页码文案更新，不再把 Playwright 的 click 可操作性等待与 `expect` 轮询算进 1500ms 上限（CI runner 上实测 1.6s~2.6s 与本分支改动无关却恒红）。
