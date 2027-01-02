@@ -197,6 +197,38 @@
       "what": "gates-which 的渲染层分件：用例那一节（默认目录聚合摘要 / --full-list）、规范那一节与 --json 机器面",
       "why": "模块件：被 gates-which.mjs 静态 import，只做读数怎么排给人看，取数仍走 affected-tests.mjs 判决链，不自行判红或决定退出码；拆出只为把入口压回 R5 推荐线内。"
     },
+    "gates-which-classify.mjs": {
+      "what": "gates-which 的门禁分堆与事实收集分件：钩子分档、收窄面命中、一键门禁档与受影响用例/规范事实",
+      "why": "模块件：被 gates-which.mjs 与 ai-brief.mjs 静态 import，只转述既有执行者的登记，不判红也不决定退出码；拆出只为守住文件长度上限。"
+    },
+    "ai-brief.mjs": {
+      "what": "AI 开工上下文包入口（pnpm ai:brief）：按改动面汇总门禁/用例/规范/E2E 读数与下一步",
+      "why": "薄编排入口：复用 gates:which 的取数原语与结构，只拼上下文包、不新增判据，退码沿用取数结果；不是门禁链上的判据脚本。"
+    },
+    "ai-verify.mjs": {
+      "what": "AI 本地验证入口（pnpm ai:verify）：转调 verify:changed 并把各档读数归一成统一信封",
+      "why": "薄编排入口：判据与退码都来自 verify:changed，本脚本只做输出归一与透传；不是独立判据脚本。"
+    },
+    "ai-ledger.mjs": {
+      "what": "AI 任务过程账本模块（事件追加、脱敏、摘要与读取）",
+      "why": "模块件：被 ai-task / ai-report / ai-brief / ai-verify / session-report 静态 import，只落本地 .workbuddy 账本，不判门禁成败。"
+    },
+    "ai-risk.mjs": {
+      "what": "AI 任务风险分级规则与审批矩阵（R0..R3）",
+      "why": "纯函数模块件：被 ai-task.mjs 与契约用例静态 import，只做路径风险推断，不读写文件、不判门禁成败。"
+    },
+    "ai-task.mjs": {
+      "what": "AI 任务合同与默认隔离入口（pnpm ai:task）：生成合同、推断风险、建 worktree 与开工事件",
+      "why": "任务编排入口：只编排 git worktree、合同与账本，不定义门禁判据，不接 pre-commit 或平台门禁链。"
+    },
+    "ai-report.mjs": {
+      "what": "AI 任务过程账本聚合读账口（pnpm ai:report）",
+      "why": "只读报告入口：汇总本地账本指标，不判红、不写平台，不是门禁链上的判据脚本。"
+    },
+    "dev-query.mjs": {
+      "what": "跨平台开发问答入口（pnpm dev:query）：type-errors / find / scripts / clean-next-types",
+      "why": "只读查询与缓存清理入口：把 POSIX shell 示例收成跨平台 Node 实现，不定义门禁判据、不接 pre-commit 或平台门禁链。"
+    },
     "affected-graph-cache.mjs": {
       "what": "受影响用例判决链的静态 import 图磁盘缓存（内容指纹失效、落 node_modules/.cache）",
       "why": "模块件：被 affected-tests.mjs 静态 import，只做「图的存取与指纹」，不自行判红或决定退出码；缓存未命中就现建，写不进去只是不复用。"

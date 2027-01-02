@@ -218,6 +218,35 @@ describe("doc-lines --check —— 软预算的判定档（8047）", () => {
     }
   });
 
+  test("合并提交：合并进来的上游增长不按首个父提交复判；合并本身再加行才算越线", () => {
+    const root = makeDocRepo(801);
+    try {
+      const rel = "docs/standards/a.md";
+      execFileSync("git", ["-C", root, "checkout", "-q", "-b", "side"]);
+      writeFileSync(join(root, rel), "x\n".repeat(900), "utf8");
+      execFileSync("git", ["-C", root, "add", rel]);
+      execFileSync("git", ["-C", root, "commit", "-qm", "side grows doc"]);
+      execFileSync("git", ["-C", root, "checkout", "-q", "master"]);
+      writeFileSync(join(root, "notes.txt"), "diverge\n", "utf8");
+      execFileSync("git", ["-C", root, "add", "notes.txt"]);
+      execFileSync("git", ["-C", root, "commit", "-qm", "diverge"]);
+      execFileSync("git", ["-C", root, "merge", "--no-commit", "--no-ff", "side"], {
+        stdio: "ignore",
+      });
+
+      const merged = run(["--check", "--staged"], { DOC_LINES_ROOT: root });
+      expect(merged.code).toBe(0);
+
+      writeFileSync(join(root, rel), "x\n".repeat(901), "utf8");
+      execFileSync("git", ["-C", root, "add", rel]);
+      const extra = run(["--check", "--staged"], { DOC_LINES_ROOT: root });
+      expect(extra.code).toBe(1);
+      expect(extra.output).toContain("不得增长");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   test("不带 --staged 时按相对基线的改动面 + 工作区判", () => {
     const root = makeDocRepo(801);
     try {

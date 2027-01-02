@@ -2,82 +2,42 @@
 /**
  * gates-which.mjs —— 对着一批改动回答三件事：**该跑哪几条门禁、该跑哪份用例、该读哪一节规范**（ISSUE #2765）。
  *
- * 为什么需要它：本地默认档只跑形态档 D0（重档与「受影响用例」的执行者在平台，
- * 规范 §13.5.25），于是「不知道该跑哪条」直接等于「推上去让平台告诉我红了哪格」——
- * 一次平台往返是分钟到十几分钟。而这三个问题的答案此前分别散在：钩子文本、
- * `quality-gate.mjs` 的 `GATES`、`fixed-gate-input-faces.mjs`、以及 `AGENTS.md`
- * 那张只能人眼读的表里。
- *
- * ── 三条口径（全部沿用既有执行者，硬规则 27 第一条）─────────────────────
- *
- *   · **门禁**：本地两档 / 重档的划分取自 `readHookSteps()` + `localTierLabels()`
- *     （钩子文本是唯一出处）；「这次碰没碰某条判据的收窄面」取自
- *     `ci-incremental-gates.mjs` 的登记 + `faceTouched()`（平台 `ifModify` 与复合档
- *     逐条收窄用的是同一份 glob）；一键门禁的档名取自 `quality-gate.mjs` 导出的 `GATES`。
- *     **登记表为空**（#3586 后 `INCREMENTAL_GATES` 今日长度 = 0，实际收窄在 GA 的
- *     `pr-gate.yml` 那一侧）时，本入口不会把这一维伪装成「任何改动都可能让它们红」，
- *     而是明说「登记表为空 ⇒ 这一维今日不参与判定」（ISSUE #6066）。
- *   · **用例**：直接起 `scripts/affected-tests/affected-tests.mjs --changed-stdin --json` 那条判决链，
- *     本文件不重算 import 图、不另写筛法。
- *   · **规范**：读 `scripts/docs/doc-reading-map.mjs`（`AGENTS.md` 那张表的机器可读副本，
- *     两边由 `tests/gates-which.test.ts` 双向核对）。
- *
- * ── 边界（输出里逐条印出来，不许静默）──────────────────────────────────
- *
- *   · **在册 ≠ 出勤**：这里给的是「建议跑」，不是「已跑」——不许被读成「全套过了」。
- *   · 用例那一半判的是**静态 import 图**，运行时拼出来的路径抓不到（§13.5.8）⇒
- *     给的是**增量面**，不是全量凭证（全量是 `pnpm test` / `pnpm check:all`）。
- *   · **改动面为空 / 取不到基线 ⇒ 没有结论（退 2）**，不是「什么都不用跑」。
- *   · **改动面按「基线 + 工作区」合并算**（ISSUE #6066）：站在 master 上还没开分支、
- *     先改后 commit 是本仓的常态；`resolveChangedFiles({ includeWorkingTree: true })`
- *     让「我到底在动什么」不再被 HEAD 与基线同 sha 抹平成空集。仍然「基线同 sha +
- *     工作区也空」才退 2。
- *
- * 本入口**只读**：不跑任何门禁、不写文件、不挂进 pre-commit（这是导航面，不是判据面）。
+ * 三条口径全部沿用既有执行者：门禁分堆转述钩子文本与收窄登记表；用例起
+ * `affected-tests.mjs --changed-stdin --json` 判决链；规范读 `docs/doc-reading-map.mjs`。
+ * 本入口只读，不跑任何门禁、不写文件。
  *
  * 用法：
  *   pnpm gates:which                      按当前分支相对基线的改动面答三问
- *   pnpm gates:which --changed <路径>…    用显式名单（改名旧侧要自己一并给出）
- *   pnpm gates:which --help               打出这段用法
+ *   pnpm gates:which --changed <路径…>    用显式名单（改名旧侧要自己一并给出）
+ *   pnpm gates:which --full-list          用例那一节铺开整份名单
+ *   pnpm gates:which --json               机器可读：stdout 只输出单个 JSON 文档，失败路径也是
  *
- * 退出码：0 = 三问都有读数；2 = 没有结论（改动面为空 / 取不到基线 / 用例链读不到 /
- * 不认识的参数）—— 2 不是绿，也不是「没有问题」。
+ * 退出码：0 = 三问都有读数；2 = 没有结论（改动面为空 / 取不到基线 / 用例链读不到 / 不认识的参数）。
  */
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 
-import { readHookSteps, localTierLabels } from "../base-check/hook-steps.mjs";
-import {
-  INCREMENTAL_GATES,
-  faceTouched,
-  narrowingEntryForScript,
-} from "../ci/ci-incremental-gates.mjs";
 import { resolveChangedFiles } from "../lib/changed-scope.mjs";
+import { gateResult, writeStdout } from "../lib/gate.mjs";
 import { matchDocReading } from "../docs/doc-reading-map.mjs";
 import { FIXED_STRUCTURAL_TESTS } from "../affected-tests/fixed-structural-tests.mjs";
-import { GATES } from "./quality-gate.mjs";
 import { e2eSection, emptyFaceMessage, mapE2eSelection } from "./e2e-which.mjs";
+import { collectGates, renderHookGateLines } from "./gates-which-classify.mjs";
 import {
   TAG,
   docsSection as renderDocsSection,
-  reportJson,
   testsSection as renderTestsSection,
 } from "./gates-which-render.mjs";
 import { isMainModule, scriptArgs } from "../lib/cli.mjs";
-import { writeStdout } from "../lib/gate.mjs";
 
+export { collectGates };
+export { classifyHeavySteps, gatesFor, scriptOf } from "./gates-which-classify.mjs";
 export { emptyFaceMessage };
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
-/* TAG 从 `gates-which-render.mjs` import（那一节与本文件共用同一枚，别在这里再写一份字面量）。 */
 
 /**
- * 解析参数：`--changed <路径…>`，加上三枚**输出形态**旗标（都不改判据）。
- *
- *   · `--full-list` 把用例那一整份名单铺开（默认只给按目录聚合的摘要 —— 一个文件
- *     的改动能拉出几百份用例，整行铺开会把终端淹掉）；
- *   · `--json` 机器可读：整份 JSON（含完整名单）打在 stdout，退出码语义不变；
- *   · `--json` 与 `--full-list` 可以同给（`--json` 本来就带全量名单，另一枚被忽略）。
+ * 解析参数：`--changed <路径…>`，加上三枚输出形态旗标（都不改判据）。
  *
  * @param {string[]} argv
  * @returns {{changed: string[] | null, help: boolean, unknown: string[], fullList: boolean, json: boolean}}
@@ -113,98 +73,7 @@ export function parseArgs(argv) {
 }
 
 /**
- * 从一条钩子步骤的命令里认出它跑的是哪份脚本（`scripts/*.mjs|cjs`）。
- *
- * 认不出就是「它跑的是别的执行者」（`tsc` / `eslint` / 组合入口）——按「没有可收窄的
- * 面」处理，不猜。
- *
- * @param {string[]} argv
- * @returns {string | null}
- */
-export function scriptOf(argv) {
-  for (const raw of argv) {
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- 运行期兜底保留（类型声明未覆盖未传/缺省值）
-    const token = String(raw ?? "").replaceAll("\\", "/");
-    /* #3930 起脚本可以带域子目录（`scripts/ship/ship.mjs`）：捕获段允许 `/`。 */
-    const m = /(?:^|\/)scripts\/(?<script>[A-Za-z0-9._/-]+\.(?:mjs|cjs))$/.exec(token);
-    const script = m?.groups?.["script"];
-    if (script) {
-      return `scripts/${script}`;
-    }
-  }
-  return null;
-}
-
-/**
- * 把重档步骤按「这次改动碰没碰到它的收窄面」分堆。
- *
- * 本地档来自 `localTierLabels()`；重档 = 其余。收窄面只按 `ci-incremental-gates.mjs`
- * 的登记判（`narrowingEntryForScript` + `faceTouched`）——与平台的 `ifModify` 和
- * 复合档的逐条收窄**同一份 glob**，不另立第二套。
- *
- * 收窄面的反查可由 `deps.faceFor` 注入：机制用例拿假登记表做正/负控，不依赖真仓
- * `INCREMENTAL_GATES` 此刻是否为空（#3586 后它暂空，但分堆机制仍要有覆盖）。
- * 缺省仍是 `narrowingEntryForScript` —— 真仓读数只从既有登记表来，不另立判定。
- *
- * `deps.registrySize` 与 `INCREMENTAL_GATES.length` 同源，可被用例注入假值：这条
- * 数字用来在**渲染层**区分「登记表为空 ⇒ 这一维今日不参与判定」与「登记表有项、
- * 本次一条都没碰到登记过的收窄面」两件事（ISSUE #6066）——两种结论此前挤在同一行，
- * 读者分不出来。
- *
- * @param {string[]} changed
- * @param {{readSteps?: typeof readHookSteps, tierLabels?: typeof localTierLabels,
- *   faceFor?: (script: string) => { globs: readonly string[] } | null,
- *   registrySize?: number}} [deps]
- * @returns {{
- *   localTier: number,
- *   totalSteps: number,
- *   heavy: number,
- *   hit: Array<{label: string, script: string | null}>,
- *   skippable: Array<{label: string, script: string | null}>,
- *   noFace: Array<{label: string, script: string | null}>,
- *   registrySize: number,
- * }}
- */
-export function classifyHeavySteps(changed, deps = {}) {
-  const steps = (deps.readSteps ?? readHookSteps)();
-  const local = (deps.tierLabels ?? localTierLabels)();
-  const faceFor = deps.faceFor ?? narrowingEntryForScript;
-  const registrySize = deps.registrySize ?? INCREMENTAL_GATES.length;
-  const heavy = steps.filter((s) => !local.has(s.label));
-  /** @type {Array<{label: string, script: string | null}>} */
-  const hit = [];
-  /** @type {Array<{label: string, script: string | null}>} */
-  const skippable = [];
-  /** @type {Array<{label: string, script: string | null}>} */
-  const noFace = [];
-  for (const step of heavy) {
-    const script = scriptOf(step.argv);
-    const entry = script === null ? null : faceFor(script);
-    if (entry === null) {
-      noFace.push({ label: step.label, script });
-      continue;
-    }
-    (faceTouched(entry, changed) ? hit : skippable).push({
-      label: step.label,
-      script,
-    });
-  }
-  return {
-    localTier: local.size,
-    totalSteps: steps.length,
-    heavy: heavy.length,
-    hit,
-    skippable,
-    noFace,
-    registrySize,
-  };
-}
-
-/**
  * 起 `affected-tests.mjs` 那条判决链，读回它自己的 JSON。
- *
- * 长清单走 `--changed-stdin`（argv 有长度上限，`affected-tests.mjs` 的文件头写着这一档）；
- * 拿不到读数时**把它的 stderr 原样带回来**，不折成空清单。
  *
  * @param {string[]} changed
  * @param {{spawn?: typeof spawnSync}} [deps]
@@ -241,134 +110,82 @@ export function affectedTests(changed, deps = {}) {
 }
 
 /**
- * 一行里列出名字（空清单说「无」）。
+ * 用例事实（结构化）：直接转述 affected-tests 的 JSON；取不到读数时保留原因与原文。
  *
- * @param {Array<{label: string}>} list
- * @returns {string}
+ * @param {string[]} changed
+ * @param {ReturnType<typeof affectedTests>} [got]
+ * @returns {{ok: true, mode: string, tests: string[], reasons: Record<string, string>,
+ *   fixedStructural: number, affected: number}
+ *   | {ok: false, reason: string, mode: null, tests: string[], reasons: Record<string, string>,
+ *   fixedStructural: number, affected: number, stdout: string, stderr: string}}
  */
-function names(list) {
-  return list.length === 0 ? "无" : list.map((x) => x.label).join(" / ");
+export function collectTests(changed, got = affectedTests(changed)) {
+  if (!got.ok) {
+    return {
+      ok: false,
+      reason: got.reason,
+      mode: null,
+      tests: [],
+      reasons: {},
+      fixedStructural: 0,
+      affected: 0,
+      stdout: got.stdout,
+      stderr: got.stderr,
+    };
+  }
+  const { mode, tests, reasons } = got.result;
+  const fixedStructural = tests.filter((t) => FIXED_STRUCTURAL_TESTS.includes(t)).length;
+  return {
+    ok: true,
+    mode,
+    tests,
+    reasons,
+    fixedStructural,
+    affected: tests.length - fixedStructural,
+  };
 }
 
 /**
- * 门禁那一节。
- *
- * `gatesFor()` 把「重档怎么分堆 + 分档表 + 一键档 + 平台 `ifModify`」这几行按既有
- * `classifyHeavySteps` 的读数渲染出来；导出这一格是为了让 ISSUE #6066 的两分支
- * （登记表空 vs 登记表非空）能各测一次，不必再靠真仓 `INCREMENTAL_GATES` 此刻
- * 是否为空——机制用例与真实读数分家，表一动不会悄悄让半边判据失效。
+ * 规范事实（结构化）：直接取 doc-reading-map 的匹配结果。
  *
  * @param {string[]} changed
- * @param {{classify?: typeof classifyHeavySteps,
- *   readSteps?: typeof readHookSteps, tierLabels?: typeof localTierLabels,
- *   faceFor?: (script: string) => { globs: readonly string[] } | null,
- *   registrySize?: number}} [deps]
- * @returns {{lines: string[], ok: boolean}}
+ * @returns {{matched: ReturnType<typeof matchDocReading>["matched"], actionOnly: ReturnType<typeof matchDocReading>["actionOnly"]}}
  */
-export function gatesFor(changed, deps = {}) {
-  /* deps 原样下传：`classifyHeavySteps` 从里头取 `readSteps` / `tierLabels` / `faceFor`
-   * / `registrySize`，注入的夹具表能一路落到分堆层（ISSUE #6066 的机制用例正是
-   * 靠这一层把「登记表空 vs 有项」各测一次）。 */
-  const cls = (deps.classify ?? classifyHeavySteps)(changed, deps);
-  const lines = [];
-  let ok = false;
-  if (cls.totalSteps === 0) {
-    lines.push(
-      "  · ⚠ 读不到 .githooks/pre-commit 的步骤行 —— 门禁那一半没有结论（不是「没有门禁」）",
-    );
-  } else {
-    ok = true;
-    lines.push(
-      `  · 钩子分档（.githooks/pre-commit）：本地形态档 ${cls.localTier} 条（每次提交自动跑，不用挑）` +
-        `；重档 ${cls.heavy} 条（本地默认不跑）`,
-    );
-    /* ISSUE #6066：登记表今日为空 vs 登记表有项但本次没碰到 —— 两种结论此前挤在
-     * 同一格（都会说「碰到收窄面会跑 0 条」+「没有收窄面、任何改动都可能让它们红」），
-     * 读者看不出「这一维今日不参与判定」与「这一维今日参与、只是本次没命中」的差别。
-     * 分开说：空表就明说空表 + 收窄在 GA 的 `pr-gate.yml` 那一侧（#3586 迁移记录）。 */
-    if (cls.registrySize === 0) {
-      lines.push(
-        `      - 收窄面登记表今日为空（${cls.heavy} 条重档都在这一格）：` +
-          "#3586 之后本仓的 `ifModify` 收窄登记在 GA 的 `pr-gate.yml` 那一侧，CNB 这份表不参与判定 —— " +
-          "把这条读成「任何改动都可能让它们红」是错的",
-      );
-    } else {
-      lines.push(
-        `      - 本次碰到收窄面、会跑：${cls.hit.length} 条${
-          cls.hit.length > 0
-            ? `\n          ${cls.hit.map((x) => `${x.label}（${x.script}）`).join("\n          ")}`
-            : "（改动面一条都没碰到登记过的收窄面）"
-        }`,
-      );
-      if (cls.skippable.length > 0) {
-        lines.push(`      - 按收窄面可跳过：${names(cls.skippable)}`);
-      }
-      lines.push(`      - 没有收窄面、任何改动都可能让它们红：${names(cls.noFace)}`);
-    }
-  }
-  return { lines, ok };
+export function collectDocs(changed) {
+  return matchDocReading(changed);
 }
 
 /**
  * 门禁那一节（完整版：分堆 + 一键档 + 平台 `ifModify`，前面带一行节标题）。
  *
  * @param {string[]} changed
- * @returns {{lines: string[], ok: boolean}}
+ * @returns {{lines: string[], ok: boolean, facts: ReturnType<typeof collectGates>}}
  */
 function gatesSection(changed) {
-  const { lines: gateLines, ok } = gatesFor(changed);
-  const lines = [`${TAG} 门禁（全部转述既有执行者的登记；「在册」≠「已跑」）`, ...gateLines];
-
-  const gateKeys = Object.entries(GATES);
-  const defaultKeys = gateKeys.filter(([, g]) => g.run !== false).map(([k]) => k);
-  const onDemand = gateKeys.filter(([, g]) => g.run === false).map(([k]) => k);
+  const facts = collectGates(changed);
+  const lines = [
+    `${TAG} 门禁（全部转述既有执行者的登记；「在册」≠「已跑」）`,
+    ...renderHookGateLines(facts),
+  ];
   lines.push(
-    `  · 一键门禁档（scripts/gates/quality-gate.mjs 的 GATES，共 ${gateKeys.length} 档）：` +
-      `${defaultKeys.join(" / ")}（按需档：${onDemand.join(" / ")}）`,
+    `  · 一键门禁档（scripts/gates/quality-gate.mjs 的 GATES，共 ${facts.qualityGate.total} 档）：` +
+      `${facts.qualityGate.default.join(" / ")}（按需档：${facts.qualityGate.onDemand.join(" / ")}）`,
   );
-
-  const platform = INCREMENTAL_GATES.map((entry) => ({
-    name: entry.name,
-    run: faceTouched(entry, changed),
-  }));
-  const willRun = platform.filter((p) => p.run).map((p) => p.name);
-  const willSkip = platform.filter((p) => !p.run).map((p) => p.name);
+  const willRun = facts.incremental.filter((p) => p.run).map((p) => p.name);
+  const willSkip = facts.incremental.filter((p) => !p.run).map((p) => p.name);
   lines.push(
-    `  · 平台 ifModify 收窄（ci-incremental-gates 的 ${platform.length} 条登记）：` +
+    `  · 平台 ifModify 收窄（ci-incremental-gates 的 ${facts.incremental.length} 条登记）：` +
       `会跑 ${willRun.length} 条；可跳过 ${willSkip.length} 条${
         willSkip.length > 0
           ? `\n      会跑：${willRun.join(" / ") || "无"}\n      可跳过：${willSkip.join(" / ")}`
           : ""
       }`,
   );
-  return { lines, ok };
-}
-
-/**
- * E2E 那一节（ISSUE #4876）：按改动面给出相关 spec 与可复跑命令。
- *
- * 只转述 `e2e:which` 的映射，不在这一层另立判定；它是「建议跑」，不是「已跑」。
- * @param {string[]} changed
- * @returns {string[]}
- */
-function e2eForGates(changed) {
-  return e2eSection(changed, mapE2eSelection(changed));
+  return { lines, ok: facts.ok, facts };
 }
 
 /**
  * 取改动面：`--changed` 显式名单优先，缺省走 `resolveChangedFiles({ includeWorkingTree: true })`。
- *
- * ISSUE #6066：本仓的常态是「先改、再开分支、再提交」——站在 master 上（`HEAD` =
- * `origin/master`）时，只看「基线相对 HEAD 动了什么」的改动面就是空的。这里必须
- * 显式打开工作区，把「已跟踪的暂存/未暂存（`git diff HEAD`）+ 未跟踪（`ls-files -o`）」
- * 并入，否则用户手里的「我到底在动什么」会被抹成空集。仍然「基线同 sha + 工作区也空」
- * 才退 2（`main()` 里 `files.length === 0` 那一格）。
- *
- * ISSUE #6067 补正：#6066 正文那句「不报 2、照『改动面 = 0』往下算」在本检出**不成立**
- * ——空树时它确实退 2；真实缺口只落在「已跟踪但未提交」那一半，而那一半由
- * `workingTreeFiles()` 的 `git diff HEAD` 覆盖（`tests/changed-scope.test.ts` 钉了这族）。
- * 这一格抽成可注入函数：`resolveChangedFiles` 由调用处给假件，**钉住调用点的契约**
- * （必须带 `includeWorkingTree: true`），#6066 那半边修复从此有机器判据守着。
  *
  * @param {string[] | null} changed
  * @param {{resolveChangedFiles?: typeof resolveChangedFiles}} [deps]
@@ -385,6 +202,31 @@ export function resolveFace(changed, deps = {}) {
     };
   }
   return resolve({ includeWorkingTree: true });
+}
+
+/**
+ * `--json` 失败路径：错误写 stderr，stdout 仍只输出单个 JSON 文档。
+ *
+ * @param {{json: boolean, message: string, problems: string[], details?: unknown}} input
+ * @returns {2}
+ */
+function failWith(input) {
+  process.stderr.write(`${TAG} ${input.message}\n`);
+  if (input.json) {
+    const gate = gateResult({ code: 2, problems: input.problems, details: input.details ?? null });
+    writeStdout(
+      `${JSON.stringify(
+        {
+          ...gate,
+          stage: "gates:which",
+          nextAction: "fix-invocation-or-baseline",
+        },
+        null,
+        2,
+      )}\n`,
+    );
+  }
+  return 2;
 }
 
 /**
@@ -407,64 +249,112 @@ export function main(argv = scriptArgs()) {
     return 0;
   }
   if (unknown.length > 0) {
-    process.stderr.write(
-      `${TAG} 不认识的参数：${unknown.join(" / ")} —— 本入口只认 --changed <路径…> / --full-list / --json；` +
-        "拼错的旗标不会生效，退 2 表示这次什么都没查（不是「没有问题」）\n",
-    );
-    return 2;
+    return failWith({
+      json,
+      message:
+        `不认识的参数：${unknown.join(" / ")} —— 本入口只认 --changed <路径…> / --full-list / --json；` +
+        "拼错的旗标不会生效，退 2 表示这次什么都没查（不是「没有问题」）",
+      problems: [`不认识的参数：${unknown.join(" / ")}`],
+    });
   }
 
   if (changed?.length === 0) {
-    process.stderr.write(
-      `${TAG} \`--changed\` 后面没有路径 —— 这不是「改动面为空」，是没有给名单（退 2）\n`,
-    );
-    return 2;
+    return failWith({
+      json,
+      message: "`--changed` 后面没有路径 —— 这不是「改动面为空」，是没有给名单（退 2）",
+      problems: ["--changed 没有给路径名单"],
+    });
   }
 
   /** @type {{ok: true, files: string[], renamedFrom: string[], via: string} | {ok: false, reason: string}} */
   const face = resolveFace(changed, {});
   if (!face.ok) {
-    process.stderr.write(
-      `${TAG} 没有结论：取不到改动面（${face.reason}）——「取不到」不等于「什么都不用跑」（退 2）\n`,
-    );
-    return 2;
+    return failWith({
+      json,
+      message: `没有结论：取不到改动面（${face.reason}）——「取不到」不等于「什么都不用跑」（退 2）`,
+      problems: [`取不到改动面：${face.reason}`],
+    });
   }
   const files = [...new Set([...face.files, ...face.renamedFrom])]
     .map((f) => String(f).replaceAll("\\", "/"))
     .filter(Boolean);
   if (files.length === 0) {
-    process.stderr.write(emptyFaceMessage(face.via));
-    return 2;
+    return failWith({
+      json,
+      message:
+        `没有结论：改动面为空（${face.via}）—— 空清单不能被读成「什么都不用跑」，` +
+        "先确认基线取对了（或用 `--changed` 给显式名单）（退 2）",
+      problems: [`改动面为空（${face.via}）`],
+      details: { via: face.via, files: [] },
+    });
   }
-  /* 人读面先念一行「这份读数是按什么改动面算的」；机器面（`--json`）不许它混进
-   * stdout —— 那会让 `JSON.parse` 在任何调用方那里当场炸。 */
+  /* 人读面先念一行「这份读数是按什么改动面算的」；机器面（`--json`）不许它混进 stdout。 */
   if (!json) {
     writeStdout(`${TAG} 改动面：${files.length} 个路径（${face.via}）\n`);
   }
 
   const gates = gatesSection(files);
-  /* 用例那一节住在 `gates-which-render.mjs`（默认摘要 / `--full-list` / `--json` 的排版
-   * 都在那边）；取数仍走这里这条判决链，本文件不另算一遍。 */
-  const tests = renderTestsSection(affectedTests(files), {
-    fullList,
-    fixedStructural: FIXED_STRUCTURAL_TESTS,
-  });
-  const docs = renderDocsSection(matchDocReading(files));
-  const e2e = e2eForGates(files);
+  const got = affectedTests(files);
+  const tests = renderTestsSection(got, { fullList, fixedStructural: FIXED_STRUCTURAL_TESTS });
+  const testFacts = collectTests(files, got);
+  const docsFacts = collectDocs(files);
+  const e2eFacts = mapE2eSelection(files);
+  const docsLines = renderDocsSection(docsFacts);
+  const e2eLines = e2eSection(files, e2eFacts);
   const exitCode = gates.ok && tests.ok ? 0 : 2;
-  /* 机器面：整份结构化读数（含完整用例名单）打在 stdout，退出码语义一字不变。
-   * 人读面在默认档只给摘要 —— 两种形态共用上面这几节，不另算一遍。 */
+  const problems = [];
+  if (!gates.ok) {
+    problems.push("读不到 .githooks/pre-commit 的步骤行，门禁那一半没有结论");
+  }
+  if (!testFacts.ok) {
+    problems.push(`受影响用例链没取到读数：${testFacts.reason}`);
+  }
+
   if (json) {
+    const gate = gateResult({
+      code: exitCode,
+      problems,
+      details: {
+        via: face.via,
+        files,
+        gates: gates.facts,
+        tests: testFacts,
+        docs: docsFacts,
+        e2e: e2eFacts,
+      },
+    });
+    const testsOut = {
+      ...testFacts,
+      mode: tests.mode,
+      count: testFacts.tests.length,
+      list: testFacts.tests,
+      lines: tests.lines,
+    };
+    const gatesOut = { ...gates.facts, lines: gates.lines };
+    const docsOut = { ...docsFacts, lines: docsLines };
+    const e2eOut = { ...e2eFacts, lines: e2eLines };
     writeStdout(
       `${JSON.stringify(
-        reportJson({ changed: files, via: face.via, gates, tests, docs, e2e, exitCode }),
+        {
+          ...gate,
+          stage: "gates:which",
+          changed: files,
+          via: face.via,
+          files,
+          gates: gatesOut,
+          tests: testsOut,
+          docs: docsOut,
+          e2e: e2eOut,
+          exitCode,
+          nextAction: exitCode === 0 ? "run-verify-changed" : "resolve-missing-context",
+        },
         null,
         2,
       )}\n`,
     );
     return exitCode;
   }
-  for (const line of [...gates.lines, ...tests.lines, ...docs, ...e2e]) {
+  for (const line of [...gates.lines, ...tests.lines, ...docsLines, ...e2eLines]) {
     writeStdout(`${line}\n`);
   }
   writeStdout(
@@ -477,5 +367,6 @@ export function main(argv = scriptArgs()) {
 }
 
 if (isMainModule(import.meta.url)) {
-  process.exit(main());
+  /* 用 exitCode 而不是 process.exit：`--json` 的体积超过管道缓冲时，立即退出会把 stdout 截断。 */
+  process.exitCode = main();
 }

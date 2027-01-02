@@ -210,21 +210,24 @@ export function checkBudget(options = {}) {
     if (!changed.ok) {
       return changed;
     }
-    /** @type {Array<ReturnType<typeof judgeBudget>>} */
+    const mergeHead = gitText(["rev-parse", "--verify", "--quiet", "MERGE_HEAD"], root);
     const violations = [];
     for (const rel of changed.files) {
-      const head = gitText(["cat-file", "-e", `HEAD:${rel}`], root);
-      const before = head.ok
-        ? baselineLines("HEAD", rel, root)
-        : /** @type {{ok: true, lines: number | null}} */ ({ ok: true, lines: null });
-      if (!before.ok) {
-        return before;
+      let beforeLines = null;
+      for (const ref of mergeHead.ok ? ["HEAD", mergeHead.out.trim()] : ["HEAD"]) {
+        const before = baselineLines(ref, rel, root);
+        if (!before.ok) {
+          return before;
+        }
+        if (before.lines !== null) {
+          beforeLines = Math.max(beforeLines ?? 0, before.lines);
+        }
       }
       const current = gitText(["show", `:${rel}`], root);
       if (!current.ok) {
         return { ok: false, reason: `读不到暂存内容 :${rel}` };
       }
-      const judged = judgeBudget(rel, before.lines, linesFromText(current.out));
+      const judged = judgeBudget(rel, beforeLines, linesFromText(current.out));
       if (!judged.ok) {
         violations.push(judged);
       }
@@ -245,11 +248,7 @@ export function checkBudget(options = {}) {
           )
         : target;
     if (candidate === undefined) {
-      return {
-        ok: false,
-        reason:
-          "取不到 PR 目标 sha，也取不到要并进去的那条（origin/master / master）—— 先 fetch 再跑",
-      };
+      return { ok: false, reason: "取不到 PR 目标 sha / origin/master（先 fetch 再跑）" };
     }
     const mb = gitText(["merge-base", candidate, "HEAD"], root);
     if (!mb.ok || mb.out.trim() === "") {
