@@ -134,7 +134,8 @@ function qualityGateModes() {
       current = null;
       continue;
     }
-    if (current && /run:\s*false/.test(line)) {
+    // 注释里提到 run:false 不算（否则会把相邻条目的“当前 gate”误判为 not-in-all）。
+    if (current && !/^\s*(?:\/\/|\/?\*|\*\/)/.test(line) && /run:\s*false/.test(line)) {
       notInAll.add(current);
     }
   }

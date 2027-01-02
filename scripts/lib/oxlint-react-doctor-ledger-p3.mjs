@@ -6,17 +6,20 @@
  * 逐字路径、新增文件不继承豁免、清一份删一行 —— 只按分份单独装着，避免顶破
  * `max-lines` 400 行。口径与判据见 `./oxlint-react-doctor-ledger.mjs` 文件头。
  *
- * @type {Array<{files: Array<string>, rules: import("oxlint").DummyRuleMap}>} */
+ * @type {Array<{files: Array<string>, rules: import("oxlint").DummyRuleMap, expiresOn: string}>} */
 export const reactDoctorLedgerOverridesPart = [
   {
+    expiresOn: "2027-03-31",
     files: ["src/components/studio/codefilm/hooks/use-codefilm-workspace.ts"],
     rules: { "react-doctor/effect-needs-cleanup": "off" },
   },
   {
+    expiresOn: "2027-03-31",
     files: ["src/server/api/routers/character-library-generation.ts"],
     rules: { "react-doctor/js-cache-property-access": "off" },
   },
   {
+    expiresOn: "2027-03-31",
     files: [
       "src/app/[(]main[)]/settings/components/AppearanceSectionParts.tsx",
       "src/components/studio/queue/hooks/use-queue-batch-actions.ts",
@@ -44,10 +47,12 @@ export const reactDoctorLedgerOverridesPart = [
     rules: { "react-doctor/js-combine-iterations": "off" },
   },
   {
+    expiresOn: "2027-03-31",
     files: ["src/components/studio/workflow-library/hooks/use-workflow-import-batch.ts"],
     rules: { "react-doctor/js-flatmap-filter": "off" },
   },
   {
+    expiresOn: "2027-03-31",
     files: [
       "src/lib/codefilm/compose-plan.ts",
       "src/server/agent/run-engine-execs-shot.ts",
@@ -56,6 +61,7 @@ export const reactDoctorLedgerOverridesPart = [
     rules: { "react-doctor/js-index-maps": "off" },
   },
   {
+    expiresOn: "2027-03-31",
     files: [
       "src/components/studio/characters/CharacterDetailModalParts-2.tsx",
       "src/components/studio/project-canvas/hooks/use-image-generation-selection.ts",
@@ -76,14 +82,17 @@ export const reactDoctorLedgerOverridesPart = [
     rules: { "react-doctor/js-set-map-lookups": "off" },
   },
   {
+    expiresOn: "2027-03-31",
     files: ["src/components/studio/logs/use-log-panel-page.ts"],
     rules: { "react-doctor/no-adjust-state-on-prop-change": "off" },
   },
   {
+    expiresOn: "2027-03-31",
     files: ["src/components/studio/workflow-library/sections/WorkflowParamDiffView.tsx"],
     rules: { "react-doctor/no-all-caps-body-text": "off" },
   },
   {
+    expiresOn: "2027-03-31",
     files: [
       "src/app/[(]main[)]/settings/components/UsageTestDialogParts.tsx",
       "src/components/studio/project-canvas/CanvasNode/ErrorPanelParts.tsx",
@@ -94,10 +103,12 @@ export const reactDoctorLedgerOverridesPart = [
     rules: { "react-doctor/no-cramped-container-padding": "off" },
   },
   {
+    expiresOn: "2027-03-31",
     files: ["src/components/studio/project-home/SeriesOrganizerSections.tsx"],
     rules: { "react-doctor/no-derived-useState": "off" },
   },
   {
+    expiresOn: "2027-03-31",
     files: [
       "src/components/studio/shell/AppShellSidebarProjects.tsx",
       "src/components/studio/assets/AddToAssetLibraryDialog.tsx",
@@ -106,14 +117,17 @@ export const reactDoctorLedgerOverridesPart = [
     rules: { "react-doctor/no-giant-component": "off" },
   },
   {
+    expiresOn: "2027-03-31",
     files: ["src/components/studio/project-canvas/HistoryPanelParts.tsx"],
     rules: { "react-doctor/no-hover-only-reveal": "off" },
   },
   {
+    expiresOn: "2027-03-31",
     files: ["src/components/studio/workflow/WorkflowNodeJsonPopoverBody.tsx"],
     rules: { "react-doctor/no-inline-exhaustive-style": "off" },
   },
   {
+    expiresOn: "2027-03-31",
     files: [
       "src/components/studio/codefilm/CodeFilmShotCard.tsx",
       "src/components/studio/codefilm/CodeFilmWorkspaceSections.tsx",
@@ -121,6 +135,7 @@ export const reactDoctorLedgerOverridesPart = [
     rules: { "react-doctor/no-locale-format-in-render": "off" },
   },
   {
+    expiresOn: "2027-03-31",
     files: [
       "src/components/studio/workflow-library/hooks/use-workflow-library-queries.ts",
       "src/components/workshop/hooks/use-model-test-native-io.ts",
@@ -129,10 +144,12 @@ export const reactDoctorLedgerOverridesPart = [
     rules: { "react-doctor/no-pass-data-to-parent": "off" },
   },
   {
+    expiresOn: "2027-03-31",
     files: ["src/components/studio/project-home/SeriesOrganizerSections.tsx"],
     rules: { "react-doctor/no-placeholder-only-field": "off" },
   },
   {
+    expiresOn: "2027-03-31",
     files: [
       "src/components/studio/research/ResearchPrefsPanel.tsx",
       "src/components/workshop/hooks/use-model-adapters-state.ts",
@@ -140,14 +157,17 @@ export const reactDoctorLedgerOverridesPart = [
     rules: { "react-doctor/no-side-effect-in-state-updater-function": "off" },
   },
   {
+    expiresOn: "2027-03-31",
     files: ["src/components/workshop/CharacterCardEditor.tsx"],
     rules: { "react-doctor/no-small-form-control-text": "off" },
   },
   {
+    expiresOn: "2027-03-31",
     files: ["src/components/studio/workflow/WorkflowNodeJsonPopoverBody.tsx"],
     rules: { "react-doctor/no-tiny-text": "off" },
   },
   {
+    expiresOn: "2027-03-31",
     files: [
       "src/components/studio/styles/StyleLibrary.tsx",
       "src/components/studio/workflow-form/hooks/use-wire-port-drag.ts",
@@ -157,6 +177,7 @@ export const reactDoctorLedgerOverridesPart = [
     rules: { "react-doctor/prefer-module-scope-pure-function": "off" },
   },
   {
+    expiresOn: "2027-03-31",
     files: [
       "src/components/studio/workflow-library/hooks/use-workflow-library-queries.ts",
       "src/components/ui/sidebar-frame.tsx",
@@ -165,10 +186,12 @@ export const reactDoctorLedgerOverridesPart = [
     rules: { "react-doctor/prefer-module-scope-static-value": "off" },
   },
   {
+    expiresOn: "2027-03-31",
     files: ["src/components/studio/assets/hooks/use-asset-library-parts.ts"],
     rules: { "react-doctor/rendering-hydration-no-flicker": "off" },
   },
   {
+    expiresOn: "2027-03-31",
     files: [
       "src/components/studio/history/hooks/use-history-list-row-actions.ts",
       "src/components/studio/history/hooks/use-history-list-task-actions.ts",
@@ -183,6 +206,7 @@ export const reactDoctorLedgerOverridesPart = [
     rules: { "react-doctor/server-sequential-independent-await": "off" },
   },
   {
+    expiresOn: "2027-03-31",
     files: [
       "src/components/studio/logs/TaskLogModalShell.tsx",
       "src/components/studio/project-canvas/CanvasNode/CanvasNodeBody.tsx",
@@ -191,6 +215,7 @@ export const reactDoctorLedgerOverridesPart = [
     rules: { "react-doctor/shadcn-icon-button-requires-label": "off" },
   },
   {
+    expiresOn: "2027-03-31",
     files: [
       "src/lib/codefilm/blender-job.ts",
       "src/lib/codefilm/builtin-camera-moves.ts",

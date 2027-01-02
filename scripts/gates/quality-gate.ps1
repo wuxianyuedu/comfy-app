@@ -15,12 +15,12 @@ Usage:
   powershell -File scripts\gates\quality-gate.ps1 -Mode all
 
 Mode: typecheck | lint | format | test | dependencyAudit | depsFreshness | envContract |
-      tsNocheckLedger | storybook | bundleBudget | secretsHistory | rustCoverage |
+      tsNocheckLedger | exemptionExpiry | storybook | bundleBudget | secretsHistory | rustCoverage |
       dailyAttendance | mirrorAttendance | executorHostStability | oxlintZeroRules |
       premerge | depsUnused | lintRecompute | all
 #>
 param(
-  [ValidateSet("typecheck", "lint", "format", "test", "dependencyAudit", "depsFreshness", "envContract", "tsNocheckLedger", "storybook", "bundleBudget", "secretsHistory", "rustCoverage", "dailyAttendance", "mirrorAttendance", "executorHostStability", "oxlintZeroRules", "premerge", "depsUnused", "lintRecompute", "all")]
+  [ValidateSet("typecheck", "lint", "format", "test", "dependencyAudit", "depsFreshness", "envContract", "tsNocheckLedger", "exemptionExpiry", "storybook", "bundleBudget", "secretsHistory", "rustCoverage", "dailyAttendance", "mirrorAttendance", "executorHostStability", "oxlintZeroRules", "premerge", "depsUnused", "lintRecompute", "all")]
   [string]$Mode = "all"
 )
 

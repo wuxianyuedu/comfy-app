@@ -213,10 +213,10 @@ export const GATES = {
    * 判的是「谁有权不进类型判决面」，与 `typecheck` / `check:scripts-types` 判的
    * 「还剩多少条红」是两本账（不合并的理由见判据文件头）。
    */
-  tsNocheckLedger: {
-    label: "`@ts-nocheck` ledger (bidirectional: new escape / stale entry / missing reason)",
-    args: ["./check-ts-nocheck-ledger.cjs"],
-  },
+  // oxfmt-ignore
+  tsNocheckLedger: { label: "`@ts-nocheck` ledger (bidirectional: new escape / stale entry / missing reason)", args: ["./check-ts-nocheck-ledger.cjs"] },
+  // oxfmt-ignore
+  exemptionExpiry: { label: "Exemption ledger expiry (expired / missing due date fails)", args: ["./check-exemption-expiry.mjs"] },
   /**
    * **client chunk 体积预算**（ISSUE #1781，规范 §13.5.4）。
    *
