@@ -354,7 +354,7 @@ export function main(io = {}) {
       for (const row of rows) {
         /* 与本次 diff 里被删行逐字相同的行 = 整段搬运 / 拆篇带来的历史内容，
          * 不是新写的 tracker 引用：归历史面只数不判（见 removedLinesFromDiff）。 */
-        const isMoved = moved !== undefined && moved.has(row.text.trim());
+        const isMoved = moved?.has(row.text.trim()) ?? false;
         scanText(rel, row.text, row.line, judge && !isMoved);
       }
     }
