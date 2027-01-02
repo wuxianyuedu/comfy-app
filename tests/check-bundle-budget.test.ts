@@ -37,9 +37,8 @@ function seedChunks(repo: { write: (r: string, c: string) => void }, extra = 0):
   }
 }
 /**
- * 「判据那一半」的用例统一走**硬档**（ISSUE #2634）。2026-10-29 业主口径把两条总量判据开发期暂撤：
- * 默认档照量照打、不参与判定、退 0，于是「涨了要红」的用例若用默认档，断言的就成了撤档 —— 一律带
- * `--enforce-totals`。加旗标而非改 `TOTALS_ENFORCED`：旗标走同一段判定代码，撤档本身也拿到反向对照。
+ * 「判据那一半」的用例统一走**硬档**参数（`--enforce-totals`）。2026-10-29 的开发期暂撤已于恢复日结束，
+ * 默认档现在就是硬档；带旗标与否走同一段判定代码，旗标口子保留作显式自查面。
  */
 const enforce = (args: Array<string> = []): Array<string> => ["--enforce-totals", ...args];
 
@@ -402,11 +401,10 @@ describe("check-bundle-budget.cjs（提交门槛，规范 §13.5.4）", () => {
 });
 
 /**
- * 开发期暂撤那一档（ISSUE #2634，2026-10-29 业主口径）。这组用例**只有撤档态存在**：把 `TOTALS_ENFORCED`
- * 改回 `true` 的那一天会全部红 —— 那是设计的一部分，恢复的人必须带着读数决定删掉还是翻成「默认档也判」。
- * 所以刻意不断言「常量是 false」（那会把一次口径变更焊成长期判据），断言的是**默认档今天的行为**。
+ * 恢复硬档那一档：开发期暂撤（2026-10-29 起）在恢复日结束，默认档必须真的判。
+ * 断言的是**默认档的行为**（不是常量值）：同一份超限读数，默认档与 `--enforce-totals` 一样退 1。
  */
-describe("check-bundle-budget.cjs（开发期暂撤两条总量判据，ISSUE #2634）", () => {
+describe("check-bundle-budget.cjs（恢复硬档：两条总量判据恢复判定）", () => {
   /** 造一份「超出基线」的现场：先按默认档落基线，再往 gzip 与文件数两边都加。 */
   const growBeyondBaseline = (repo: {
     run: (a?: Array<string>) => { code: number; output: string };
@@ -415,39 +413,23 @@ describe("check-bundle-budget.cjs（开发期暂撤两条总量判据，ISSUE #2
     seedChunks(repo);
     expect(repo.run(["--update"]).code).toBe(0);
     /* 新增一个 chunk（文件数 +1）且让内容比基线里任何一块都大（gzip 总量上升）——
-     * 两条被暂撤的判据**同时**命中，正是 #2634 现场那种形态。 */
+     * 两条总量判据**同时**命中。 */
     chunk(repo, "99-growth.js", `/* ${"x".repeat(40_000)} */\n`);
   };
 
-  test("默认档：同一份超限读数退 0，判决行走 **stdout** 明写今天没判", ({ repo }) => {
+  test("默认档：同一份超限读数退 1，明写「违规（阻断）」而不是「没判」", ({ repo }) => {
     growBeyondBaseline(repo);
     const r = repo.run();
-    /* 先判「真的跑到判据脚本」再判退 0：撤档这一档的 `code === 0` 与「脚本没起来」
-     * 在读数上同形（夹具的 `code` 在取不到状态时兜 1，但 spawn 失败也可能是 0 长度输出），
-     * 而这一格的全部价值就是「它跑了，并且说出自己没判」。 */
     expectGateRan(r);
-    expect(r.code, r.output).toBe(0);
-    /* 撤档的**判决句**必须落在 stdout：退 0 的判据在很多消费者那里只转述 stdout
-     * （`quality-gate.mjs` 的绿档、以及本夹具自己 —— `output` 在非 0 时才合并两条流，
-     * 这是全仓门禁自测的形状，不为一格改它）。写在 stderr 的话，「今天没判」会被
-     * 读成「它绿了，所以没东西可看」—— 那正是硬规则 27 禁止的「只转述自己的 stdout」。 */
-    expect(r.raw.stdout).toContain("没判");
-    expect(r.raw.stdout).toContain("#2634");
-    /* 恢复条件与自查口也在 stdout，不靠人记得。 */
-    expect(r.raw.stdout).toContain("TOTALS_ENFORCED");
-    expect(r.raw.stdout).toContain("--enforce-totals");
-    /* 「不许被读成通过」是这一档的全部价值（§13.5.25 那条「降档永远要被念出来」）。
-     * 判的是**那条 ✓ 原文**没出现 —— 不能拿「在预算内」这个子串当判点，撤档那句话里
-     * 恰好写着「这不是『已在预算内』」，按子串判会把自己也判红。 */
-    expect(r.raw.stdout + r.raw.stderr).not.toContain("✓ 在预算内");
-    /* 读数还得在（撤的是执行，不是量具）：将来签账的人拿到的仍是同一份现场。 */
+    expect(r.code, r.output).toBe(1);
+    expect(r.raw.stdout).toContain("违规（阻断）");
     const both = r.raw.stdout + r.raw.stderr;
+    expect(both).not.toContain("没判");
     expect(both).toContain("gzip 总量上升");
     expect(both).toContain("chunk 文件数上升");
-    expect(both).toContain("不参与判定");
   });
 
-  test("反向对照：同一份读数带 `--enforce-totals` 退 1 —— 撤的是执行，判据没被删", ({ repo }) => {
+  test("`--enforce-totals` 与默认档同判：同一份读数同样退 1", ({ repo }) => {
     growBeyondBaseline(repo);
     const { code, output } = repo.run(enforce());
     expect(code, output).toBe(1);
@@ -455,22 +437,21 @@ describe("check-bundle-budget.cjs（开发期暂撤两条总量判据，ISSUE #2
     expect(output).not.toContain("没判");
   });
 
-  test("暂撤不许顺手改基线：默认档跑完，基线文件逐字不变（棘轮仍在原地等恢复）", ({ repo }) => {
+  test("判红不顺手改基线：超限跑完，基线文件逐字不变", ({ repo }) => {
     growBeyondBaseline(repo);
     const before = repo.read("scripts/gates/.bundle-budget-baseline.json");
     const r = repo.run();
     expectGateRan(r);
-    expect(r.code, r.output).toBe(0);
-    /* 「边涨边重记基线」会把这次暂撤变成**永久**豁免 —— 恢复那天就没有对照物了。
-     * 这条断言守的就是那一条：默认档一次运行不得动基线一个字节。 */
+    expect(r.code, r.output).toBe(1);
+    /* 「边涨边重记基线」会变成**永久**豁免 —— 默认档一次运行不得动基线一个字节。 */
     expect(repo.read("scripts/gates/.bundle-budget-baseline.json")).toBe(before);
   });
 
-  test("--update 的拒涨棘轮一条没动（暂撤不延伸到基线那一本账）", ({ repo }) => {
+  test("--update 的拒涨棘轮一条没动（恢复不放开基线那一本账）", ({ repo }) => {
     seedChunks(repo);
     expect(repo.run(["--update"]).code).toBe(0);
     chunk(repo, "99-growth.js", `/* ${"y".repeat(40_000)} */\n`);
-    /* 抬高基线仍要显式 `--allow-increase` —— 这一档与总量判据无关，撤档不该顺手放开它。 */
+    /* 抬高基线仍要显式 `--allow-increase`。 */
     const refused = repo.run(["--update"]);
     expect(refused.code, refused.output).toBe(1);
     expect(refused.output).toContain("拒绝抬高基线");

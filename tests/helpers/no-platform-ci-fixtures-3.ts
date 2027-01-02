@@ -132,6 +132,11 @@ export const GATE_TIER_LEDGER: Array<LedgerEntry> = [
     note: "ISSUE \u00233662 出口 B：同上，**这一格在 GA 的 PR 侧仍在跑**（`pr-gate.yml` 的 `fixed-structural-tests` job，2026-11-12/13 实测墙钟 87~133s / 10 跑全绿）。撤档理由（45m 预算 / 冷节点 25m+ / AggregateError 假红）在 GA 侧不成立 —— 逐条读数与那 4 次红的形状见规范 §13.5.41。",
   },
   { name: "schema⇄迁移等价（cnb 同款判据一字不改）", tier: "ga-pr" },
+  /* PR 档补回构建 / 体积预算 / 关键 E2E（「回归要等每日档才红」那张单）：
+   * 三件同进 `test-gates` job，判定只跑既有判据（`pnpm run build` 收尾的
+   * `check-bundle-budget` 硬档 + `e2e-run.mjs --grep @critical`），不新增判据本体。 */
+  { name: "生产构建与 bundle 预算（PR 档：next build + 体积预算判定）", tier: "ga-pr" },
+  { name: "关键 E2E（PR 档 @critical 子集；全量仍在每日档）", tier: "ga-pr" },
   {
     name: "CI 配方核对（base/head/merge_tree）",
     tier: "ga-pr",
