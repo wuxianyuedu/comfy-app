@@ -110,13 +110,13 @@ export function validateRules(root) {
       problems.push(`${rule.id} 的执行者不存在：${rule.executor.path}`);
     }
     const docPath = path.join(root, rule.doc.path);
-    if (!fs.existsSync(docPath)) {
-      problems.push(`${rule.id} 的文档不存在：${rule.doc.path}`);
-    } else {
+    if (fs.existsSync(docPath)) {
       const docText = fs.readFileSync(docPath, "utf8");
       if (!docText.includes(rule.doc.anchor)) {
         problems.push(`${rule.id} 的文档锚点在 ${rule.doc.path} 中找不到：${rule.doc.anchor}`);
       }
+    } else {
+      problems.push(`${rule.id} 的文档不存在：${rule.doc.path}`);
     }
     const testPath = path.join(root, rule.test);
     if (!fs.existsSync(testPath)) {
