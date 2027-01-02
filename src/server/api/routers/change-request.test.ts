@@ -190,8 +190,8 @@ describe("FR-TM-04 AI 变更单与审计", () => {
 
     await expect(changeCaller.approve({ id: proposed.request.id })).rejects.toMatchObject({
       code: "CONFLICT",
-      message: expect.stringContaining("shots"),
     });
+    await expect(changeCaller.approve({ id: proposed.request.id })).rejects.toThrow("shots");
     expect((await productionRepository.getForUser(USER, PROJ))?.shots).toEqual([CONFLICT_SHOT]);
     const list = await changeCaller.list({ projectId: PROJ });
     expect(list.items.find((item) => item.id === proposed.request.id)?.status).toBe("pending");
