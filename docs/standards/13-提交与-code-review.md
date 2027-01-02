@@ -207,6 +207,7 @@ C=受影响用例（它的执行者已不在本地，见下面那一行）、D=�
 ✅ node scripts/gates/check-tracked-secrets.cjs --staged # 被跟踪的文字里的凭据形状：明文凭据进 `docs/**` / `.cnb.yml` / 夹具即红，只点名位置与形状、不回显内容，无基线无 `--allow`（见 launch-and-build.md §7.3 末节）
 ✅ node scripts/gates/check-tracked-hygiene.cjs # 被跟踪路径的提交物卫生：提交物卫生 未展开变量路径（`%VAR%` / `${...}` / `$NAME`）、非资产目录系统缓存 / 数据库二进制、非资产路径超 5MB 二进制即红；资产目录（public / docs / fixtures / blender assets / icons）不判
 ✅ node scripts/gates/check-ts-nocheck-ledger.cjs --staged # `@ts-nocheck` 台账双向对账：清单外新增 / 台账陈旧 / 条目没可读理由 各自红（口径见 `scripts/gates/check-ts-nocheck-ledger.cjs` 文件头）；`--staged` 只收窄消息面，陈旧那一向仍全量判
+✅ node scripts/gates/check-exemption-expiry.mjs          # 挂账到期硬闸：react-doctor 逐字挂账条目缺 expiresOn / 格式错 / 已过期即红，并输出总数/缺到期/已过期读数（规范 §19.2 第 3 条 / §19.3）
 ✅ node scripts/gates/check-issue-refs.mjs --staged # 仓库内容不留 tracker 号（硬规则 34 / §13.13）：本次暂存的新增行里出现「`#` 紧跟数字」即红；全仓 `--all` 是每日档的读数档（不判红）
 ✅ node scripts/gates/check-test-boundary-mocks.cjs --staged # 测试只替外部边界（规范 11 §11.30）：暂存面每份测试的业务模块 `vi.mock` 目标计数不许增长，新增目标 / 计数变大即红；`--report` 只读存量趋势
 ✅ node scripts/gates/check-legacy-test-helpers.cjs --staged # 旧测试基建入口只减不增（规范 11 §11.29）：`tests/helpers` 的 db / render / trpc-msw / test-trpc 引用逐文件计数不许增长，新增文件带引用即红；`--report` 只读存量趋势
